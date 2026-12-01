@@ -1,5 +1,87 @@
 # Changelog
 
+## 0.42.0
+
+<sub>2026-12-01</sub>
+
+- _(minor)_
+  A group node now has an enter control after the row under its name. When the reader clicks enter or presses Enter on it, the viewer draws the group entered: the states of the group, and a stub for each outside state that an arrow of the group reaches or comes from. A stub has a dashed frame. A click on a stub goes back one level and puts focus on the node that draws that state there. The new viewer option `onEnterGroup({ node, name })` receives the group node's id (`@payment`) and the group's name.
+
+  The walk goes on inside a group entered. It is the same machine and the same walk. The current state is marked, and a click on an arrow that leaves it sends that arrow's event, also an arrow to a stub. When the walk leaves the group, the stub that is now current is marked, and a line in the bar above the canvas says where the walk is. While the walk is in a state of a folded group, the row under the group name says which one (`now in confirming`), or `ended in sent` at a final state.
+
+- _(minor)_
+  A click on an arrow that leaves the state the walk is in, and that no guard blocks, sends its event. The `?` on an arrow opens Details, which hold the arrow's send form: one box per payload field with the values a click sends (the values last sent, else the examples) and a Send button. A change stays for every later send of that event, and the dry run that locks an arrow uses the same values. The Context tab shows the live context, read only, and the declared context fields without a driver.
+
+  Links keep changed values as `?payload=<event>=<json>`. An old `?value=<field>=<json>` link still opens: its value goes to every event with a field of that name.
+
+  Breaking: `ViewerOptions.onNavigate` reports `payloads` instead of `values`. `ViewerOptions.payloads` is new, and `ViewerOptions.values` now only reads old links.
+
+  The inspect harness `send(event, payload)` types the payload into that event's send form. A key must be a field of that event, and the value stays set for later sends of the same event only.
+
+- _(minor)_
+  The viewer keeps a focus path: the machine it opened on, then the machine of a board that the reader opened, then the group the reader entered. A path of crumbs above the canvas replaces the machine name that led back to the board. A click on a crumb goes back there, and Escape goes back one level. Moves along the path never change the walk or the step log.
+
+  The path is in the new viewer option `focus` and in the new `focus` field of `onNavigate`: a machine's name on a board, then a group node's id such as `@payment`. `linkOptions` reads it from `?focus=`, so a link opens that group. With no `machine` option, the viewer opens on the first machine of the document.
+
+  The overlap warning is now a line in the bar above the drawing, not a row inside it. Each machine is laid out once, so going back to a machine does not lay it out again.
+
+- _(minor)_
+  States can belong to a group that the viewer can fold. Tag a state declaration with `@group <name>` in its JSDoc, for example `/** The card is charged. @group payment */`. Inspect puts the name in the new optional `VizState.group` and cuts the tag from `doc`. Inspect leaves the group off, without a warning, for a state in an actor map, a state name used in more than one region scope, a name that contains `.`, and a group that reaches more than one region scope. `validateViz` rejects an empty group name, a name that contains `.`, a group whose states are in more than one region scope, and a group in an actor map. Each issue names the path of the state.
+
+  Breaking: viz document schema 18 → 19. The validator refuses an 18 document with `schemaVersion: expected 19, got 18`. Rebuild with the matching @mantaq/inspect.
+
+- _(minor)_
+  The viewer shows a state or an arrow as clickable only when a click on it does something. An arrow is a button (pointer, tab stop, `role="button"`) only while a click sends its event and the walk moves. All other arrows are plain: without a driver, from another state, at a final state, sent by another part, in a map with no child, and blocked by a guard. A click on a plain arrow does nothing. Its hover title and its `?` Details say why it cannot be sent. A blocked arrow keeps its lock, and its Details still offer Send. A state is a button only when the Details panel is shown. The current crumb of the path above the canvas is plain text.
+- _(minor)_
+  The viewer draws a machine whose states have a `group` folded: each group is one node with its arrows in and out. The node has the machine-node look. It shows the group name and how many states it holds. An arrow between two states of one group is drawn as a loop on the group node. Arrows with the same ends, event and kind are one arrow. While the walk is in a state of a group, the group node is marked current, and a click on an arrow that leaves it sends the real edge that leaves the current state. Details of a group arrow lists its real edges with their conditions. Details of a group node lists its states. A group or shared arrow that the walk cannot send now says why, on hover and in Details. A machine without groups is drawn as before.
+- _(minor)_
+  A second click in the viewer acts, or the element shows as the current choice. A selected state whose Details show, the `?` of the arrow that Details show, and the followed child chip and row are the current choice: they get `aria-current="true"` and have no `role="button"`, no pointer and no tab stop. A followed child no longer has `aria-pressed`. Without a panel, the line under the board names each send of the selected arrow with its step number, so a second send of a loop arrow shows. After a click or Enter sends an arrow that cannot be sent again, focus goes to the first arrow that sends now, or else to the current state.
+- _(minor)_
+  Without a panel, an arrow that sends nothing now has a `?`. A click or Enter on the `?` puts the reason in the line under the board, so keyboard and touch users can read it. An arrow that sends has no `?`. A shared arrow with no member at the current state now says why on hover and through its `?`. On a folded machine, a shared node reads "any state" only when every open state of each group takes the event, and it is marked current only while the walk is in a state that takes it.
+- _(minor)_
+  The viewer zooms and pans. Ctrl or Cmd with the wheel, and a trackpad pinch, zoom at the pointer. Space with a drag, the middle button, or the Hand tool (H) pan. Ctrl or Cmd with + and - zoom in and out, Shift+1 fits, Shift+0 is 100%, and V picks the Select tool again. The zoom and the tool hold across steps, moves along the path and redraws. The viewer still opens at the fitted width.
+- _(minor)_
+  The viewer's canvas has zoom and pan tools that float at its bottom center: Select (V) and Move (H), Zoom out, the zoom percent, Zoom in and Fit. The tool in use shows as pressed. The percent follows every zoom. Zoom out and Zoom in turn off at 10% and 800%, and Fit turns off while the drawing fits. The canvas keeps room under the drawing for the tools, and while the canvas runs past the bottom of the window, the tools stay at the bottom of the window. Fit and the scroll after a step keep the drawing clear of them. The tools are there in Diagram only too. In full screen the bar with Exit full screen stays at the top while the viewer scrolls.
+- _(minor)_
+  The viewer no longer writes the walk to the address bar. `linkOptions` reads the link (`?machine=`, `?run=`, `?step=`, `?payload=`, `?value=`, `?focus=`) and opens what it names, but a step, a payload change, a move along the path and the machine picker leave the address as it is. A reload opens the page as its link says, so a plain link opens the walk at its start. The browser's Back and Forward no longer move along the path: the path's crumbs and Escape do. The live page of the Vite plugin keeps the walk in memory, so a redraw after a save still replays it on the new code.
+- _(patch)_
+  An opened machine draws smaller: grouped states read "5 states", the part has no frame of its own, and the spacing is tighter.
+- _(patch)_ Opening a machine on the board no longer scrolls the page; the machine's own view scrolls to its current state.
+- _(patch)_ The Context tab of an opened machine lists only that machine's own fields, not every machine's on the board.
+- _(patch)_
+  A machine whose layout overlaps itself is drawn anyway, with a warning line under it ("2 overlaps: some labels or lines touch."). Before, the viewer showed only "Cannot draw" and the machine name. A big machine also lays out faster: the second dagre pass reuses the order of the first, and the overlap check does less repeated work.
+- _(patch)_ The viewer code is split into small modules. The viewer looks and acts the same.
+- _(patch)_ The open tab of the viewer's panel shows no pointer and no hover highlight, because a click on it changes nothing.
+- _(patch)_
+  Group Details and the accessible names of arrows and shared nodes name each state as the canvas draws it: a group node as `group payment`, not `@payment`, and a state in a region by its own name, `paid`, not `order.paid`, unless another state of the machine has that name. A move between two states of the group is listed once, under "inside". A state picked in Details of a group node shows the selection ring on its group node. A click on a stub selects that state and opens its Details. Inside an entered group, an arrow whose other branch goes to a state outside the view shows its own condition, not "else".
+- _(patch)_
+  Escape goes back one level of the path from anywhere in the viewer, not only from the canvas or the path. If a Details panel with a selection is open, Escape closes it first. When nothing on the page has focus, for example after a click on text or after a `?focus=` link opens the page, Escape goes to the viewer that was last clicked or focused, or else to the viewer that the link opened on a path. Escape in a text field or in the Screen tab does nothing.
+
+  The current crumb of the path is plain text: it has no frame and no focus ring, but focus still lands on it so that a screen reader says where the reader is.
+
+  If a `?focus=` link names a machine or a group that is not there, the bar says so and lists what is there, for example `No group "@nowhere" in shop. The link opens shop. Groups here: @payment, @shipping.`, until the next move along the path or the next step. An empty `focus=` value is ignored.
+
+  Inside a machine of a board, a `?focus=` link may name a group by its own id, so `?focus=till&focus=@payment` opens the same group as `?focus=till&focus=till.@payment`.
+
+- _(patch)_
+  `onNavigate` now says why it was called (`by`: `"path"` for a move along the path, `"walk"` for a step or a payload change).
+
+  The Step panel is no longer pinned to the bottom of the window, so it does not cover the canvas when the viewer is only partly on screen.
+
+  "Full screen" stays on one line when the path and the line about the walk outside the group show beside it.
+
+- _(patch)_
+  Inside a machine opened from a board or a group entered, a drawing that is too wide for its canvas, even with its labels at the smallest size, is drawn from top to bottom when that is narrower and overlaps no more. It stays at the smallest label size, so it does not grow tall. A machine at the top level is drawn from left to right as before. Machines with regions, actor maps or messages are still drawn from left to right. The viewer draws again when a change of the window width makes the other way fit better.
+
+  After each step, after a move along the path, and after a change of the window width, the canvas scrolls to the current state and to the labels of the arrows that a click sends now: all of them when they fit with the state, else the most of them that fit.
+
+- _(patch)_
+  The viewer has a viewport module for zoom and pan: zoom steps from 10% to 800%, a fit scale, and zoom at the pointer. Nothing uses it yet.
+- _(patch)_
+  Escape in a text field outside the viewer, such as the search box of a docs site, no longer moves the viewer back one level. Without a panel, Escape first clears the line under the diagram, and the `?` of a blocked arrow no longer draws that arrow like the arrow just sent. A line that appears above the canvas no longer makes the browser scroll the page. After a step, the canvas scrolls to the labels of the arrows that leave the state it shows, and of the `onAny` node, not to the arrows of another current state.
+- _(patch)_
+  In a drawing from left to right, the label of an arrow sits near the state that it leaves, so a narrow canvas shows a state with the arrows that a click sends. A drawing turns top to bottom only when the turned drawing fits the canvas. With the panel, the `?` of a blocked arrow no longer draws the arrow in the teal look of the arrow just sent.
+
 ## 0.41.3
 
 <sub>2026-11-20</sub>

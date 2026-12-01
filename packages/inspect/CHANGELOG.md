@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.49.0
+
+<sub>2026-12-01</sub>
+
+- _(minor)_
+  States can belong to a group that the viewer can fold. Tag a state declaration with `@group <name>` in its JSDoc, for example `/** The card is charged. @group payment */`. Inspect puts the name in the new optional `VizState.group` and cuts the tag from `doc`. Inspect leaves the group off, without a warning, for a state in an actor map, a state name used in more than one region scope, a name that contains `.`, and a group that reaches more than one region scope. `validateViz` rejects an empty group name, a name that contains `.`, a group whose states are in more than one region scope, and a group in an actor map. Each issue names the path of the state.
+
+  Breaking: viz document schema 18 → 19. The validator refuses an 18 document with `schemaVersion: expected 19, got 18`. Rebuild with the matching @mantaq/inspect.
+
+- _(minor)_
+  The viewer no longer writes the walk to the address bar. `linkOptions` reads the link (`?machine=`, `?run=`, `?step=`, `?payload=`, `?value=`, `?focus=`) and opens what it names, but a step, a payload change, a move along the path and the machine picker leave the address as it is. A reload opens the page as its link says, so a plain link opens the walk at its start. The browser's Back and Forward no longer move along the path: the path's crumbs and Escape do. The live page of the Vite plugin keeps the walk in memory, so a redraw after a save still replays it on the new code.
+- _(patch)_
+  The Vite plugin type-checks each machine file once per build or save. The targets module, the previews module and the document share one TypeScript program per file, and the programs share the files they parsed. A save rebuilds only the files it changed, and the dev server inspects the files in parallel. The output does not change.
+- _(patch)_
+  A click on an arrow that leaves the state the walk is in, and that no guard blocks, sends its event. The `?` on an arrow opens Details, which hold the arrow's send form: one box per payload field with the values a click sends (the values last sent, else the examples) and a Send button. A change stays for every later send of that event, and the dry run that locks an arrow uses the same values. The Context tab shows the live context, read only, and the declared context fields without a driver.
+
+  Links keep changed values as `?payload=<event>=<json>`. An old `?value=<field>=<json>` link still opens: its value goes to every event with a field of that name.
+
+  Breaking: `ViewerOptions.onNavigate` reports `payloads` instead of `values`. `ViewerOptions.payloads` is new, and `ViewerOptions.values` now only reads old links.
+
+  The inspect harness `send(event, payload)` types the payload into that event's send form. A key must be a field of that event, and the value stays set for later sends of the same event only.
+
+- _(patch)_
+  `onNavigate` now says why it was called (`by`: `"path"` for a move along the path, `"walk"` for a step or a payload change).
+
+  The Step panel is no longer pinned to the bottom of the window, so it does not cover the canvas when the viewer is only partly on screen.
+
+  "Full screen" stays on one line when the path and the line about the walk outside the group show beside it.
+
 ## 0.48.4
 
 <sub>2026-11-20</sub>
