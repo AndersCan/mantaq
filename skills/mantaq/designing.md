@@ -191,12 +191,12 @@ The user compares two whole apps, so each design is a copy of the root that buil
 1. Files per design (A shown; B the same with `b`/`B`). Real files stay untouched until the pick.
    - Root: copy the root file to `<root file>.design-a.ts`, export `<root>DraftA = machine("<root>DraftA", …)`.
    - Each machine the design changes or adds: copy its file to `<file>.design-a.ts`, export `<name>DraftA`, build it in the draft root instead of the real one. A wire the design changes: copy the wire function into the draft root and call the copy.
-   - The draft root returns each changed or added machine under its key plus the letter (`uploader` becomes `uploaderA`); the rest keep their keys. Boxes and Step text use these keys, so the user finds the change by its letter.
+   - One name per changed or added machine: its key plus the letter (`uploader` becomes `uploaderA`). It is the draft's id (`machine("uploaderA", …)`), the local in the draft root (`const uploaderA = uploaderDraftA.create()`) and the key it is returned under (`uploaderA,`). A wire call keeps the wire's own parameter names (`{ uploader: uploaderA }`). The rest keep their keys, and the root's `actor` stays `actor`. Boxes, Step text and walk steps use the returned key, not the id: a copy returned as `uploader` reads `uploader` on the board.
    - No draft name may end like the repo's real machine files (a test may count them).
 2. One walk per design: `<root file>.design-a.test.ts`, one top-level test through `recordRuns(<root>DraftA)`, titled the same in A and B with the story the ask names. Same events where the domain is the same; each asserts where its own design ends. The one exception to "No tests for drafts"; deleted at the pick. Run it once to record it.
 3. Two real designs, equal effort, as in the one-machine step 2. A design finding in a draft is a mistake: fix it. A walk that still fails is a fact: report it, never weaken or shorten it.
-4. One page for both: a page with one `<Machine src>` per draft root, no `run` prop (a failed walk would break the build), each under a heading `A: <what it chooses>` / `B: …` in plain words. Where it goes: the repo's flow docs. `<page URL>?machine=<root>DraftA&machine=<root>DraftB&run=<story>` opens both, one under the other, each on its walk.
-5. Before sending: typecheck passes; both walks pass, or the failing one is reported; the page builds with no finding and holds both roots.
+4. One page for both: a page with one `<Machine src>` per draft root, no `run` prop (a failed walk would break the build), each under a heading `A: <what it chooses>` / `B: …` in plain words. Under the title, before `A:`, this line as written: `A box whose name ends in A or B is a machine that design changes, except <root>DraftA and <root>DraftB, which are the app itself; every other box is the app as it is today.` Fill in `<root>`; leave out a root whose `actor` its design changes. Where it goes: the repo's flow docs. `<page URL>?machine=<root>DraftA&machine=<root>DraftB&run=<story>` opens both, one under the other, each on its walk.
+5. Before sending: typecheck passes; both walks pass, or the failing one is reported; the page builds with no finding and holds both roots. Each changed key shows with its letter on its board: `rg -c '&quot;uploaderA&quot;' <built page>` prints a number above 0, and the same for B.
 6. Reply: the `Today:` block ("First reply"), then at most 5 lines:
    `Two designs of <the ask>, both typecheck. Changed machines end in A or B.`
    `A (<what it chooses>): changes <keys>. Walk "<story>" ends with <where>. <link>`
@@ -208,7 +208,7 @@ The user compares two whole apps, so each design is a copy of the root that buil
    - Move B's walk into the real root's walk test file: a top-level test through its `recordRuns`, after the existing tests, real keys. Run the file to record it. This walk stays.
    - Delete every draft file of A and B, both draft walk tests and their `__runs__` files, the page and its entries.
    - Run section 8's checks and every test file that imports the real root.
-   - `git status --short | rg "design-[ab]|<page>"` and `rg -l "DraftA|DraftB|design-a|design-b" -g '!*.md'` print nothing; only then reply in at most 3 lines: files changed, checks passed, `Left behind: nothing.`, and the real root's link with `run=<story>`.
+   - `git status --short | rg "design-[ab]|<page>"` and `rg -l "DraftA|DraftB|design-a|design-b" -g '!*.md' .` and, for each changed key, `rg -lw "<key>A|<key>B" <files changed>` print nothing; only then reply in at most 3 lines: files changed, checks passed, `Left behind: nothing.`, and the real root's link with `run=<story>`.
 
 ## 11. Machines that talk
 
