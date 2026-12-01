@@ -19,7 +19,7 @@ import { existsSync } from "node:fs";
 import { fuzz } from "./fuzz/fuzz.ts";
 import { fuzzedMachine } from "./fuzz/to-viz.ts";
 import { guidance } from "./fuzz/guided.ts";
-import { normalizeRun, readRuns, RUN_DROPPED } from "./runs.ts";
+import { heldSteps, normalizeRun, readRuns, RUN_DROPPED } from "./runs.ts";
 import { routingWarnings, unhandledSends, VIZ_SCHEMA_VERSION } from "@mantaq/viz";
 import { mapWarnings, toVizMachine } from "./structure.ts";
 
@@ -199,6 +199,8 @@ function runner(
 interface InspectWithOptions {
   analysis?: Either<string, ModuleAnalysis>;
   fromTypes?: Readonly<Record<string, ReadonlyArray<VizJson>>>;
+  /** The runs the document shows, when they differ from `target.tests`. */
+  runs?: ReadonlyArray<VizRun>;
 }
 
 function annotator(
@@ -293,7 +295,10 @@ function inspectWith(target: InspectTarget, options: InspectWithOptions = {}): I
   const unanalyzed =
     analysis === undefined ? [] : [Either.getLeft(analysis)].filter((each) => each !== undefined);
   const lostRuns = lost.map((each) => ({ name: lostRunName(each), steps: each.steps }));
-  const annotated = annotate({ ...machine, runs: [...(target.tests ?? []), ...lostRuns] });
+  const annotated = annotate({
+    ...machine,
+    runs: [...(options.runs ?? target.tests ?? []), ...lostRuns],
+  });
   return {
     machine: annotated,
     missingPayloads: missing,
@@ -353,15 +358,20 @@ function isMachine(value: unknown): value is Machine {
 function replayedRuns(
   target: InspectTarget,
   recorded: RecordedRuns,
-): { runs: VizRun[]; warnings: string[] } {
+): { runs: VizRun[]; held: VizRun[]; warnings: string[] } {
   const found = recorded[target.machine.id] ?? [];
-  if (found.length === 0) return { runs: [], warnings: [] };
+  if (found.length === 0) return { runs: [], held: [], warnings: [] };
   const run = runner(target, {}, []);
-  if (Either.isLeft(run)) return { runs: [], warnings: [`runs not shown: ${run[0]}`] };
+  if (Either.isLeft(run)) return { runs: [], held: [], warnings: [`runs not shown: ${run[0]}`] };
   const results = found.map((each) => ({ each, result: normalizeRun(run[1], each) }));
   return {
     runs: results.flatMap(({ each, result }) =>
       Either.isRight(result) ? [{ name: each.name, steps: result[1] }] : [],
+    ),
+    held: results.flatMap(({ each, result }) =>
+      Either.isRight(result)
+        ? [{ name: each.name, steps: heldSteps(run[1], { run: each, ran: result[1] }) }]
+        : [],
     ),
     warnings: results.flatMap(({ each, result }) =>
       Either.isLeft(result) ? [`run "${each.name}"${RUN_DROPPED}${result[0]}`] : [],
@@ -422,7 +432,7 @@ export async function inspectModule(
         ...(claimed === undefined ? {} : { expectations: claimed }),
         ...(replayed.runs.length === 0 ? {} : { tests: replayed.runs }),
       },
-      { analysis, fromTypes: each.samples },
+      { analysis, fromTypes: each.samples, runs: replayed.held },
     );
     const withContext: VizMachine = {
       ...inspected.machine,

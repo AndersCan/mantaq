@@ -162,7 +162,9 @@ test("a clock advance is a step, before or after an event", () => {
 });`,
     TIMED,
   );
-  expect(after.lines).toEqual(["on the board: ?machine=timed&step=start%3D%7B%7D&step=%40800"]);
+  expect(after.lines).toEqual([
+    "on the board: ?machine=timed&step=start%3D%7B%7D&step=%40800&step=expired%3D%7B%7D",
+  ]);
 });
 
 test("a walk the board cannot replay on the factory's defaults is not shown", () => {

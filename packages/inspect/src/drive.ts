@@ -86,7 +86,7 @@ function hasSignal(value: unknown): value is { signal: AbortSignal } {
 }
 
 /** Swap each effect body for a stub that only records its signal; recurse into regions. */
-function holdEffects(actor: AnyActor<unknown>, held: HeldEffect[]): void {
+export function holdEffects(actor: AnyActor<unknown>, held: HeldEffect[]): void {
   for (const list of Object.values(actor.options?.effects ?? {})) {
     for (const [index, entry] of list.entries()) {
       if (!isEffectEntry(entry)) continue;

@@ -1,6 +1,8 @@
+import { Actor, event, state, VirtualClock } from "@mantaq/core";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { VirtualClock } from "@mantaq/core";
+import { withTimeout } from "@mantaq/sugar";
+import type { VizStep } from "@mantaq/viz";
 import { Either } from "@mantaq/utils";
 import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
@@ -8,7 +10,7 @@ import { EXAMPLE_ROOT } from "./examples.ts";
 import { renamedCheckout } from "./fixtures/renamed-wire.ts";
 import { timed as timedMachine } from "./fixtures/timed.ts";
 import { inspect, inspectModule } from "./inspect.ts";
-import { normalizeRun, readRuns } from "./runs.ts";
+import { heldSteps, normalizeRun, readRuns } from "./runs.ts";
 import type { FuzzTarget } from "./fuzz/run.ts";
 
 const FIXTURES = join(EXAMPLE_ROOT, "packages/inspect/src/fixtures");
@@ -124,11 +126,20 @@ describe("inspectModule with recorded runs", () => {
     });
     expect(warnings).toEqual([]);
     expect(machines[0]?.runs).toEqual([
-      { name: "times out", steps: [start, advance] },
+      { name: "times out", steps: [start, advance, expired] },
       { name: "waits", steps: [start] },
     ]);
-    const edge = machines[0]?.edges.find((each) => each.event === "start");
-    expect(edge?.tested).toEqual({ hits: 2 });
+    const edges = machines[0]?.edges ?? [];
+    const tested: Array<[string, unknown]> = [];
+    for (const each of edges) {
+      if (each.event === "start" || each.event === "expired") {
+        tested.push([each.event, each.tested]);
+      }
+    }
+    expect(tested).toEqual([
+      ["start", { hits: 2 }],
+      ["expired", { hits: 1 }],
+    ]);
   });
 
   test("the same runs and seed give the same document", async () => {
@@ -206,5 +217,111 @@ describe("recorded runs that cannot be trusted", () => {
     expect(exported.retry.state.name).toBe(before);
     expect(result.machines).toEqual([]);
     expect(result.warnings).toEqual([`${file}: no exported machine(...) found`]);
+  });
+});
+
+interface Chain {
+  /** The state whose entry arms the 500 ms timer. */
+  timerIn: "a" | "b";
+}
+
+function chainActor(options: Chain, clock: VirtualClock) {
+  const goEvent = event("go")();
+  const nextEvent = event("next")();
+  const a = state("a")();
+  const b = state("b")();
+  const c = state("c")();
+  return Actor({
+    inputs: [goEvent],
+    internal: [nextEvent],
+    states: [a, b, c],
+    initial: a,
+    clock,
+    setup: (m) => {
+      m.on(a, { event: goEvent, to: [b], handler: () => ({ state: b }) });
+      m.on(a, { event: nextEvent, to: [c], handler: () => ({ state: c }) });
+      m.on(b, { event: nextEvent, to: [c], handler: () => ({ state: c }) });
+      m.effect(options.timerIn === "a" ? a : b, {
+        name: "timer",
+        sends: [nextEvent],
+        fn: (input) => withTimeout(500, { input, event: () => nextEvent.create() }),
+      });
+    },
+  });
+}
+
+function chain(options: Chain): FuzzTarget {
+  return {
+    id: "chain",
+    create: () => {
+      const clock = VirtualClock();
+      return { actor: chainActor(options, clock), clock };
+    },
+  };
+}
+
+/** The chain as a second machine the factory returns next to a root of its own. */
+function chainBeside(options: Chain): FuzzTarget {
+  return {
+    id: "beside",
+    create: () => {
+      const clock = VirtualClock();
+      const actor = chainActor({ timerIn: "a" }, clock);
+      return { actor, clock, made: { actor, other: chainActor(options, clock) } };
+    },
+  };
+}
+
+interface Played {
+  target: FuzzTarget;
+  steps: VizStep[];
+}
+
+describe("heldSteps", () => {
+  const next = { kind: "event" as const, event: "next", payload: {} };
+  const goStep = { kind: "event" as const, event: "go", payload: {} };
+  const tick = { kind: "advance" as const, ms: 500 };
+
+  function played(options: Played): VizStep[] {
+    const { target, steps } = options;
+    const run = { name: "r", end: "c", steps };
+    const ran = normalizeRun(target, run);
+    return heldSteps(target, { run, ran: Either.getRight(ran) ?? [] });
+  }
+
+  test("a timer armed by the initial state: its event stays dropped", () => {
+    expect(played({ target: chain({ timerIn: "a" }), steps: [tick, next] })).toEqual([tick]);
+  });
+
+  test("a timer armed later: its event is kept", () => {
+    expect(played({ target: chain({ timerIn: "b" }), steps: [goStep, tick, next] })).toEqual([
+      goStep,
+      tick,
+      next,
+    ]);
+  });
+
+  test("the timer of another machine the factory returned is held too", () => {
+    function onOther(name: string): VizStep {
+      return { kind: "event", event: name, payload: {}, actor: { region: "other" } };
+    }
+    const steps = [onOther("go"), tick, onOther("next")];
+    const run = { name: "r", end: "c", steps };
+    const ran = normalizeRun(chainBeside({ timerIn: "b" }), run);
+    expect(
+      heldSteps(chainBeside({ timerIn: "b" }), { run, ran: Either.getRight(ran) ?? [] }),
+    ).toEqual(steps);
+  });
+
+  test("a raw list nothing was dropped from comes back as the same array", () => {
+    const ran = [goStep];
+    const run = { name: "r", end: "b", steps: [goStep] };
+    expect(heldSteps(chain({ timerIn: "b" }), { run, ran })).toBe(ran);
+  });
+
+  test("a held replay that ends elsewhere than the test gives what ran", () => {
+    const ran = [goStep, tick];
+    const run = { name: "r", end: "b", steps: [goStep, tick, next] };
+    expect(heldSteps(chain({ timerIn: "b" }), { run, ran })).toBe(ran);
   });
 });
