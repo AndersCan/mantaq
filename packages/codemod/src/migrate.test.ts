@@ -320,6 +320,55 @@ namespace N {
     );
   });
 
+  test("keeps a line comment written after the event value", () => {
+    const out = run(
+      machine(`    m.on(idle, { event: go, // the go
+      handler: h1 });`),
+      [chainApi],
+    );
+    expect(out).toContain("// the go\n");
+    expect(squash(out)).toContain("m.state(idle).on(go,{//thegohandler:h1})");
+  });
+
+  test("keeps a comment on the line of a statement that comes before a run", () => {
+    const out = run(
+      machine(`    const count = 1; // before
+    m.on(idle, { event: go, handler: h1 });`),
+      [chainApi],
+    );
+    expect(out.match(/\/\/ before/g)).toHaveLength(1);
+  });
+
+  test("groups adjacent calls in a switch case and in default", () => {
+    const out = run(
+      machine(`    switch (Number("1")) {
+      case 1:
+        m.on(idle, { event: go, handler: h1 });
+        m.on(idle, { event: stop, handler: h2 });
+        break;
+      default:
+        m.on(busy, { event: go, handler: h3 });
+        m.on(busy, { event: stop, handler: h4 });
+    }`),
+      [chainApi],
+    );
+    expect(squash(out)).toContain(
+      "case1:m.state(idle).on(go,{handler:h1}).on(stop,{handler:h2});break;default:m.state(busy).on(go,{handler:h3}).on(stop,{handler:h4});",
+    );
+  });
+
+  test("rewrites a call whose handler calls a plain function", () => {
+    const out = run(machine(`    m.on(idle, { event: go, handler: makeHandler() });`), [chainApi]);
+    expect(squash(out)).toContain("m.state(idle).on(go,{handler:makeHandler()})");
+  });
+
+  test("a call of another builder method in a handler does not block the rewrite", () => {
+    const out = run(machine(`    m.on(idle, { event: go, handler: () => m.build() });`), [
+      chainApi,
+    ]);
+    expect(squash(out)).toContain("m.state(idle).on(go,{handler:()=>m.build()})");
+  });
+
   test("keeps calls on two builders in one block apart", () => {
     const text = `${HEADER}import type { ActorBuilder } from "@mantaq/core";
 type Builder = ActorBuilder<[typeof idle, typeof busy], [typeof go, typeof stop], [], [], unknown>;

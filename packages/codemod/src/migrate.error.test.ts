@@ -2,6 +2,7 @@ import { describe, expect, test } from "vite-plus/test";
 import { HEADER, machine, run, squash } from "./fixture.ts";
 import { chainApi } from "./transforms/chain-api.ts";
 import { declareTargets } from "./transforms/declare-targets.ts";
+import { eventKey } from "./transforms/event-key.ts";
 
 test("marks a non-literal target as unresolved", () => {
   const out = run(
@@ -58,6 +59,22 @@ export function part(m: ActorBuilder<[typeof idle], [typeof go], [], [], unknown
 }
 `;
     expect(run(text, [chainApi])).toBe(text);
+  });
+
+  test("a receiver that is a call in expression position", () => {
+    const text = `${HEADER}import type { ActorBuilder } from "@mantaq/core";
+function pick<T>(value: T): T {
+  return value;
+}
+export const part = (m: ActorBuilder<[typeof idle], [typeof go], [], [], unknown>) =>
+  pick(m).on(idle, { event: go, handler: () => ({}) });
+`;
+    expect(run(text, [chainApi])).toBe(text);
+  });
+
+  test("options that are not an object literal are left for event-key too", () => {
+    const text = machine(`    m.on(idle, opts);`);
+    expect(run(text, [eventKey])).toBe(text);
   });
 
   test("a directive over a chain of calls", () => {
