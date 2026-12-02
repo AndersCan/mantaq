@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.50.0
+
+<sub>2026-12-02</sub>
+
+- _(minor)_
+  `expectNoDesignErrors` fails when `source` cannot be read and names the path and the folder a relative path is read from; before, it passed without checking names. `source.file` may be relative to the folder the tests run in. `inspect()` returns `unreadSource`.
+
 ## 0.49.1
 
 <sub>2026-12-02</sub>
