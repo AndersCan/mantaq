@@ -114,6 +114,8 @@ export interface Inspected {
   missingPayloads: MissingPayload[];
   /** Messages one machine sent another that handles them in no state; empty when fuzzing is off. */
   lostMessages: LostMessage[];
+  /** Why `source` could not be read; null when it was read, or no `source` was given. */
+  unreadSource: string | null;
 }
 
 /** The run that sends a lost message, named with the design check's own words. */
@@ -303,6 +305,7 @@ function inspectWith(target: InspectTarget, options: InspectWithOptions = {}): I
     machine: annotated,
     missingPayloads: missing,
     lostMessages: lost,
+    unreadSource: unanalyzed[0] ?? null,
     warnings: [
       ...unanalyzed,
       ...mapWarnings(created.made),

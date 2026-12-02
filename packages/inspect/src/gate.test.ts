@@ -11,7 +11,7 @@ import { onOutput, withTimeout } from "@mantaq/sugar";
 import { designErrors, expectNoDesignErrors, unreachableStates } from "./gate.ts";
 import { inspect } from "./inspect.ts";
 import { deadline, sleeper } from "./fixtures/machine-values.ts";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
 const picks = { pick: [{ side: "a" as const }, { side: "b" as const }] };
 const FIXTURES = join(import.meta.dirname, "fixtures");
@@ -124,6 +124,26 @@ describe("names", () => {
         '  - showingCart has no description. There is no /** */ comment above state("showingCart"), so the page shows nothing under its name. Add /** what the person sees here */ above state("showingCart").',
       ].join("\n"),
     );
+  });
+
+  test("a source that cannot be read fails the gate, naming the path and the folder", () => {
+    const folder = process.cwd();
+    expect(() =>
+      expectNoDesignErrors({
+        machine: vagueNames,
+        source: { file: "src/nope.ts", root: "." },
+        fuzz: false,
+      }),
+    ).toThrow(
+      `vagueNames: source not found: src/nope.ts. Pass the machine's own file: an absolute path, or one relative to ${folder}.`,
+    );
+  });
+
+  test("a relative path to the file finds the same errors as the absolute one", () => {
+    const file = relative(process.cwd(), join(FIXTURES, "vague-names.ts"));
+    expect(() =>
+      expectNoDesignErrors({ machine: vagueNames, source: { file, root: "." }, fuzz: false }),
+    ).toThrow(/^vagueNames has 3 design errors:/);
   });
 
   test("without source, the same machine passes", () => {

@@ -41,10 +41,16 @@ function lostLines(id: string, lost: ReadonlyArray<LostMessage>): string[] {
  * an effect sends an event its state does not handle, a declared state has
  * no path from the initial state, or a declared event has no state that handles it, or a message one machine returned from the factory sends another that handles it in none of its states. With `source`, it also throws on a state or
  * event whose name is only generic words (ok, loading, done...) or that has no
- * doc comment, and on a handler or a state's effects with no doc comment. Runs are seeded, so the result is stable.
+ * doc comment, and on a handler or a state's effects with no doc comment. Runs are seeded, so the result is stable. It also throws when `source` cannot be read.
  */
 export function expectNoDesignErrors(target: InspectTarget): void {
-  const { machine, missingPayloads, lostMessages } = inspect(target);
+  const { machine, missingPayloads, lostMessages, unreadSource } = inspect(target);
+  if (unreadSource !== null) {
+    const folder = process.cwd();
+    throw new Error(
+      `${machine.id}: ${unreadSource}. Pass the machine's own file: an absolute path, or one relative to ${folder}.`,
+    );
+  }
   const block = missingPayloadBlock(machine.id, missingPayloads);
   const lostEvents = new Set(lostMessages.map((lost) => lost.event));
   const findings = machineFindings(machine).filter(
