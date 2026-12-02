@@ -2,7 +2,7 @@ import type { VizJson, VizRun, VizStep } from "@mantaq/viz";
 import { Either } from "@mantaq/utils";
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { replaySteps } from "./replay.ts";
+import { recordedSteps, replaySteps } from "./replay.ts";
 import type { FuzzTarget } from "./fuzz/run.ts";
 
 /** Between the run name and the reason in a drop warning. */
@@ -53,6 +53,23 @@ export function heldSteps(target: FuzzTarget, input: HeldInput): VizStep[] {
   if (ran.length === run.steps.length) return ran;
   const held = replaySteps(target, { steps: run.steps, effectMode: "held" });
   return Either.isRight(held) && held[1].end === run.end ? held[1].steps : ran;
+}
+
+/** The steps of a run the fuzzer found. */
+interface FoundRun {
+  steps: VizStep[];
+}
+
+/**
+ * The steps a page that holds effects plays for a run the fuzzer found: what
+ * only a running effect sent during it (a timer's event) is written in. The
+ * fuzzer's steps when nothing is, or when the list would end elsewhere.
+ */
+export function foundSteps(target: FuzzTarget, options: FoundRun): VizStep[] {
+  const { steps } = options;
+  const recorded = recordedSteps(target, { steps });
+  if (Either.isLeft(recorded)) return steps;
+  return heldSteps(target, { run: { name: "", ...recorded[1] }, ran: steps });
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

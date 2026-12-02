@@ -1,16 +1,18 @@
 import { Actor, event, state, VirtualClock } from "@mantaq/core";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { withTimeout } from "@mantaq/sugar";
+import { onOutput, withTimeout } from "@mantaq/sugar";
 import type { VizStep } from "@mantaq/viz";
 import { Either } from "@mantaq/utils";
 import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
 import { EXAMPLE_ROOT } from "./examples.ts";
+import { checkout as checkoutAfterTimer } from "./fixtures/lost-after-timer.ts";
 import { renamedCheckout } from "./fixtures/renamed-wire.ts";
 import { timed as timedMachine } from "./fixtures/timed.ts";
 import { inspect, inspectModule } from "./inspect.ts";
-import { heldSteps, normalizeRun, readRuns } from "./runs.ts";
+import { recordedSteps, replaySteps } from "./replay.ts";
+import { foundSteps, heldSteps, normalizeRun, readRuns } from "./runs.ts";
 import type { FuzzTarget } from "./fuzz/run.ts";
 
 const FIXTURES = join(EXAMPLE_ROOT, "packages/inspect/src/fixtures");
@@ -378,4 +380,251 @@ describe("heldSteps", () => {
     const run = { name: "r", end: "b", steps: [goStep, tick, next] };
     expect(heldSteps(chain({ timerIn: "b" }), { run, ran })).toBe(ran);
   });
+});
+
+describe("foundSteps", () => {
+  const target: FuzzTarget = {
+    id: "checkout",
+    create: () => {
+      const clock = VirtualClock();
+      const made = checkoutAfterTimer.create({ clock });
+      return { actor: made.actor, clock, made };
+    },
+  };
+  const click = { kind: "event" as const, event: "PAY_CLICKED", payload: {} };
+  const timeout = { kind: "event" as const, event: "WAITED_TOO_LONG", payload: {} };
+  const wait = { kind: "advance" as const, ms: 5000 };
+
+  test("an advance past the deadline gains the timer's event", () => {
+    expect(foundSteps(target, { steps: [click, wait] })).toEqual([click, wait, timeout]);
+  });
+
+  test("a timer's event is written in after its own advance only", () => {
+    expect(foundSteps(target, { steps: [click, wait, wait] })).toEqual([
+      click,
+      wait,
+      timeout,
+      wait,
+    ]);
+  });
+
+  test("a timer's event the fuzzer injected is not written in twice", () => {
+    expect(foundSteps(target, { steps: [click, timeout] })).toEqual([click, timeout]);
+  });
+
+  test("a run with no timer comes back as the same array", () => {
+    const steps = [click];
+    expect(foundSteps(target, { steps })).toBe(steps);
+  });
+
+  test("a run the machine cannot replay comes back as the same array", () => {
+    const steps = [{ kind: "event" as const, event: "NOPE", payload: {} }];
+    expect(foundSteps(target, { steps })).toBe(steps);
+  });
+
+  test("a timer's event whose payload is not JSON leaves the fuzzer's steps", () => {
+    const goEvent = event("go")();
+    const stamped = event("stamped")<{ at: bigint }>();
+    const a = state("a")();
+    const b = state("b")();
+    const c = state("c")();
+    const stampedTarget: FuzzTarget = {
+      id: "stamped",
+      create: () => {
+        const clock = VirtualClock();
+        const actor = Actor({
+          inputs: [goEvent],
+          internal: [stamped],
+          states: [a, b, c],
+          initial: a,
+          clock,
+          setup: (m) => {
+            m.on(a, { event: goEvent, to: [b], handler: () => ({ state: b }) });
+            m.on(b, { event: stamped, to: [c], handler: () => ({ state: c }) });
+            m.effect(b, {
+              name: "timer",
+              sends: [stamped],
+              fn: (input) => withTimeout(500, { input, event: () => stamped.create({ at: 1n }) }),
+            });
+          },
+        });
+        return { actor, clock };
+      },
+    };
+    const steps = [
+      { kind: "event" as const, event: "go", payload: {} },
+      { kind: "advance" as const, ms: 500 },
+    ];
+    expect(recordedSteps(stampedTarget, { steps })).toEqual(Either.left("payload is not JSON"));
+    expect(foundSteps(stampedTarget, { steps })).toBe(steps);
+  });
+
+  test("a reply another machine sends the root during a step is not written in", () => {
+    const kickoff = event("GO")();
+    const ping = event("PING")();
+    const pong = event("PONG")();
+    const idle = state("idle")();
+    const asked = state("asked")();
+    const listening = state("listening")();
+    const replying: FuzzTarget = {
+      id: "asker",
+      create: () => {
+        const clock = VirtualClock();
+        const other = Actor({
+          inputs: [ping],
+          outputs: [pong],
+          states: [listening],
+          initial: listening,
+          clock,
+          setup: (m) => {
+            m.on(listening, {
+              event: ping,
+              to: [listening],
+              handler: () => ({ state: listening, emit: [pong.create()] }),
+            });
+          },
+        });
+        const actor = Actor({
+          inputs: [kickoff, pong],
+          outputs: [ping],
+          states: [idle, asked],
+          initial: idle,
+          clock,
+          setup: (m) => {
+            m.on(idle, {
+              event: kickoff,
+              to: [asked],
+              handler: () => ({ state: asked, emit: [ping.create()] }),
+            });
+            m.on(asked, { event: pong, to: [asked], handler: () => ({ state: asked }) });
+          },
+        });
+        onOutput(actor, () => other.send(ping.create()));
+        onOutput(other, () => actor.send(pong.create()));
+        return { actor, clock, made: { actor, other } };
+      },
+    };
+    const steps = [{ kind: "event" as const, event: "GO", payload: {} }];
+    expect(foundSteps(replying, { steps })).toBe(steps);
+  });
+
+  test("a timer's event is written in with its payload", () => {
+    const kickoff = event("go")();
+    const retried = event("retried")<{ attempt: number }>();
+    const waiting = state("waiting")();
+    const busy = state("busy")();
+    const done = state("done")();
+    const retrying: FuzzTarget = {
+      id: "retrying",
+      create: () => {
+        const clock = VirtualClock();
+        const actor = Actor({
+          inputs: [kickoff],
+          internal: [retried],
+          states: [waiting, busy, done],
+          initial: waiting,
+          clock,
+          setup: (m) => {
+            m.on(waiting, { event: kickoff, to: [busy], handler: () => ({ state: busy }) });
+            m.on(busy, { event: retried, to: [done], handler: () => ({ state: done }) });
+            m.effect(busy, {
+              name: "retry",
+              sends: [retried],
+              fn: (input) =>
+                withTimeout(500, { input, event: () => retried.create({ attempt: 2 }) }),
+            });
+          },
+        });
+        return { actor, clock };
+      },
+    };
+    const steps: VizStep[] = [
+      { kind: "event", event: "go", payload: {} },
+      { kind: "advance", ms: 500 },
+    ];
+    expect(foundSteps(retrying, { steps })).toEqual([
+      ...steps,
+      { kind: "event", event: "retried", payload: { attempt: 2 } },
+    ]);
+  });
+
+  test("one payload that is not JSON keeps the fuzzer's steps, whatever else was found", () => {
+    const kickoff = event("go")();
+    const retried = event("retried")();
+    const stamped = event("stamped")<{ at: bigint }>();
+    const waiting = state("waiting")();
+    const busy = state("busy")();
+    const done = state("done")();
+    const mixed: FuzzTarget = {
+      id: "mixed",
+      create: () => {
+        const clock = VirtualClock();
+        const actor = Actor({
+          inputs: [kickoff],
+          internal: [retried, stamped],
+          states: [waiting, busy, done],
+          initial: waiting,
+          clock,
+          setup: (m) => {
+            m.on(waiting, { event: kickoff, to: [busy], handler: () => ({ state: busy }) });
+            m.on(busy, { event: retried, to: [done], handler: () => ({ state: done }) });
+            m.on(done, { event: stamped, to: [done], handler: () => ({ state: done }) });
+            m.effect(busy, {
+              name: "retry",
+              sends: [retried],
+              fn: (input) => withTimeout(500, { input, event: () => retried.create() }),
+            });
+            m.effect(done, {
+              name: "stamp",
+              sends: [stamped],
+              fn: (input) => withTimeout(100, { input, event: () => stamped.create({ at: 1n }) }),
+            });
+          },
+        });
+        return { actor, clock };
+      },
+    };
+    const steps: VizStep[] = [
+      { kind: "event", event: "go", payload: {} },
+      { kind: "advance", ms: 500 },
+      { kind: "advance", ms: 100 },
+    ];
+    expect(foundSteps(mixed, { steps })).toBe(steps);
+  });
+});
+
+test("a replay disposes the actor it built, whether or not it could play the steps", () => {
+  let live = 0;
+  const idle = state("idle")();
+  const watched: FuzzTarget = {
+    id: "watched",
+    create: () => {
+      const clock = VirtualClock();
+      const actor = Actor({
+        inputs: [],
+        states: [idle],
+        initial: idle,
+        clock,
+        setup: (m) => {
+          m.effect(idle, {
+            name: "watch",
+            fn: ({ signal }) => {
+              live += 1;
+              signal.addEventListener("abort", () => void (live -= 1));
+            },
+          });
+        },
+      });
+      return { actor, clock };
+    },
+  };
+  replaySteps(watched, { steps: [], effectMode: "real" });
+  expect(live).toBe(0);
+  replaySteps(watched, {
+    steps: [{ kind: "event", event: "NOPE", payload: {} }],
+    effectMode: "real",
+  });
+  expect(live).toBe(0);
+  recordedSteps(watched, { steps: [] });
+  expect(live).toBe(0);
 });
