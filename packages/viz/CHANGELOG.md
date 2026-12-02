@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.43.0
+
+<sub>2026-12-02</sub>
+
+- _(minor)_
+  An effect in the viz document carries `timeouts`: the event and length of each `withTimeout` it arms, read from the machine's source when the length is a number literal or a `const` of one.
+- _(minor)_
+  The Step tab names each effect the live page does not run while it waits, and the arrows that answer it, with the `withTimeout` length when the source gives one. The Details timer line is gone: the Step tab's advance button says when a timer fires.
+
 ## 0.42.0
 
 <sub>2026-12-01</sub>

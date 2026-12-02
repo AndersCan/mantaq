@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.52.0
+
+<sub>2026-12-02</sub>
+
+- _(minor)_
+  An effect in the viz document carries `timeouts`: the event and length of each `withTimeout` it arms, read from the machine's source when the length is a number literal or a `const` of one.
+
 ## 0.51.1
 
 <sub>2026-12-02</sub>
