@@ -353,3 +353,72 @@ test("without one", () => {
     expect(steps?.[0]).toEqual(["PAY_CLICKED", undefined]);
   });
 });
+
+const REMEMBERED = join(HERE, "fixtures/remembered-ask.ts");
+
+function declinesAfterClose(): string {
+  return `
+test("declines", () => {
+  const clock = VirtualClock();
+  const actor = make.create({ clock });
+  actor.send({ type: "ask" });
+  clock.advance(10);
+  actor.send({ type: "close" });
+  actor.send({ type: "answer", payload: { code: "a" } });
+  expect(actor.state.name).toBe("declined");
+});
+test("closes", () => {
+  const clock = VirtualClock();
+  const actor = make.create({ clock });
+  actor.send({ type: "ask" });
+  clock.advance(10);
+  actor.send({ type: "close" });
+  expect(actor.state.name).toBe("closed");
+});`;
+}
+
+describe("recordRuns plays the page's walk with effects held", () => {
+  test("a walk that reads what an effect body wrote fails and is not recorded", () => {
+    const dir = join(SCRATCH, "held-effect-variable");
+    const file = testFile(dir, declinesAfterClose(), {
+      fixture: REMEMBERED,
+      factory: "rememberedAsk",
+    });
+    const result = run(dir, {});
+    expect(result.ok).toBe(false);
+    const line = result.output.split("\n").find((each) => each.includes("recordRuns: run"));
+    expect(line?.slice(line.indexOf("recordRuns:"))).toBe(
+      'recordRuns: run "declines" plays to sending on its board page, the test ended in declined. The page never runs an effect body: keep what a later step reads in context or a state payload, written by a handler, never in a variable an effect fills.',
+    );
+    const text = readFileSync(file, "utf8");
+    expect(text.includes('"closes"') && !text.includes('"declines"')).toBe(true);
+  });
+
+  test("the same walk with the code in context is recorded", () => {
+    const dir = join(SCRATCH, "held-context");
+    const file = testFile(dir, declinesAfterClose(), {
+      fixture: REMEMBERED,
+      factory: "rememberedAskInContext",
+    });
+    expect(run(dir, {}).ok).toBe(true);
+    const text = readFileSync(file, "utf8");
+    expect(text.includes('"closes"') && text.includes('"declines"')).toBe(true);
+  });
+
+  const goes = `test("goes", () => { make.create().send({ type: "go" }); });`;
+  const UNSTEADY = join(HERE, "fixtures/unsteady.ts");
+
+  test("a replay that ends elsewhere is the replay check's to report: the run is recorded", () => {
+    const dir = join(SCRATCH, "held-replay-ends-elsewhere");
+    const file = testFile(dir, goes, { fixture: UNSTEADY, factory: "unsteadyEnd" });
+    expect(run(dir, {}).ok).toBe(true);
+    expect(readFileSync(file, "utf8").includes('"goes"')).toBe(true);
+  });
+
+  test("a factory that throws on the page's build does not fail the test", () => {
+    const dir = join(SCRATCH, "held-factory-throws");
+    const file = testFile(dir, goes, { fixture: UNSTEADY, factory: "unsteadyBuild" });
+    expect(run(dir, {}).ok).toBe(true);
+    expect(readFileSync(file, "utf8").includes('"goes"')).toBe(true);
+  });
+});

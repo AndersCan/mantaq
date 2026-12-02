@@ -7,6 +7,7 @@ import { basename, dirname, join } from "node:path";
 import { afterEach, expect } from "vite-plus/test";
 import { isActor, messageOf, otherActorsOf } from "./fuzz/run.ts";
 import type { FuzzTarget } from "./fuzz/run.ts";
+import { replaySteps } from "./replay.ts";
 import { heldSteps, normalizeRun, RUN_DROPPED } from "./runs.ts";
 
 interface Recorded {
@@ -121,6 +122,20 @@ function replayProblem(each: Pending, run: Recorded): string {
   return `recordRuns: run "${run.name}"${RUN_DROPPED}${reason} This test passed: ${each.extra.join(", ")}.`;
 }
 
+/** Empty when the board page, which holds effect bodies, plays the run to the test's end; else the reason. */
+function heldProblem(each: Pending, run: Recorded): string {
+  const target = pageTarget(each);
+  const problem = Either.from(() => {
+    const ran = normalizeRun(target, run);
+    if (Either.isLeft(ran)) return "";
+    const steps = heldSteps(target, { run, ran: ran[1] });
+    const held = replaySteps(target, { steps, effectMode: "held" });
+    if (!Either.isRight(held) || held[1].end === run.end) return "";
+    return `recordRuns: run "${run.name}" plays to ${held[1].end} on its board page, the test ended in ${run.end}. The page never runs an effect body: keep what a later step reads in context or a state payload, written by a handler, never in a variable an effect fills.`;
+  });
+  return Either.isLeft(problem) ? "" : problem[1];
+}
+
 /** A step as the board's address holds it: `@800`, `go`, `waiter>go={"a":1}`. */
 function stepText(step: VizStep): string {
   if (step.kind === "advance") return `@${step.ms}`;
@@ -165,7 +180,8 @@ function finish(attempt: Pending[], passed: boolean): void {
     const count = (counts.get(each.name) ?? 0) + 1;
     const name = count === 1 ? each.name : `${each.name} #${count}`;
     const run = { name, end: each.actor.state.name, steps: each.steps };
-    const unreplayed = replayProblem(each, run);
+    const replayed = replayProblem(each, run);
+    const unreplayed = replayed === "" ? heldProblem(each, run) : replayed;
     if (unreplayed !== "") {
       dropped.push(unreplayed);
       continue;
