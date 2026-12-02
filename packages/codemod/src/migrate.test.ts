@@ -312,9 +312,12 @@ config.on(go, { event: go });
 declare const b: ActorBuilder<[typeof idle], [typeof go], [], [], unknown>;
 namespace N {
   b.on(idle, { event: go, handler: () => ({}) });
+  b.on(idle, { event: stop, handler: () => ({}) });
 }
 `;
-    expect(squash(run(text, [chainApi]))).toContain("b.state(idle).on(go,{handler:()=>({})});");
+    expect(squash(run(text, [chainApi]))).toContain(
+      "b.state(idle).on(go,{handler:()=>({})}).on(stop,{handler:()=>({})});",
+    );
   });
 
   test("keeps calls on two builders in one block apart", () => {
