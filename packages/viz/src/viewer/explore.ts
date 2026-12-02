@@ -231,10 +231,10 @@ function outputRows(
 }
 
 /** The held effects still waiting in the current state, each with the arrows that answer it: "A", "A or B", "A, B or C", each with its length when the source gives one. */
-function waitingSection(doc: Document, options: LivePartsOptions): HTMLElement | null {
+function waitingSection(doc: Document, options: LivePartsOptions): HTMLElement[] {
   const { machine, live } = options;
   const { state } = live;
-  if (state.waiting.length === 0) return null;
+  if (state.waiting.length === 0) return [];
   const current = machine.states.find((each) => each.id === state.state);
   const moves = movesFrom(machine, state.state);
   const rows = state.waiting.map((name) => {
@@ -251,7 +251,7 @@ function waitingSection(doc: Document, options: LivePartsOptions): HTMLElement |
     const text = answers.length === 0 ? first : [...first, " Click its answer: ", ...listed, "."];
     return html(doc, "li", { "data-waiting": name }, text);
   });
-  return html(doc, "ul", { "data-group": "waiting" }, rows);
+  return [html(doc, "ul", { "data-group": "waiting" }, rows)];
 }
 
 /** "kitchen sent " when a part is known to have sent it; "" is the machine itself. */
@@ -379,7 +379,7 @@ function liveParts(doc: Document, options: LivePartsOptions): Array<HTMLElement 
   return [
     runList(doc, machine, live),
     ...childrenSections(doc, machine, moves),
-    final ? null : waitingSection(doc, { machine, live, final }),
+    ...(final ? [] : waitingSection(doc, { machine, live, final })),
     final ? null : timersSection(doc, { state, send: live.send }),
   ];
 }

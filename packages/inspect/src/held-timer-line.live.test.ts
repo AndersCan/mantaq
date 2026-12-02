@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { expect, test } from "vite-plus/test";
-import { join } from "node:path";
-import { serializeViz } from "@mantaq/viz";
-import { VirtualClock } from "@mantaq/core";
-import { deadline } from "./fixtures/machine-values.ts";
 import { inspectModule, vizDocument } from "./index.ts";
+import { deadline } from "./fixtures/machine-values.ts";
+import { join } from "node:path";
 import { mountDriven } from "./live-page.ts";
 import { sendVia } from "./send-via.ts";
+import { serializeViz } from "@mantaq/viz";
+import { VirtualClock } from "@mantaq/core";
 
 test("a held effect on the live page names its answer and the length the source gives", async () => {
   const inspected = await inspectModule(
