@@ -3,6 +3,7 @@
  * `const`, a computed length, two calls for one event, a local function of the same name.
  */
 import { Actor, event, machine, state } from "@mantaq/core";
+import type { EffectInput } from "@mantaq/core";
 import { withTimeout as sugarTimeout } from "@mantaq/sugar";
 
 const DEADLINE = 900_000;
@@ -13,9 +14,13 @@ const computed = state("computed")();
 const zero = state("zero")();
 const twice = state("twice")();
 const local = state("local")();
+const helper = state("helper")();
+const mixed = state("mixed")();
+const negative = state("negative")();
 const done = state("done")().final();
 
 const expired = event("expired")();
+const tooSlow = event("tooSlow")();
 const start = event("start")();
 
 interface LocalTimeout {
@@ -24,12 +29,17 @@ interface LocalTimeout {
 
 function withTimeout(_ms: number, _options: LocalTimeout): void {}
 
+/** A `withTimeout` armed from a helper in this file: the reader reads the effect's own options only. */
+function arm(input: EffectInput<unknown, unknown, ReturnType<typeof expired.create>>): void {
+  sugarTimeout(800, { input, event: () => expired.create() });
+}
+
 export const timeouts = machine("effect-timeouts", {
   create: ({ clock }) => {
     const actor = Actor({
       inputs: [start],
-      internal: [expired],
-      states: [literal, constant, computed, zero, twice, local, done],
+      internal: [expired, tooSlow],
+      states: [literal, constant, computed, zero, twice, local, helper, mixed, negative, done],
       initial: literal,
       clock,
       context: {},
@@ -66,6 +76,24 @@ export const timeouts = machine("effect-timeouts", {
           name: "mine",
           sends: [expired],
           fn: () => withTimeout(800, { event: () => expired.create() }),
+        });
+        m.effect(helper, {
+          name: "armed",
+          sends: [expired],
+          fn: (input) => arm(input),
+        });
+        m.effect(mixed, {
+          name: "both",
+          sends: [expired, tooSlow],
+          fn: (input) => {
+            sugarTimeout(800, { input, event: () => expired.create() });
+            sugarTimeout(2000, { input, event: () => tooSlow.create() });
+          },
+        });
+        m.effect(negative, {
+          name: "backwards",
+          sends: [expired],
+          fn: (input) => sugarTimeout(-1, { input, event: () => expired.create() }),
         });
         m.on(literal, { event: start, to: [done], handler: () => ({ state: done }) });
       },

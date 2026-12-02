@@ -23,18 +23,23 @@ describe("validateViz reads effect timeouts", () => {
       ],
     });
     const parsed = Either.getRight(validateViz(timed));
-    expect(parsed?.machines[0]?.states[0]?.effects).toEqual([
-      {
-        name: "chargeCard",
-        sends: [],
-        timeouts: [
-          { event: "paymentTimeout", ms: 800 },
-          { event: "instant", ms: 0 },
-        ],
-      },
-    ]);
     const plain = Either.getRight(validateViz(documentWithEffect({ name: "x", sends: [] })));
-    expect("timeouts" in (plain?.machines[0]?.states[0]?.effects[0] ?? {})).toBe(false);
+    expect({
+      timed: parsed?.machines[0]?.states[0]?.effects,
+      plain: plain?.machines[0]?.states[0]?.effects,
+    }).toEqual({
+      timed: [
+        {
+          name: "chargeCard",
+          sends: [],
+          timeouts: [
+            { event: "paymentTimeout", ms: 800 },
+            { event: "instant", ms: 0 },
+          ],
+        },
+      ],
+      plain: [{ name: "x", sends: [] }],
+    });
   });
 
   test("a timeout without a finite length is reported at its path", () => {

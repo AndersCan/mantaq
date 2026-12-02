@@ -199,15 +199,12 @@ function collectEffectDoc(
   effectDocs.set(state, [...(effectDocs.get(state) ?? []), doc]);
 }
 
-/** Whether the callee is sugar's `withTimeout`, through a re-export; a local function of the same name is not. */
-function isSugarTimeout(checker: ts.TypeChecker, callee: ts.Expression): boolean {
+/** Whether the callee comes from sugar, through a re-export; a local function of the same name is not. */
+function isSugarCallee(checker: ts.TypeChecker, callee: ts.Expression): boolean {
   const direct = checker.getSymbolAtLocation(callee);
   const isAlias = direct !== undefined && (direct.flags & ts.SymbolFlags.Alias) !== 0;
   const symbol = isAlias ? checker.getAliasedSymbol(direct) : direct;
-  if (symbol === undefined || symbol.name !== "withTimeout") {
-    return false;
-  }
-  return (symbol.declarations ?? []).some((declaration) => {
+  return (symbol?.declarations ?? []).some((declaration) => {
     const fileName = declaration.getSourceFile().fileName.replace(/\\/g, "/");
     return fileName.includes("/sugar/");
   });
@@ -233,7 +230,7 @@ function timeoutOf(
   if (durationArg === undefined || options === undefined) {
     return undefined;
   }
-  if (!isSugarTimeout(checker, call.expression) || !ts.isObjectLiteralExpression(options)) {
+  if (!isSugarCallee(checker, call.expression) || !ts.isObjectLiteralExpression(options)) {
     return undefined;
   }
   const duration = checker.getTypeAtLocation(durationArg);
@@ -261,6 +258,18 @@ interface EffectTimeoutRecord {
   effectTimeouts: Map<string, { event: string; ms: number }[]>;
 }
 
+/** One entry per event, in first-seen order; an event armed with two different lengths is left out. */
+function sameLengthEvents(
+  calls: ReadonlyArray<{ event: string; ms: number }>,
+): { event: string; ms: number }[] {
+  const events = [...new Set(calls.map((call) => call.event))];
+  return events.flatMap((event) => {
+    const armed = calls.filter((call) => call.event === event);
+    const [first] = armed;
+    return first !== undefined && armed.every((call) => call.ms === first.ms) ? [first] : [];
+  });
+}
+
 function collectEffectTimeouts(options: EffectTimeoutRecord): void {
   const { checker, call, effectTimeouts } = options;
   if (!ts.isPropertyAccessExpression(call.expression) || call.expression.name.text !== "effect") {
@@ -279,17 +288,16 @@ function collectEffectTimeouts(options: EffectTimeoutRecord): void {
   if (state === null || effect === undefined) {
     return;
   }
-  const found: { event: string; ms: number }[] = [];
+  const calls: { event: string; ms: number }[] = [];
   function visit(node: ts.Node): void {
     const timeout = ts.isCallExpression(node) ? timeoutOf(checker, node) : undefined;
-    // The first literal length of an event wins.
-    const seen = timeout !== undefined && found.some((each) => each.event === timeout.event);
-    if (timeout !== undefined && !seen) {
-      found.push(timeout);
+    if (timeout !== undefined) {
+      calls.push(timeout);
     }
     ts.forEachChild(node, visit);
   }
   visit(effectOptions);
+  const found = sameLengthEvents(calls);
   if (found.length > 0) {
     effectTimeouts.set(`${state}\u0000${effect}`, found);
   }
