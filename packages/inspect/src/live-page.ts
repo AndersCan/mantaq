@@ -173,25 +173,24 @@ function pickerOf(doc: Document, options: PickerOptions): HTMLElement[] {
   return [bar];
 }
 
+interface MountDrivenContext {
+  source: string;
+  text: string;
+  targets: LiveTargets;
+  /** Dev server frame page and the machine ids that have a preview file; the viewer gets a Screen tab for those. */
+  preview?: { path: string; machines: ReadonlyArray<string> };
+  /** Where each machine's outputs go, shown on live steps. */
+  routes?: VizOutputRoutes;
+  /** "real": effects run, timers wait for the time buttons. Default "held": the Step tab names each waiting effect and the arrows that answer it. */
+  effectMode?: "held" | "real";
+  /** Open with only the diagram and a "Show controls" button. */
+  diagramOnly?: boolean;
+  /** The recorded run this viewer opens on when the address names none. */
+  run?: string;
+}
+
 /** Mount the document at `text`; machines with a target run live, the rest show the diagram and Details only. */
-export function mountDriven(
-  root: HTMLElement,
-  context: {
-    source: string;
-    text: string;
-    targets: LiveTargets;
-    /** Dev server frame page and the machine ids that have a preview file; the viewer gets a Screen tab for those. */
-    preview?: { path: string; machines: ReadonlyArray<string> };
-    /** Where each machine's outputs go, shown on live steps. */
-    routes?: VizOutputRoutes;
-    /** "real": effects run, timers wait for the time buttons. Default "held": the Step tab names each waiting effect and the arrows that answer it. */
-    effectMode?: "held" | "real";
-    /** Open with only the diagram and a "Show controls" button. */
-    diagramOnly?: boolean;
-    /** The recorded run this viewer opens on when the address names none. */
-    run?: string;
-  },
-): void {
+export function mountDriven(root: HTMLElement, context: MountDrivenContext): void {
   const parsed = parseViz(context.text);
   if (Either.isLeft(parsed)) {
     showIssues(root, { source: context.source, issues: parsed[0] });
