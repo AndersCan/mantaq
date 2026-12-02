@@ -18,13 +18,14 @@ describe("Actor.settled", () => {
       states: [idle, a, b],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [a], handler: () => ({ state: a }) });
-        m.effect(a, {
-          name: "chainToNext",
-          fn: ({ emit }) => Promise.resolve().then(() => emit(next.create())),
-        });
-        m.on(a, { event: next, to: [b], handler: () => ({ state: b }) });
-        m.effect(b, {
+        m.state(idle).on(trigger, { to: [a], handler: () => ({ state: a }) });
+        m.state(a)
+          .effect({
+            name: "chainToNext",
+            fn: ({ emit }) => Promise.resolve().then(() => emit(next.create())),
+          })
+          .on(next, { to: [b], handler: () => ({ state: b }) });
+        m.state(b).effect({
           name: "flagArrival",
           fn: () =>
             Promise.resolve().then(() => {
@@ -54,13 +55,14 @@ describe("Actor.settled", () => {
       states: [idle, loading, loaded],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: go, to: [loading], handler: () => ({ state: loading }) });
-        m.effect(loading, {
-          name: "neverAnswers",
-          sends: [done],
-          fn: () => new Promise<void>(() => {}),
-        });
-        m.on(loading, { event: done, to: [loaded], handler: () => ({ state: loaded }) });
+        m.state(idle).on(go, { to: [loading], handler: () => ({ state: loading }) });
+        m.state(loading)
+          .effect({
+            name: "neverAnswers",
+            sends: [done],
+            fn: () => new Promise<void>(() => {}),
+          })
+          .on(done, { to: [loaded], handler: () => ({ state: loaded }) });
       },
     });
 
@@ -86,9 +88,8 @@ describe("Actor dispatch resolution", () => {
       states: [idle, active],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [active], handler: () => ({ state: active }) });
-        m.onAny({
-          event: trigger,
+        m.state(idle).on(trigger, { to: [active], handler: () => ({ state: active }) });
+        m.any().on(trigger, {
           to: [idle],
           handler: () => {
             anyRuns++;
@@ -113,7 +114,7 @@ describe("Actor dispatch resolution", () => {
       states: [pending, done],
       initial: pending,
       setup: (m) => {
-        m.on(pending, { event: finish, to: [done], handler: () => ({ state: done }) });
+        m.state(pending).on(finish, { to: [done], handler: () => ({ state: done }) });
       },
     });
 
@@ -140,15 +141,16 @@ describe("Actor effects", () => {
       states: [idle, done],
       initial: idle,
       setup: (m) => {
-        m.effect(idle, {
-          name: "tickOnInit",
-          fn: ({ event, emit }) => {
-            effectRuns++;
-            expect(event.type).toBe("__init");
-            emit(tick.create());
-          },
-        });
-        m.on(idle, { event: tick, to: [done], handler: () => ({ state: done }) });
+        m.state(idle)
+          .effect({
+            name: "tickOnInit",
+            fn: ({ event, emit }) => {
+              effectRuns++;
+              expect(event.type).toBe("__init");
+              emit(tick.create());
+            },
+          })
+          .on(tick, { to: [done], handler: () => ({ state: done }) });
       },
     });
     const doneSnap = actor.snapshot();
@@ -171,16 +173,17 @@ describe("Actor effects", () => {
       states: [idle, done],
       initial: idle,
       setup: (m) => {
-        m.effect(idle, {
-          name: "armTickTimer",
-          fn: ({ emit }) => {
-            clock.setTimeout(500, {
-              cb: () => emit(tick.create()),
-              signal: new AbortController().signal,
-            });
-          },
-        });
-        m.on(idle, { event: tick, to: [done], handler: () => ({ state: done }) });
+        m.state(idle)
+          .effect({
+            name: "armTickTimer",
+            fn: ({ emit }) => {
+              clock.setTimeout(500, {
+                cb: () => emit(tick.create()),
+                signal: new AbortController().signal,
+              });
+            },
+          })
+          .on(tick, { to: [done], handler: () => ({ state: done }) });
       },
     });
     const statesAt = [actor.snapshot().path[0]];
@@ -209,13 +212,14 @@ describe("Actor effects", () => {
         states: [idle, done],
         initial: idle,
         setup: (m) => {
-          m.effect(idle, {
-            name: "armTickTimer",
-            fn: ({ emit, signal }) => {
-              clock.setTimeout(500, { cb: () => emit(tick.create()), signal });
-            },
-          });
-          m.on(idle, { event: tick, to: [done], handler: () => ({ state: done }) });
+          m.state(idle)
+            .effect({
+              name: "armTickTimer",
+              fn: ({ emit, signal }) => {
+                clock.setTimeout(500, { cb: () => emit(tick.create()), signal });
+              },
+            })
+            .on(tick, { to: [done], handler: () => ({ state: done }) });
         },
       });
       clock.advance(500);
@@ -235,8 +239,8 @@ describe("Actor effects", () => {
       states: [pending, done],
       initial: pending,
       setup: (m) => {
-        m.on(pending, { event: finish, to: [done], handler: () => ({ state: done }) });
-        m.effect(done, {
+        m.state(pending).on(finish, { to: [done], handler: () => ({ state: done }) });
+        m.state(done).effect({
           name: "countFinalEntry",
           fn: () => {
             finalEffectRuns++;
@@ -263,8 +267,11 @@ describe("Actor effects", () => {
       states: [childIdle, childDone],
       initial: childIdle,
       setup: (m) => {
-        m.on(childIdle, { event: childGo, to: [childDone], handler: () => ({ state: childDone }) });
-        m.effect(childDone, { name: "emitChildOut", fn: ({ emit }) => emit(childOut.create()) });
+        m.state(childIdle).on(childGo, { to: [childDone], handler: () => ({ state: childDone }) });
+        m.state(childDone).effect({
+          name: "emitChildOut",
+          fn: ({ emit }) => emit(childOut.create()),
+        });
       },
     });
 
@@ -274,8 +281,7 @@ describe("Actor effects", () => {
       initial: parentIdle,
       regions: { child },
       setup: (m) => {
-        m.on(parentIdle, {
-          event: childOut,
+        m.state(parentIdle).on(childOut, {
           to: [parentActive],
           handler: () => ({ state: parentActive }),
         });
@@ -301,14 +307,15 @@ describe("Actor effects", () => {
       states: [idle, running],
       initial: idle,
       setup: (m) => {
-        m.effect(running, {
-          name: "captureSignal",
-          fn: ({ signal }) => {
-            effectSignal = signal;
-          },
-        });
-        m.on(idle, { event: trigger, to: [running], handler: () => ({ state: running }) });
-        m.on(running, { event: stop, to: [idle], handler: () => ({ state: idle }) });
+        m.state(running)
+          .effect({
+            name: "captureSignal",
+            fn: ({ signal }) => {
+              effectSignal = signal;
+            },
+          })
+          .on(stop, { to: [idle], handler: () => ({ state: idle }) });
+        m.state(idle).on(trigger, { to: [running], handler: () => ({ state: running }) });
       },
     });
 
@@ -329,14 +336,13 @@ describe("Actor effects", () => {
       states: [idle, running],
       initial: idle,
       setup: (m) => {
-        m.effect(running, {
+        m.state(running).effect({
           name: "capturePayload",
           fn: ({ state }) => {
             payload = state.payload;
           },
         });
-        m.on(idle, {
-          event: trigger,
+        m.state(idle).on(trigger, {
           to: [running],
           handler: () => ({ state: running.create({ url: "https://x" }) }),
         });
@@ -360,7 +366,7 @@ describe("Actor regions", () => {
       initial: cIdle,
       clock: childClock,
       setup: (m) => {
-        m.effect(cIdle, {
+        m.state(cIdle).effect({
           name: "startHeartbeat",
           fn: (input) => {
             input.clock.setInterval(10, { signal: input.signal, cb: () => {} });
@@ -398,8 +404,7 @@ describe("Actor context change detection", () => {
       initial: idle,
       context: { progress: 1 },
       setup: (m) => {
-        m.on(idle, {
-          event: reset,
+        m.state(idle).on(reset, {
           handler: (_e, { context }) => {
             context.set({ progress: 0 });
             return {};
@@ -424,9 +429,8 @@ describe("Actor context change detection", () => {
       initial: idle,
       context: { n: 0 },
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [active], handler: () => ({ state: active }) });
-        m.onAny({
-          event: tick,
+        m.state(idle).on(trigger, { to: [active], handler: () => ({ state: active }) });
+        m.any().on(tick, {
           handler: (_e, { context }) => {
             context.set({ n: 5 });
             return {};
@@ -460,9 +464,8 @@ describe("Actor context change detection", () => {
       initial: idle,
       context: { n: 0 },
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [active], handler: () => ({ state: active }) });
-        m.onAny({
-          event: tick,
+        m.state(idle).on(trigger, { to: [active], handler: () => ({ state: active }) });
+        m.any().on(tick, {
           handler: (_e, { context }) => {
             context.set({ n: 5 });
             return {};
@@ -493,8 +496,7 @@ describe("Actor context change detection", () => {
       initial: idle,
       context: { n: 0 },
       setup: (m) => {
-        m.on(idle, {
-          event: trigger,
+        m.state(idle).on(trigger, {
           to: [active],
           handler: (_e, { context }) => {
             const current = context.get();
@@ -519,8 +521,7 @@ describe("Actor context change detection", () => {
       initial: idle,
       context: { n: 1 },
       setup: (m) => {
-        m.on(idle, {
-          event: tick,
+        m.state(idle).on(tick, {
           handler: (_e, { context }) => {
             const current = context.get();
             context.set({ ...current, n: 2 });
@@ -550,8 +551,7 @@ describe("Actor context change detection", () => {
       initial: idle,
       context: makeProgress(),
       setup: (m) => {
-        m.on(idle, {
-          event: tick,
+        m.state(idle).on(tick, {
           handler: (_e, { context }) => {
             const current = context.get();
             current.progress += 1;
@@ -577,8 +577,7 @@ describe("Actor payload normalization", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.on(idle, {
-          event: update,
+        m.state(idle).on(update, {
           handler: (e) => {
             void e.payload.codeSize;
             return {};
@@ -603,8 +602,7 @@ describe("Actor payload normalization", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.on(idle, {
-          event: update,
+        m.state(idle).on(update, {
           handler: (e) => {
             seen = e.payload;
             return {};
@@ -627,8 +625,7 @@ describe("Actor snapshot payload", () => {
       states: [idle, ready],
       initial: idle,
       setup: (m) => {
-        m.on(idle, {
-          event: trigger,
+        m.state(idle).on(trigger, {
           to: [ready],
           handler: () => ({ state: ready.create({ items: ["a"] }) }),
         });
@@ -663,7 +660,7 @@ describe("Actor snapshot payload", () => {
       states: [idle, ready],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [ready], handler: () => ({ state: ready }) });
+        m.state(idle).on(trigger, { to: [ready], handler: () => ({ state: ready }) });
       },
     });
     actor.send(trigger.create());
@@ -684,7 +681,7 @@ describe("Actor transition observability", () => {
       states: [home],
       initial: home,
       setup: (m) => {
-        m.on(home, { event: reset, to: [home], handler: () => ({ state: home }) });
+        m.state(home).on(reset, { to: [home], handler: () => ({ state: home }) });
       },
     });
     const seen: Array<{ from: string; to: string; transitioned: boolean }> = [];
@@ -703,7 +700,7 @@ describe("Actor transition observability", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.onAny({ event: tick, handler: () => ({}) });
+        m.any().on(tick, { handler: () => ({}) });
       },
     });
     const seen: Array<{ from: string; to: string; transitioned: boolean }> = [];
@@ -723,7 +720,7 @@ describe("Actor transition observability", () => {
       states: [idle, active],
       initial: idle,
       setup: (m) => {
-        m.onAny({ event: trigger, to: [active], handler: () => ({ state: active }) });
+        m.any().on(trigger, { to: [active], handler: () => ({ state: active }) });
       },
     });
     const seen: Array<{ from: string; to: string; transitioned: boolean }> = [];
@@ -746,9 +743,10 @@ describe("Actor transition observability", () => {
       states: [a, b, c],
       initial: a,
       setup: (m) => {
-        m.on(a, { event: start, to: [b], handler: () => ({ state: b }) });
-        m.effect(b, { name: "emitNext", fn: ({ emit }) => emit(next.create()) });
-        m.on(b, { event: next, to: [c], handler: () => ({ state: c }) });
+        m.state(a).on(start, { to: [b], handler: () => ({ state: b }) });
+        m.state(b)
+          .effect({ name: "emitNext", fn: ({ emit }) => emit(next.create()) })
+          .on(next, { to: [c], handler: () => ({ state: c }) });
       },
     });
     const seen: Array<{ from: string; to: string }> = [];
@@ -769,8 +767,7 @@ describe("Actor handler state", () => {
       states: [pending, approved],
       initial: pending.create({ id: "c-1" }),
       setup: (m) => {
-        m.on(pending, {
-          event: approve,
+        m.state(pending).on(approve, {
           to: [approved],
           handler: (_e, { state }) => ({ state: approved.create(state.payload) }),
         });
@@ -792,8 +789,7 @@ describe("Actor handler state", () => {
       states: [idle, pending],
       initial: pending.create({ id: "c-2" }),
       setup: (m) => {
-        m.onAny({
-          event: ping,
+        m.any().on(ping, {
           handler: (_e, { state }) => {
             seen.push(state.name === "pending" ? state.payload.id : state.name);
             return {};
@@ -817,13 +813,11 @@ describe("Actor handler state", () => {
       states: [first, second],
       initial: first.create({ n: 1 }),
       setup: (m) => {
-        m.on(first, {
-          event: next,
+        m.state(first).on(next, {
           to: [second],
           handler: (_e, { state }) => ({ state: second.create({ n: state.payload.n + 1 }) }),
         });
-        m.on(second, {
-          event: next,
+        m.state(second).on(next, {
           handler: (_e, { state }) => {
             seen.push(state);
             return {};
@@ -848,8 +842,7 @@ describe("Handlers that return nothing", () => {
       states: [locked, unlocked],
       initial: locked,
       setup: (m) => {
-        m.on(locked, {
-          event: enter,
+        m.state(locked).on(enter, {
           to: [unlocked],
           handler: (e) => {
             if (e.payload.code === "1234") return { state: unlocked };

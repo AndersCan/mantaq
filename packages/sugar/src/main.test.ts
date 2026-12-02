@@ -129,8 +129,8 @@ describe("sugar re-exports", () => {
           states: [off, onState],
           initial: off,
           setup: (m) => {
-            m.on(off, { event: toggle, to: [onState], handler: () => ({ state: onState }) });
-            m.on(onState, { event: toggle, to: [off], handler: () => ({ state: off }) });
+            m.state(off).on(toggle, { to: [onState], handler: () => ({ state: onState }) });
+            m.state(onState).on(toggle, { to: [off], handler: () => ({ state: off }) });
           },
         }),
       );
@@ -170,8 +170,7 @@ describe("sugar re-exports", () => {
         states: [off, finished],
         initial: off,
         setup: (m) => {
-          m.on(off, {
-            event: goEvent,
+          m.state(off).on(goEvent, {
             to: [finished],
             handler: () => ({ state: finished, emit: [done.create({ ok: true })] }),
           });

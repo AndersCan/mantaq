@@ -20,13 +20,11 @@ export const answer = machine("answer", {
       initial: noAskYet,
       clock,
       setup: (m) => {
-        m.on(noAskYet, {
-          event: ask,
+        m.state(noAskYet).on(ask, {
           to: [waitingForAnswer],
           handler: (event) => ({ state: waitingForAnswer, payload: event.payload }),
         });
-        m.on(waitingForAnswer, {
-          event: answered,
+        m.state(waitingForAnswer).on(answered, {
           to: [accepted, declined],
           handler: (event, { state: current }) => {
             if (event.payload.code !== current.payload.code) return {};

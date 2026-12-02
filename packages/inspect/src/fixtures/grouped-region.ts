@@ -26,17 +26,15 @@ export const groupedRegion = machine("groupedRegion", {
       states: [inCart, chargingCard, confirming, paid],
       initial: inCart,
       setup: (m) => {
-        m.on(inCart, {
-          event: checkout,
+        m.state(inCart).on(checkout, {
           to: [chargingCard],
           handler: () => ({ state: chargingCard }),
         });
-        m.on(chargingCard, {
-          event: charged,
+        m.state(chargingCard).on(charged, {
           to: [confirming],
           handler: () => ({ state: confirming }),
         });
-        m.on(confirming, { event: confirmed, to: [paid], handler: () => ({ state: paid }) });
+        m.state(confirming).on(confirmed, { to: [paid], handler: () => ({ state: paid }) });
       },
     });
     return Actor({

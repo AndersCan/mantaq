@@ -11,8 +11,9 @@ export function syncActor() {
     states: [idle, busy],
     initial: idle,
     setup: (m) => {
-      /** The copy starts the work. */
-      m.on(idle, { event: go, to: [busy], handler: () => ({ state: busy }) });
+      m.state(idle)
+        /** The copy starts the work. */
+        .on(go, { to: [busy], handler: () => ({ state: busy }) });
     },
   });
 }

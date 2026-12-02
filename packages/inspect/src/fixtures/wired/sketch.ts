@@ -13,7 +13,7 @@ export const sketchDraft = machine("sketch", {
       initial: idle,
       clock,
       setup: (m) => {
-        m.on(idle, { event: start, to: [idle], handler: () => ({ state: idle }) });
+        m.state(idle).on(start, { to: [idle], handler: () => ({ state: idle }) });
       },
     });
   },

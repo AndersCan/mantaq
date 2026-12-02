@@ -14,8 +14,8 @@ describe("API smoke", () => {
       states: [idle, running],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: start, to: [running], handler: () => ({ state: running }) });
-        m.on(running, { event: stop, to: [idle], handler: () => ({ state: idle }) });
+        m.state(idle).on(start, { to: [running], handler: () => ({ state: running }) });
+        m.state(running).on(stop, { to: [idle], handler: () => ({ state: idle }) });
       },
     });
 
@@ -37,8 +37,7 @@ describe("API smoke", () => {
       states: [idle, running],
       initial: { state: idle, payload: { x: 0 } },
       setup: (m) => {
-        m.on(idle, {
-          event: start,
+        m.state(idle).on(start, {
           to: [running],
           handler: (event) => {
             expect(typeof event.payload.url).toBe("string");
@@ -62,7 +61,7 @@ describe("API smoke", () => {
       initial: idle,
       clock,
       setup: (m) => {
-        m.on(idle, { event: ping, handler: () => ({}) });
+        m.state(idle).on(ping, { handler: () => ({}) });
       },
     });
     actor.send(ping.create());

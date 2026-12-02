@@ -27,17 +27,17 @@ function create(options: { receiver: "none" | "busy-only" | "any"; stray?: true 
     initial: browsing,
     clock,
     setup: (m) => {
-      m.on(browsing, { event: payClicked, to: [waiting], handler: () => ({ state: waiting }) });
-      m.effect(waiting, {
-        name: "deadline",
-        sends: [waitedTooLong],
-        fn: (input) => withTimeout(30_000, { input, event: () => waitedTooLong.create() }),
-      });
-      m.on(waiting, {
-        event: waitedTooLong,
-        to: [gaveUp],
-        handler: () => ({ state: gaveUp, emit: [timedOut.create()] }),
-      });
+      m.state(browsing).on(payClicked, { to: [waiting], handler: () => ({ state: waiting }) });
+      m.state(waiting)
+        .effect({
+          name: "deadline",
+          sends: [waitedTooLong],
+          fn: (input) => withTimeout(30_000, { input, event: () => waitedTooLong.create() }),
+        })
+        .on(waitedTooLong, {
+          to: [gaveUp],
+          handler: () => ({ state: gaveUp, emit: [timedOut.create()] }),
+        });
     },
   });
   const payment = Actor({
@@ -46,12 +46,12 @@ function create(options: { receiver: "none" | "busy-only" | "any"; stray?: true 
     initial: ready,
     clock,
     setup: (m) => {
-      m.on(ready, { event: started, to: [busy], handler: () => ({ state: busy }) });
+      m.state(ready).on(started, { to: [busy], handler: () => ({ state: busy }) });
       if (options.receiver === "busy-only") {
-        m.on(busy, { event: timedOut, to: [ready], handler: () => ({ state: ready }) });
+        m.state(busy).on(timedOut, { to: [ready], handler: () => ({ state: ready }) });
       }
       if (options.receiver === "any") {
-        m.onAny({ event: timedOut, to: [ready], handler: () => ({ state: ready }) });
+        m.any().on(timedOut, { to: [ready], handler: () => ({ state: ready }) });
       }
     },
   });

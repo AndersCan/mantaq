@@ -58,8 +58,7 @@ function createRequestHandler(orderId: string, options: { clock: Clock }) {
     clock,
     context: { orderId, timeoutMs: 0 },
     setup: (m) => {
-      m.on(idle, {
-        event: request,
+      m.state(idle).on(request, {
         to: [pending],
         handler: (event, { context }) => {
           const snapshot = context.get();
@@ -68,33 +67,32 @@ function createRequestHandler(orderId: string, options: { clock: Clock }) {
           return { state: pending };
         },
       });
-      m.effect(pending, {
-        name: "startResponseTimeout",
-        fn: (input) => {
-          withTimeout(input.context.get().timeoutMs, {
-            input: input,
-            event: () => timeout.create(),
-          });
-        },
-      });
-      m.on(pending, {
-        event: answer,
-        to: [answered],
-        handler: (event) => ({
-          state: answered,
-          emit: [
-            requestSettled.create({ orderId, status: "answered", result: event.payload.result }),
-          ],
-        }),
-      });
-      m.on(pending, {
-        event: timeout,
-        to: [timedOut],
-        handler: () => ({
-          state: timedOut,
-          emit: [requestSettled.create({ orderId, status: "timedOut" })],
-        }),
-      });
+      m.state(pending)
+        .effect({
+          name: "startResponseTimeout",
+          fn: (input) => {
+            withTimeout(input.context.get().timeoutMs, {
+              input: input,
+              event: () => timeout.create(),
+            });
+          },
+        })
+        .on(answer, {
+          to: [answered],
+          handler: (event) => ({
+            state: answered,
+            emit: [
+              requestSettled.create({ orderId, status: "answered", result: event.payload.result }),
+            ],
+          }),
+        })
+        .on(timeout, {
+          to: [timedOut],
+          handler: () => ({
+            state: timedOut,
+            emit: [requestSettled.create({ orderId, status: "timedOut" })],
+          }),
+        });
     },
   });
 }
@@ -114,35 +112,33 @@ export function createRequester(options: { clock?: Clock; defaultTimeoutMs?: num
     clock,
     context: initialManagerContext,
     setup: (m) => {
-      m.on(open, {
-        event: request,
-        handler: (event, { context }) => {
-          const snapshot = context.get();
-          if (snapshot.results[event.payload.orderId]) {
-            delete snapshot.results[event.payload.orderId];
+      m.state(open)
+        .on(request, {
+          handler: (event, { context }) => {
+            const snapshot = context.get();
+            if (snapshot.results[event.payload.orderId]) {
+              delete snapshot.results[event.payload.orderId];
+              context.set(snapshot);
+            }
+            requests.spawn(event.payload.orderId);
+            requests.send(event.payload.orderId, request.create(event.payload));
+            return {};
+          },
+        })
+        .on(answer, {
+          handler: (event) => {
+            requests.send(event.payload.orderId, answer.create(event.payload));
+            return {};
+          },
+        })
+        .on(requestSettled, {
+          handler: (event, { context }) => {
+            const snapshot = context.get();
+            snapshot.results[event.payload.orderId] = event.payload;
             context.set(snapshot);
-          }
-          requests.spawn(event.payload.orderId);
-          requests.send(event.payload.orderId, request.create(event.payload));
-          return {};
-        },
-      });
-      m.on(open, {
-        event: answer,
-        handler: (event) => {
-          requests.send(event.payload.orderId, answer.create(event.payload));
-          return {};
-        },
-      });
-      m.on(open, {
-        event: requestSettled,
-        handler: (event, { context }) => {
-          const snapshot = context.get();
-          snapshot.results[event.payload.orderId] = event.payload;
-          context.set(snapshot);
-          return { emit: [orderSettled.create(event.payload)] };
-        },
-      });
+            return { emit: [orderSettled.create(event.payload)] };
+          },
+        });
     },
   });
 

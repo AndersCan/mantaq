@@ -14,8 +14,7 @@ export const switchy = machine("switchy", {
       initial: off,
       clock,
       setup: (m) => {
-        m.on(off, {
-          event: dial,
+        m.state(off).on(dial, {
           to: [low, high],
           handler: (event) => {
             switch (event.payload.level) {

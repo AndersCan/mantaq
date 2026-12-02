@@ -19,15 +19,16 @@ describe("dryRun copy", () => {
           initial: idle,
           clock,
           setup: (m) => {
-            m.on(idle, { event: go, to: [charging], handler: () => ({ state: charging }) });
-            m.on(charging, { event: go, to: [], handler: () => ({}) });
-            m.effect(charging, {
-              name: "charge",
-              sends: [],
-              fn: () => {
-                charged.push("card");
-              },
-            });
+            m.state(idle).on(go, { to: [charging], handler: () => ({ state: charging }) });
+            m.state(charging)
+              .on(go, { to: [], handler: () => ({}) })
+              .effect({
+                name: "charge",
+                sends: [],
+                fn: () => {
+                  charged.push("card");
+                },
+              });
           },
         });
         return { actor, clock };
@@ -63,25 +64,25 @@ describe("dryRun drift", () => {
         clock,
         context: { n: 0 },
         setup: (m) => {
-          m.effect(loading, {
-            name: "load",
-            sends: [loaded, counted],
-            fn: async ({ emit }) => {
-              await Promise.resolve();
-              emit(reply === "state" ? loaded.create() : counted.create());
-            },
-          });
-          m.on(loading, { event: loaded, to: [ready], handler: () => ({ state: ready }) });
-          m.on(loading, {
-            event: counted,
-            to: [],
-            handler: (_e, { context }) => {
-              context.set({ n: context.get().n + 1 });
-              return {};
-            },
-          });
-          m.on(loading, { event: go, to: [done], handler: () => ({ state: done }) });
-          m.on(ready, { event: go, to: [done], handler: () => ({ state: done }) });
+          m.state(loading)
+            .effect({
+              name: "load",
+              sends: [loaded, counted],
+              fn: async ({ emit }) => {
+                await Promise.resolve();
+                emit(reply === "state" ? loaded.create() : counted.create());
+              },
+            })
+            .on(loaded, { to: [ready], handler: () => ({ state: ready }) })
+            .on(counted, {
+              to: [],
+              handler: (_e, { context }) => {
+                context.set({ n: context.get().n + 1 });
+                return {};
+              },
+            })
+            .on(go, { to: [done], handler: () => ({ state: done }) });
+          m.state(ready).on(go, { to: [done], handler: () => ({ state: done }) });
         },
       });
       return { actor, clock };
@@ -123,15 +124,16 @@ describe("dryRun region drift", () => {
         states: [online, offline],
         initial: online,
         setup: (m) => {
-          m.effect(online, {
-            name: "watch",
-            sends: [dropped],
-            fn: async ({ emit }) => {
-              await Promise.resolve();
-              emit(dropped.create());
-            },
-          });
-          m.on(online, { event: dropped, to: [offline], handler: () => ({ state: offline }) });
+          m.state(online)
+            .effect({
+              name: "watch",
+              sends: [dropped],
+              fn: async ({ emit }) => {
+                await Promise.resolve();
+                emit(dropped.create());
+              },
+            })
+            .on(dropped, { to: [offline], handler: () => ({ state: offline }) });
         },
       });
       const actor = Actor({
@@ -141,7 +143,7 @@ describe("dryRun region drift", () => {
         initial: idle,
         regions: { network },
         setup: (m) => {
-          m.on(idle, { event: go, to: [done], handler: () => ({ state: done }) });
+          m.state(idle).on(go, { to: [done], handler: () => ({ state: done }) });
         },
       });
       return { actor, clock };

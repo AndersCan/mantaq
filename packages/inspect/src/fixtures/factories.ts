@@ -23,12 +23,12 @@ function doorOn(clock: Clock) {
     states: [closed, opened],
     initial: closed,
     setup: (m) => {
-      m.on(closed, {
-        event: open,
-        to: [opened],
-        handler: (e) => (e.payload.by === "code" ? { state: opened } : {}),
-      });
-      m.on(closed, { event: knock, handler: () => ({}) });
+      m.state(closed)
+        .on(open, {
+          to: [opened],
+          handler: (e) => (e.payload.by === "code" ? { state: opened } : {}),
+        })
+        .on(knock, { handler: () => ({}) });
     },
   });
 }

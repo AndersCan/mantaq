@@ -16,7 +16,7 @@ export const deaf = machine("deaf", {
       states: [idle, busy],
       initial: idle,
       setup: (m) => {
-        m.on(busy, { event: poke, to: [idle], handler: () => ({ state: idle }) });
+        m.state(busy).on(poke, { to: [idle], handler: () => ({ state: idle }) });
       },
     });
   },

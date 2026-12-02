@@ -28,7 +28,7 @@ function createOrphanActor(clock: Clock) {
     states: [idle, running, orphan],
     initial: idle,
     setup: (m) => {
-      m.on(idle, { event: go, to: [running], handler: () => ({ state: running }) });
+      m.state(idle).on(go, { to: [running], handler: () => ({ state: running }) });
     },
   });
 }
@@ -164,8 +164,9 @@ function createUnhandledSendActor(clock: Clock) {
     states: [sender],
     initial: sender,
     setup: (m) => {
-      m.effect(sender, { name: "notify", sends: [ping], fn: () => undefined });
-      m.on(sender, { event: go, to: [sender], handler: () => ({ state: sender }) });
+      m.state(sender)
+        .effect({ name: "notify", sends: [ping], fn: () => undefined })
+        .on(go, { to: [sender], handler: () => ({ state: sender }) });
     },
   });
 }
@@ -177,9 +178,9 @@ function createAnyActor(clock: Clock, withAnyTarget: boolean) {
     states: [idle, running, orphan],
     initial: idle,
     setup: (m) => {
-      m.on(idle, { event: go, to: [running], handler: () => ({ state: running }) });
-      m.on(running, { event: go, to: [running], handler: () => ({ state: running }) });
-      if (withAnyTarget) m.onAny({ event: hop, to: [orphan], handler: () => ({ state: orphan }) });
+      m.state(idle).on(go, { to: [running], handler: () => ({ state: running }) });
+      m.state(running).on(go, { to: [running], handler: () => ({ state: running }) });
+      if (withAnyTarget) m.any().on(hop, { to: [orphan], handler: () => ({ state: orphan }) });
     },
   });
 }
@@ -243,7 +244,7 @@ describe("design error details", () => {
             states: [first, second],
             initial: first,
             setup: (m) => {
-              m.on(first, { event: go, to: [second], handler: () => ({ state: second }) });
+              m.state(first).on(go, { to: [second], handler: () => ({ state: second }) });
             },
           });
           return Actor({
@@ -253,7 +254,7 @@ describe("design error details", () => {
             initial: idle,
             regions: { child },
             setup: (m) => {
-              m.on(idle, { event: go, to: [idle], handler: () => ({ state: idle }) });
+              m.state(idle).on(go, { to: [idle], handler: () => ({ state: idle }) });
             },
           });
         },
@@ -343,10 +344,14 @@ function createCheckoutWithoutTimeoutHandler(
     initial: ready,
     clock,
     setup: (m) => {
-      m.on(ready, { event: payStarted, to: [charging], handler: () => ({ state: charging }) });
-      m.on(charging, { event: charged, to: [ready], handler: () => ({ state: ready }) });
+      m.state(ready).on(payStarted, { to: [charging], handler: () => ({ state: charging }) });
+      m.state(charging).on(charged, { to: [ready], handler: () => ({ state: ready }) });
       if (effectSendsTimeout)
-        m.effect(charging, { name: "chargeDeadline", sends: [timedOut], fn: () => undefined });
+        m.state(charging).effect({
+          name: "chargeDeadline",
+          sends: [timedOut],
+          fn: () => undefined,
+        });
     },
   });
   const checkout = Actor({
@@ -357,21 +362,20 @@ function createCheckoutWithoutTimeoutHandler(
     initial: browsing,
     clock,
     setup: (m) => {
-      m.on(browsing, {
-        event: payClicked,
+      m.state(browsing).on(payClicked, {
         to: [waiting],
         handler: () => ({ state: waiting, emit: [payStarted.create()] }),
       });
-      m.effect(waiting, {
-        name: "paymentDeadline",
-        sends: [waitedTooLong],
-        fn: (input) => withTimeout(30_000, { input, event: () => waitedTooLong.create() }),
-      });
-      m.on(waiting, {
-        event: waitedTooLong,
-        to: [gaveUp],
-        handler: () => ({ state: gaveUp, emit: [timedOut.create()] }),
-      });
+      m.state(waiting)
+        .effect({
+          name: "paymentDeadline",
+          sends: [waitedTooLong],
+          fn: (input) => withTimeout(30_000, { input, event: () => waitedTooLong.create() }),
+        })
+        .on(waitedTooLong, {
+          to: [gaveUp],
+          handler: () => ({ state: gaveUp, emit: [timedOut.create()] }),
+        });
     },
   });
   onOutput(checkout, (out) => payment.send(out as never));

@@ -27,8 +27,7 @@ export const sender = machine("sender", {
       initial: ready,
       clock,
       setup: (m) => {
-        m.on(ready, {
-          event: send,
+        m.state(ready).on(send, {
           to: [done],
           handler: () => ({ state: done, emit: [handedOver.create()] }),
         });
@@ -45,7 +44,7 @@ export const receiver = machine("receiver", {
       initial: waiting,
       clock,
       setup: (m) => {
-        m.on(waiting, { event: handedOver, to: [received], handler: () => ({ state: received }) });
+        m.state(waiting).on(handedOver, { to: [received], handler: () => ({ state: received }) });
       },
     });
   },

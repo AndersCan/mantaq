@@ -17,7 +17,7 @@ function create() {
     initial: idle,
     clock,
     setup: (machine) => {
-      machine.on(idle, { event: start, to: [busy], handler: () => ({ state: busy }) });
+      machine.state(idle).on(start, { to: [busy], handler: () => ({ state: busy }) });
     },
   });
   return { actor, clock };

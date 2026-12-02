@@ -85,152 +85,148 @@ function createCacheActor(options: { capacity?: number; clock?: VirtualClock } =
     context,
     regions: { tier: tierActor },
     setup: (m) => {
-      m.effect(cacheStates.purging, {
-        name: "purgeExpired",
-        fn: (input) => {
-          const now = input.clock.now();
-          const snapshot = input.context.get();
-          const expired: string[] = [];
-          for (const [key, entry] of snapshot.entries) {
-            if (entry.expiresAt !== undefined && entry.expiresAt <= now) {
-              expired.push(key);
+      m.state(cacheStates.purging)
+        .effect({
+          name: "purgeExpired",
+          fn: (input) => {
+            const now = input.clock.now();
+            const snapshot = input.context.get();
+            const expired: string[] = [];
+            for (const [key, entry] of snapshot.entries) {
+              if (entry.expiresAt !== undefined && entry.expiresAt <= now) {
+                expired.push(key);
+              }
             }
-          }
-          for (const key of expired) {
-            snapshot.entries.delete(key);
-            snapshot.accessOrder = snapshot.accessOrder.filter((k) => k !== key);
-          }
-          snapshot.expires += expired.length;
-          input.context.set(snapshot);
-          input.emit(lifecycleEvents.PURGE_DONE.create(undefined));
-        },
-      });
-      m.effect(cacheStates.full, {
-        name: "evictLeastRecentlyUsed",
-        fn: (input) => {
-          const snapshot = input.context.get();
-          if (snapshot.accessOrder.length >= snapshot.capacity) {
-            const accessOrder = [...snapshot.accessOrder];
-            const lruKey = accessOrder.shift();
-            if (lruKey) {
-              snapshot.entries = new Map(snapshot.entries);
-              snapshot.entries.delete(lruKey);
-              snapshot.accessOrder = accessOrder;
-              snapshot.evictions += 1;
-              input.context.set(snapshot);
+            for (const key of expired) {
+              snapshot.entries.delete(key);
+              snapshot.accessOrder = snapshot.accessOrder.filter((k) => k !== key);
             }
-          }
-          input.emit(lifecycleEvents.EVICTION_DONE.create(undefined));
-        },
-      });
-      m.onAny({
-        event: getEvent,
-        handler: (event, { context }) => {
-          const snapshot = context.get();
-          const entry = snapshot.entries.get(event.payload.key);
-          if (entry) {
-            const now = c.now();
-            if (entry.expiresAt !== undefined && entry.expiresAt <= now) {
+            snapshot.expires += expired.length;
+            input.context.set(snapshot);
+            input.emit(lifecycleEvents.PURGE_DONE.create(undefined));
+          },
+        })
+        .on(lifecycleEvents.PURGE_DONE, {
+          to: [cacheStates.ready, cacheStates.full],
+          handler: (_event, { context }) => {
+            const snapshot = context.get();
+            if (snapshot.entries.size > snapshot.capacity) {
+              return { state: cacheStates.full };
+            }
+            return { state: cacheStates.ready };
+          },
+        });
+      m.state(cacheStates.full)
+        .effect({
+          name: "evictLeastRecentlyUsed",
+          fn: (input) => {
+            const snapshot = input.context.get();
+            if (snapshot.accessOrder.length >= snapshot.capacity) {
+              const accessOrder = [...snapshot.accessOrder];
+              const lruKey = accessOrder.shift();
+              if (lruKey) {
+                snapshot.entries = new Map(snapshot.entries);
+                snapshot.entries.delete(lruKey);
+                snapshot.accessOrder = accessOrder;
+                snapshot.evictions += 1;
+                input.context.set(snapshot);
+              }
+            }
+            input.emit(lifecycleEvents.EVICTION_DONE.create(undefined));
+          },
+        })
+        .on(lifecycleEvents.EVICTION_DONE, {
+          to: [cacheStates.ready, cacheStates.full],
+          handler: (_event, { context }) => {
+            const snapshot = context.get();
+            if (snapshot.entries.size > snapshot.capacity) {
+              return { state: cacheStates.full };
+            }
+            return { state: cacheStates.ready };
+          },
+        });
+      m.any()
+        .on(getEvent, {
+          handler: (event, { context }) => {
+            const snapshot = context.get();
+            const entry = snapshot.entries.get(event.payload.key);
+            if (entry) {
+              const now = c.now();
+              if (entry.expiresAt !== undefined && entry.expiresAt <= now) {
+                snapshot.entries = new Map(snapshot.entries);
+                snapshot.entries.delete(event.payload.key);
+                snapshot.accessOrder = snapshot.accessOrder.filter((k) => k !== event.payload.key);
+                snapshot.expires += 1;
+                snapshot.misses += 1;
+                context.set(snapshot);
+                return {};
+              }
               snapshot.entries = new Map(snapshot.entries);
-              snapshot.entries.delete(event.payload.key);
-              snapshot.accessOrder = snapshot.accessOrder.filter((k) => k !== event.payload.key);
-              snapshot.expires += 1;
-              snapshot.misses += 1;
+              snapshot.entries.set(event.payload.key, {
+                ...entry,
+                accessCount: entry.accessCount + 1,
+                lastAccessed: now,
+              });
+              snapshot.accessOrder = [
+                ...snapshot.accessOrder.filter((k) => k !== event.payload.key),
+                event.payload.key,
+              ];
+              snapshot.hits += 1;
               context.set(snapshot);
               return {};
             }
-            snapshot.entries = new Map(snapshot.entries);
-            snapshot.entries.set(event.payload.key, {
-              ...entry,
-              accessCount: entry.accessCount + 1,
-              lastAccessed: now,
-            });
-            snapshot.accessOrder = [
-              ...snapshot.accessOrder.filter((k) => k !== event.payload.key),
-              event.payload.key,
-            ];
-            snapshot.hits += 1;
+            snapshot.misses += 1;
             context.set(snapshot);
             return {};
-          }
-          snapshot.misses += 1;
-          context.set(snapshot);
-          return {};
-        },
-      });
-      m.onAny({
-        event: deleteEvent,
-        handler: (event, { context }) => {
-          const snapshot = context.get();
-          if (snapshot.entries.has(event.payload.key)) {
+          },
+        })
+        .on(deleteEvent, {
+          handler: (event, { context }) => {
+            const snapshot = context.get();
+            if (snapshot.entries.has(event.payload.key)) {
+              snapshot.entries = new Map(snapshot.entries);
+              snapshot.entries.delete(event.payload.key);
+              snapshot.accessOrder = snapshot.accessOrder.filter((k) => k !== event.payload.key);
+              context.set(snapshot);
+            }
+            return {};
+          },
+        })
+        .on(putEvent, {
+          to: [cacheStates.full],
+          handler: (event, { context }) => {
+            const snapshot = context.get();
+            const now = c.now();
+            const entry: CacheEntry = {
+              value: event.payload.value,
+              expiresAt: event.payload.ttlMs !== undefined ? now + event.payload.ttlMs : undefined,
+              accessCount: 0,
+              lastAccessed: now,
+            };
             snapshot.entries = new Map(snapshot.entries);
-            snapshot.entries.delete(event.payload.key);
-            snapshot.accessOrder = snapshot.accessOrder.filter((k) => k !== event.payload.key);
+            snapshot.accessOrder = snapshot.entries.has(event.payload.key)
+              ? snapshot.accessOrder
+              : [...snapshot.accessOrder, event.payload.key];
+            snapshot.entries.set(event.payload.key, entry);
             context.set(snapshot);
-          }
-          return {};
-        },
-      });
-      m.onAny({
-        event: putEvent,
-        to: [cacheStates.full],
-        handler: (event, { context }) => {
-          const snapshot = context.get();
-          const now = c.now();
-          const entry: CacheEntry = {
-            value: event.payload.value,
-            expiresAt: event.payload.ttlMs !== undefined ? now + event.payload.ttlMs : undefined,
-            accessCount: 0,
-            lastAccessed: now,
-          };
-          snapshot.entries = new Map(snapshot.entries);
-          snapshot.accessOrder = snapshot.entries.has(event.payload.key)
-            ? snapshot.accessOrder
-            : [...snapshot.accessOrder, event.payload.key];
-          snapshot.entries.set(event.payload.key, entry);
-          context.set(snapshot);
-          if (snapshot.entries.size > snapshot.capacity) {
-            return { state: cacheStates.full };
-          }
-          return {};
-        },
-      });
-      m.onAny({
-        event: lifecycleEvents.PURGE,
-        to: [cacheStates.purging],
-        handler: () => ({ state: cacheStates.purging }),
-      });
-      m.onAny({
-        event: setCapacityEvent,
-        handler: (event, { context }) => {
-          const snapshot = context.get();
-          snapshot.capacity = event.payload.capacity;
-          context.set(snapshot);
-          return {};
-        },
-      });
-      m.on(cacheStates.purging, {
-        event: lifecycleEvents.PURGE_DONE,
-        to: [cacheStates.ready, cacheStates.full],
-        handler: (_event, { context }) => {
-          const snapshot = context.get();
-          if (snapshot.entries.size > snapshot.capacity) {
-            return { state: cacheStates.full };
-          }
-          return { state: cacheStates.ready };
-        },
-      });
-      m.on(cacheStates.full, {
-        event: lifecycleEvents.EVICTION_DONE,
-        to: [cacheStates.ready, cacheStates.full],
-        handler: (_event, { context }) => {
-          const snapshot = context.get();
-          if (snapshot.entries.size > snapshot.capacity) {
-            return { state: cacheStates.full };
-          }
-          return { state: cacheStates.ready };
-        },
-      });
+            if (snapshot.entries.size > snapshot.capacity) {
+              return { state: cacheStates.full };
+            }
+            return {};
+          },
+        })
+        .on(lifecycleEvents.PURGE, {
+          to: [cacheStates.purging],
+          handler: () => ({ state: cacheStates.purging }),
+        })
+        .on(setCapacityEvent, {
+          handler: (event, { context }) => {
+            const snapshot = context.get();
+            snapshot.capacity = event.payload.capacity;
+            context.set(snapshot);
+            return {};
+          },
+        });
     },
   });
 

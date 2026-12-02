@@ -18,8 +18,9 @@ export function xActor() {
     states: [idle, done],
     initial: idle,
     setup: (m) => {
-      /** X finishes at once. */
-      m.on(idle, { event: go, to: [done], handler: () => ({ state: done }) });
+      m.state(idle)
+        /** X finishes at once. */
+        .on(go, { to: [done], handler: () => ({ state: done }) });
     },
   });
 }

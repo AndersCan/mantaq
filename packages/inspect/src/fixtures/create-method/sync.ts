@@ -11,8 +11,9 @@ function syncActor() {
     states: [idle, busy],
     initial: idle,
     setup: (m) => {
-      /** The first design starts the work. */
-      m.on(idle, { event: go, to: [busy], handler: () => ({ state: busy }) });
+      m.state(idle)
+        /** The first design starts the work. */
+        .on(go, { to: [busy], handler: () => ({ state: busy }) });
     },
   });
 }

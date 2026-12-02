@@ -137,8 +137,8 @@ describe("matches", () => {
       states: [off, onState],
       initial: off,
       setup: (m) => {
-        m.on(off, { event: toggle, to: [onState], handler: () => ({ state: onState }) });
-        m.on(onState, { event: toggle, to: [off], handler: () => ({ state: off }) });
+        m.state(off).on(toggle, { to: [onState], handler: () => ({ state: onState }) });
+        m.state(onState).on(toggle, { to: [off], handler: () => ({ state: off }) });
       },
     });
 

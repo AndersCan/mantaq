@@ -14,7 +14,7 @@ export const tall = machine("tall", {
       clock,
       setup: (m) => {
         leaves.forEach((leaf, i) => {
-          m.on(hub, { event: goes[i]!, to: [leaf], handler: () => ({ state: leaf }) });
+          m.state(hub).on(goes[i]!, { to: [leaf], handler: () => ({ state: leaf }) });
         });
       },
     });

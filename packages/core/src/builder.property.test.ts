@@ -28,8 +28,8 @@ describe("ActorBuilder property tests", () => {
           states: refs,
           initial: first,
           setup: (m) => {
-            m.on(first, { event: go, to: byName(onTargets), handler: () => ({}) });
-            m.onAny({ event: go, to: anyTargets && byName(anyTargets), handler: () => ({}) });
+            m.state(first).on(go, { to: byName(onTargets), handler: () => ({}) });
+            m.any().on(go, { to: anyTargets && byName(anyTargets), handler: () => ({}) });
           },
         });
         expect(actor.options.targets).toEqual({

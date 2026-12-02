@@ -59,21 +59,22 @@ describe("withPromise", () => {
       initial: loading,
       clock: VirtualClock(),
       setup: (m) => {
-        m.effect(loading, {
-          name: "resolvePromise",
-          fn: (input) => {
-            return withPromise({
-              promise: Promise.resolve("ok"),
-              signal: input.signal,
-              emit: input.emit,
-              events: {
-                success: () => done.create(),
-                error: (_e) => done.create(),
-              },
-            });
-          },
-        });
-        m.on(loading, { event: done, to: [ready], handler: () => ({ state: ready }) });
+        m.state(loading)
+          .effect({
+            name: "resolvePromise",
+            fn: (input) => {
+              return withPromise({
+                promise: Promise.resolve("ok"),
+                signal: input.signal,
+                emit: input.emit,
+                events: {
+                  success: () => done.create(),
+                  error: (_e) => done.create(),
+                },
+              });
+            },
+          })
+          .on(done, { to: [ready], handler: () => ({ state: ready }) });
       },
     });
 

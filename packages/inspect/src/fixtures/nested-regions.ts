@@ -24,8 +24,7 @@ export const nestedRegions = machine("nestedRegions", {
       states: [subA, subB],
       initial: subA,
       setup: (m) => {
-        m.on(subA, {
-          event: ping,
+        m.state(subA).on(ping, {
           to: [subB],
           handler: () => ({ state: subB, emit: [pong.create()] }),
         });
@@ -40,27 +39,27 @@ export const nestedRegions = machine("nestedRegions", {
       initial: ready,
       regions: { sub },
       setup: (m) => {
-        m.on(ready, { event: go, to: [running], handler: () => ({ state: running }) });
-        m.on(ready, {
-          event: boom,
-          to: [running],
-          handler: () => {
-            throw new Error("worker exploded");
-          },
-        });
-        m.on(ready, {
-          event: pong,
-          to: [ready],
-          handler: () => ({ state: ready, emit: [ping.create()] }),
-        });
-        m.effect(running, {
-          name: "work",
-          sends: [],
-          fn: () => {
-            ran.push("work");
-          },
-        });
-        m.on(running, { event: tick, to: [ready], handler: () => ({ state: ready }) });
+        m.state(ready)
+          .on(go, { to: [running], handler: () => ({ state: running }) })
+          .on(boom, {
+            to: [running],
+            handler: () => {
+              throw new Error("worker exploded");
+            },
+          })
+          .on(pong, {
+            to: [ready],
+            handler: () => ({ state: ready, emit: [ping.create()] }),
+          });
+        m.state(running)
+          .effect({
+            name: "work",
+            sends: [],
+            fn: () => {
+              ran.push("work");
+            },
+          })
+          .on(tick, { to: [ready], handler: () => ({ state: ready }) });
       },
     });
     return Actor({
@@ -71,8 +70,9 @@ export const nestedRegions = machine("nestedRegions", {
       initial: idle,
       regions: { worker },
       setup: (m) => {
-        m.on(idle, { event: go, to: [done], handler: () => ({ state: done }) });
-        m.on(idle, { event: ping, to: [done], handler: () => ({ state: done }) });
+        m.state(idle)
+          .on(go, { to: [done], handler: () => ({ state: done }) })
+          .on(ping, { to: [done], handler: () => ({ state: done }) });
       },
     });
   },

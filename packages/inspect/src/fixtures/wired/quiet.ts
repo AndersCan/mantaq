@@ -16,8 +16,7 @@ export const quiet = machine("quiet", {
       initial: ready,
       clock,
       setup: (m) => {
-        m.on(ready, {
-          event: chime,
+        m.state(ready).on(chime, {
           to: [ready],
           handler: () => ({ state: ready, emit: [heard.create(), unheard.create()] }),
         });

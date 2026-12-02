@@ -18,7 +18,7 @@ function create() {
     initial: idle,
     clock,
     setup: (m) => {
-      m.on(idle, { event: noted, to: [idle], handler: () => ({ state: idle }) });
+      m.state(idle).on(noted, { to: [idle], handler: () => ({ state: idle }) });
     },
   });
   const cooks = createActorMap((id) => {
@@ -29,8 +29,7 @@ function create() {
       initial: idle,
       clock,
       setup: (m) => {
-        m.on(idle, {
-          event: order,
+        m.state(idle).on(order, {
           to: [idle],
           handler: () => ({ state: idle, emit: [done.create()] }),
         });
@@ -48,8 +47,7 @@ function create() {
     initial: idle,
     clock,
     setup: (m) => {
-      m.on(idle, {
-        event: go,
+      m.state(idle).on(go, {
         to: [idle],
         handler: () => ({ state: idle, emit: [order.create()] }),
       });

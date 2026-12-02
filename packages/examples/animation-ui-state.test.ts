@@ -54,18 +54,15 @@ function createAnimationActor(clock?: VirtualClock) {
     initial: brightness.normal,
     context: {},
     setup: (m) => {
-      m.on(brightness.dim, {
-        event: setBrightnessRegionEvent,
+      m.state(brightness.dim).on(setBrightnessRegionEvent, {
         to: [brightness.normal],
         handler: () => ({ state: brightness.normal }),
       });
-      m.on(brightness.normal, {
-        event: setBrightnessRegionEvent,
+      m.state(brightness.normal).on(setBrightnessRegionEvent, {
         to: [brightness.bright],
         handler: () => ({ state: brightness.bright }),
       });
-      m.on(brightness.bright, {
-        event: setBrightnessRegionEvent,
+      m.state(brightness.bright).on(setBrightnessRegionEvent, {
         to: [brightness.normal],
         handler: () => ({ state: brightness.normal }),
       });
@@ -80,18 +77,15 @@ function createAnimationActor(clock?: VirtualClock) {
     initial: color.blue,
     context: {},
     setup: (m) => {
-      m.on(color.blue, {
-        event: regionEvents.CYCLE_COLOR,
+      m.state(color.blue).on(regionEvents.CYCLE_COLOR, {
         to: [color.red],
         handler: () => ({ state: color.red }),
       });
-      m.on(color.red, {
-        event: regionEvents.CYCLE_COLOR,
+      m.state(color.red).on(regionEvents.CYCLE_COLOR, {
         to: [color.green],
         handler: () => ({ state: color.green }),
       });
-      m.on(color.green, {
-        event: regionEvents.CYCLE_COLOR,
+      m.state(color.green).on(regionEvents.CYCLE_COLOR, {
         to: [color.blue],
         handler: () => ({ state: color.blue }),
       });
@@ -106,13 +100,11 @@ function createAnimationActor(clock?: VirtualClock) {
     initial: dashboard.closed,
     context: {},
     setup: (m) => {
-      m.on(dashboard.closed, {
-        event: regionEvents.TOGGLE_DASHBOARD,
+      m.state(dashboard.closed).on(regionEvents.TOGGLE_DASHBOARD, {
         to: [dashboard.open],
         handler: () => ({ state: dashboard.open }),
       });
-      m.on(dashboard.open, {
-        event: regionEvents.TOGGLE_DASHBOARD,
+      m.state(dashboard.open).on(regionEvents.TOGGLE_DASHBOARD, {
         to: [dashboard.closed],
         handler: () => ({ state: dashboard.closed }),
       });
@@ -127,13 +119,11 @@ function createAnimationActor(clock?: VirtualClock) {
     initial: sidebar.closed,
     context: {},
     setup: (m) => {
-      m.on(sidebar.closed, {
-        event: regionEvents.TOGGLE_SIDEBAR,
+      m.state(sidebar.closed).on(regionEvents.TOGGLE_SIDEBAR, {
         to: [sidebar.open],
         handler: () => ({ state: sidebar.open }),
       });
-      m.on(sidebar.open, {
-        event: regionEvents.TOGGLE_SIDEBAR,
+      m.state(sidebar.open).on(regionEvents.TOGGLE_SIDEBAR, {
         to: [sidebar.closed],
         handler: () => ({ state: sidebar.closed }),
       });
@@ -162,68 +152,64 @@ function createAnimationActor(clock?: VirtualClock) {
       sidebar: sidebarRegion,
     },
     setup: (m) => {
-      m.effect(drawer.drawerOpening, {
-        name: "timeDrawerOpen",
-        fn: (input) =>
-          withTimeout(300, { input: input, event: () => ({ type: "DRAWER_OPEN_DONE" }) }),
-      });
-      m.effect(drawer.drawerClosing, {
-        name: "timeDrawerClose",
-        fn: (input) =>
-          withTimeout(300, { input: input, event: () => ({ type: "DRAWER_CLOSE_DONE" }) }),
-      });
-      m.on(drawer.drawerRoot, {
-        event: mainEvents.OPEN_DRAWER,
-        to: [drawer.drawerOpening],
-        handler: () => ({ state: drawer.drawerOpening }),
-      });
-      m.on(drawer.drawerRoot, {
-        event: mainEvents.CLOSE_DRAWER,
-        to: [drawer.drawerClosing],
-        handler: () => ({ state: drawer.drawerClosing }),
-      });
-      m.on(drawer.drawerOpening, {
-        event: doneEvents.DRAWER_OPEN_DONE,
-        to: [drawer.drawerRoot],
-        handler: () => ({ state: drawer.drawerRoot }),
-      });
-      m.on(drawer.drawerClosing, {
-        event: doneEvents.DRAWER_CLOSE_DONE,
-        to: [drawer.drawerRoot],
-        handler: () => ({
-          state: drawer.drawerRoot,
-        }),
-      });
-      m.onAny({
-        event: mainEvents.TOGGLE_DASHBOARD,
-        handler: () => {
-          actor.regions.dashboard.send(regionEvents.TOGGLE_DASHBOARD.create());
-          return {};
-        },
-      });
-      m.onAny({
-        event: mainEvents.TOGGLE_SIDEBAR,
-        handler: () => {
-          actor.regions.sidebar.send(regionEvents.TOGGLE_SIDEBAR.create());
-          return {};
-        },
-      });
-      m.onAny({
-        event: setBrightnessEvent,
-        handler: (event) => {
-          actor.regions.brightness.send(
-            setBrightnessRegionEvent.create({ level: event.payload.level }),
-          );
-          return {};
-        },
-      });
-      m.onAny({
-        event: mainEvents.CYCLE_COLOR,
-        handler: () => {
-          actor.regions.color.send(regionEvents.CYCLE_COLOR.create());
-          return {};
-        },
-      });
+      m.state(drawer.drawerOpening)
+        .effect({
+          name: "timeDrawerOpen",
+          fn: (input) =>
+            withTimeout(300, { input: input, event: () => ({ type: "DRAWER_OPEN_DONE" }) }),
+        })
+        .on(doneEvents.DRAWER_OPEN_DONE, {
+          to: [drawer.drawerRoot],
+          handler: () => ({ state: drawer.drawerRoot }),
+        });
+      m.state(drawer.drawerClosing)
+        .effect({
+          name: "timeDrawerClose",
+          fn: (input) =>
+            withTimeout(300, { input: input, event: () => ({ type: "DRAWER_CLOSE_DONE" }) }),
+        })
+        .on(doneEvents.DRAWER_CLOSE_DONE, {
+          to: [drawer.drawerRoot],
+          handler: () => ({
+            state: drawer.drawerRoot,
+          }),
+        });
+      m.state(drawer.drawerRoot)
+        .on(mainEvents.OPEN_DRAWER, {
+          to: [drawer.drawerOpening],
+          handler: () => ({ state: drawer.drawerOpening }),
+        })
+        .on(mainEvents.CLOSE_DRAWER, {
+          to: [drawer.drawerClosing],
+          handler: () => ({ state: drawer.drawerClosing }),
+        });
+      m.any()
+        .on(mainEvents.TOGGLE_DASHBOARD, {
+          handler: () => {
+            actor.regions.dashboard.send(regionEvents.TOGGLE_DASHBOARD.create());
+            return {};
+          },
+        })
+        .on(mainEvents.TOGGLE_SIDEBAR, {
+          handler: () => {
+            actor.regions.sidebar.send(regionEvents.TOGGLE_SIDEBAR.create());
+            return {};
+          },
+        })
+        .on(setBrightnessEvent, {
+          handler: (event) => {
+            actor.regions.brightness.send(
+              setBrightnessRegionEvent.create({ level: event.payload.level }),
+            );
+            return {};
+          },
+        })
+        .on(mainEvents.CYCLE_COLOR, {
+          handler: () => {
+            actor.regions.color.send(regionEvents.CYCLE_COLOR.create());
+            return {};
+          },
+        });
     },
   });
 

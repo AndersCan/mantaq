@@ -13,7 +13,7 @@ describe("an input no state handles", () => {
       initial: idle,
       context: { count: 0 },
       setup: (m) => {
-        m.on(idle, { event: poke, handler: () => ({}) });
+        m.state(idle).on(poke, { handler: () => ({}) });
       },
     });
     const heard: string[] = [];
@@ -48,16 +48,14 @@ describe("onAny next to a state handler", () => {
       initial: first,
       context: { log: [] as string[] },
       setup: (m) => {
-        m.on(first, {
-          event: go,
+        m.state(first).on(go, {
           to: [second],
           handler: () =>
             stateHandlerMoves
               ? { state: second, emit: [fromState.create()] }
               : { emit: [fromState.create()] },
         });
-        m.onAny({
-          event: go,
+        m.any().on(go, {
           to: [third],
           handler: (_event, { context, state: current }) => {
             seen.push(current.name);

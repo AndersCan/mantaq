@@ -17,8 +17,7 @@ export const sender = machine("sender", {
       initial: ready,
       clock,
       setup: (m) => {
-        m.on(ready, {
-          event: go,
+        m.state(ready).on(go, {
           to: [done],
           handler: () => ({ state: done, emit: [handedOver.create()] }),
         });

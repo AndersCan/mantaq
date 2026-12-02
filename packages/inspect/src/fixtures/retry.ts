@@ -36,30 +36,28 @@ export const retry = machine("retry", {
       clock,
       context: initialContext,
       setup: (m) => {
-        m.on(idle, { event: connect, to: [connecting], handler: () => ({ state: connecting }) });
-        m.on(connecting, {
-          event: failed,
-          to: [lockedOut],
-          handler: (_event, { context }) => {
-            const current = context.get();
-            current.attempts += 1;
-            context.set(current);
-            if (current.attempts > 10) return { state: lockedOut };
-            return {};
-          },
-        });
-        m.on(connecting, {
-          event: opened,
-          to: [connected],
-          handler: (_event, { context }) => {
-            const current = context.get();
-            current.attempts = 0;
-            context.set(current);
-            return { state: connected };
-          },
-        });
-        m.on(lockedOut, {
-          event: reset,
+        m.state(idle).on(connect, { to: [connecting], handler: () => ({ state: connecting }) });
+        m.state(connecting)
+          .on(failed, {
+            to: [lockedOut],
+            handler: (_event, { context }) => {
+              const current = context.get();
+              current.attempts += 1;
+              context.set(current);
+              if (current.attempts > 10) return { state: lockedOut };
+              return {};
+            },
+          })
+          .on(opened, {
+            to: [connected],
+            handler: (_event, { context }) => {
+              const current = context.get();
+              current.attempts = 0;
+              context.set(current);
+              return { state: connected };
+            },
+          });
+        m.state(lockedOut).on(reset, {
           to: [idle],
           handler: (_event, { context }) => {
             const current = context.get();

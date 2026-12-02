@@ -25,10 +25,12 @@ export const cookMachine = machine("cook", {
       states: [serving, onBreak],
       initial: serving,
       setup: (m) => {
-        /** Only a waiter who is serving can start a break. */
-        m.on(serving, { event: breakStarted, to: [onBreak], handler: () => ({ state: onBreak }) });
-        /** The break is over. */
-        m.on(onBreak, { event: breakEnded, to: [serving], handler: () => ({ state: serving }) });
+        m.state(serving)
+          /** Only a waiter who is serving can start a break. */
+          .on(breakStarted, { to: [onBreak], handler: () => ({ state: onBreak }) });
+        m.state(onBreak)
+          /** The break is over. */
+          .on(breakEnded, { to: [serving], handler: () => ({ state: serving }) });
       },
     });
     const kitchen = Actor({
@@ -37,8 +39,9 @@ export const cookMachine = machine("cook", {
       states: [open],
       initial: open,
       setup: (m) => {
-        /** A cooked dish becomes a DISH_READY for the waiter. */
-        m.on(open, { event: dishCooked, handler: () => ({ emit: [dishReady.create()] }) });
+        m.state(open)
+          /** A cooked dish becomes a DISH_READY for the waiter. */
+          .on(dishCooked, { handler: () => ({ emit: [dishReady.create()] }) });
       },
     });
     onOutput(kitchen, () => waiter.send(dishReady.create()));

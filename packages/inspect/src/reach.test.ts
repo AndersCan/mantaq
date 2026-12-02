@@ -17,8 +17,8 @@ function createActor(clock: Clock) {
     states: [idle, running, done],
     initial: idle,
     setup: (m) => {
-      m.on(idle, { event: go, to: [running], handler: () => ({ state: running }) });
-      m.on(running, { event: finish, to: [done], handler: () => ({ state: done }) });
+      m.state(idle).on(go, { to: [running], handler: () => ({ state: running }) });
+      m.state(running).on(finish, { to: [done], handler: () => ({ state: done }) });
     },
   });
 }
@@ -33,12 +33,12 @@ function createTwoActor(clock: Clock) {
     states: [idle],
     initial: idle,
     setup: (m) => {
-      m.on(idle, {
-        event: evA,
-        to: [idle],
-        handler: (e) => (e.payload.x + e.payload.z > 0 ? {} : {}),
-      });
-      m.on(idle, { event: evB, to: [idle], handler: (e) => (e.payload.y > 0 ? {} : {}) });
+      m.state(idle)
+        .on(evA, {
+          to: [idle],
+          handler: (e) => (e.payload.x + e.payload.z > 0 ? {} : {}),
+        })
+        .on(evB, { to: [idle], handler: (e) => (e.payload.y > 0 ? {} : {}) });
     },
   });
 }
@@ -64,12 +64,11 @@ function createLockActor(clock: Clock, handler: (lockOn: boolean | undefined) =>
     states: [off, on],
     initial: off,
     setup: (m) => {
-      m.on(off, {
-        event: lockOn,
+      m.state(off).on(lockOn, {
         to: [on, off],
         handler: (e) => ({ state: handler(e.payload.lockOn) ? on : off }),
       });
-      m.on(on, { event: lockOn, to: [off], handler: () => ({ state: off }) });
+      m.state(on).on(lockOn, { to: [off], handler: () => ({ state: off }) });
     },
   });
 }

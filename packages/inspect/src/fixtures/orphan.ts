@@ -17,10 +17,12 @@ export const orphan = machine("orphan", {
       states: [idle, running, orphanState],
       initial: idle,
       setup: (m) => {
-        /** The runner starts running. */
-        m.on(idle, { event: go, to: [running], handler: () => ({ state: running }) });
-        /** The runner goes idle again. */
-        m.on(running, { event: go, to: [idle], handler: () => ({ state: idle }) });
+        m.state(idle)
+          /** The runner starts running. */
+          .on(go, { to: [running], handler: () => ({ state: running }) });
+        m.state(running)
+          /** The runner goes idle again. */
+          .on(go, { to: [idle], handler: () => ({ state: idle }) });
       },
     });
   },

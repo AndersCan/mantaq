@@ -26,34 +26,30 @@ function counterModel() {
         context.set({ count });
         return count;
       };
-      m.on(empty, {
-        event: increment,
+      m.state(empty).on(increment, {
         to: [counting],
         handler: (_e, { context }) => {
           bump(context, 1);
           return { state: counting };
         },
       });
-      m.on(counting, {
-        event: increment,
-        to: [counting, full],
-        handler: (_e, { context }) => ({ state: bump(context, 1) >= MAX ? full : counting }),
-      });
-      m.on(counting, {
-        event: decrement,
-        to: [empty, counting],
-        handler: (_e, { context }) => ({ state: bump(context, -1) === 0 ? empty : counting }),
-      });
-      m.on(full, {
-        event: decrement,
+      m.state(counting)
+        .on(increment, {
+          to: [counting, full],
+          handler: (_e, { context }) => ({ state: bump(context, 1) >= MAX ? full : counting }),
+        })
+        .on(decrement, {
+          to: [empty, counting],
+          handler: (_e, { context }) => ({ state: bump(context, -1) === 0 ? empty : counting }),
+        });
+      m.state(full).on(decrement, {
         to: [counting],
         handler: (_e, { context }) => {
           bump(context, -1);
           return { state: counting };
         },
       });
-      m.onAny({
-        event: reset,
+      m.any().on(reset, {
         to: [empty],
         handler: (_e, { context }) => {
           context.set({ count: 0 });
@@ -204,8 +200,7 @@ describe("assertMatchesModel", () => {
         states: [a, b],
         initial: a,
         setup: (m) => {
-          m.on(a, {
-            event: go,
+          m.state(a).on(go, {
             to: [b],
             handler: () => {
               throw new TypeError("bad handler");
@@ -236,8 +231,7 @@ describe("assertMatchesModel", () => {
         states: [empty, some],
         initial: empty,
         setup: (m) => {
-          m.on(empty, {
-            event: put,
+          m.state(empty).on(put, {
             to: [empty, some],
             handler: (e) => ({ state: e.payload.n > 0 ? some : empty }),
           });
@@ -316,10 +310,11 @@ describe("assertMatchesModel with an async app", () => {
       states: [idle, saving, saved],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: save, to: [saving], handler: () => ({ state: saving }) });
-        m.on(saving, { event: saveFinished, to: [saved], handler: () => ({ state: saved }) });
-        m.on(saving, { event: cancel, to: [idle], handler: () => ({ state: idle }) });
-        m.on(saved, { event: save, to: [saving], handler: () => ({ state: saving }) });
+        m.state(idle).on(save, { to: [saving], handler: () => ({ state: saving }) });
+        m.state(saving)
+          .on(saveFinished, { to: [saved], handler: () => ({ state: saved }) })
+          .on(cancel, { to: [idle], handler: () => ({ state: idle }) });
+        m.state(saved).on(save, { to: [saving], handler: () => ({ state: saving }) });
       },
     });
   }
@@ -387,7 +382,7 @@ describe("assertMatchesModel edge cases", () => {
         states: [a],
         initial: a,
         setup: (m) => {
-          m.on(a, { event: put, to: [a], handler: () => ({ state: a }) });
+          m.state(a).on(put, { to: [a], handler: () => ({ state: a }) });
         },
       });
     const seen: unknown[] = [];
@@ -419,8 +414,8 @@ describe("assertMatchesModel edge cases", () => {
         states: [a, b],
         initial: a,
         setup: (m) => {
-          m.on(a, { event: go, to: [b], handler: () => ({ state: b }) });
-          m.on(b, { event: go, to: [a], handler: () => ({ state: a }) });
+          m.state(a).on(go, { to: [b], handler: () => ({ state: b }) });
+          m.state(b).on(go, { to: [a], handler: () => ({ state: a }) });
         },
       });
     const msg = await message(() =>
@@ -481,7 +476,7 @@ describe("assertMatchesModel edges that need no walk", () => {
       states: [x, y],
       initial: x,
       setup: (m) => {
-        m.on(x, { event: childGo, to: [y], handler: () => ({ state: y }) });
+        m.state(x).on(childGo, { to: [y], handler: () => ({ state: y }) });
       },
     });
     const model = () =>
@@ -492,9 +487,10 @@ describe("assertMatchesModel edges that need no walk", () => {
         initial: a,
         regions: { child },
         setup: (m) => {
-          m.on(a, { event: go, to: [b], handler: () => ({ state: b }) });
-          m.on(b, { event: next, to: [c], handler: () => ({ state: c }) });
-          m.effect(a, { name: "noop", fn: () => {} });
+          m.state(a)
+            .on(go, { to: [b], handler: () => ({ state: b }) })
+            .effect({ name: "noop", fn: () => {} });
+          m.state(b).on(next, { to: [c], handler: () => ({ state: c }) });
         },
       });
     await expect(
@@ -522,7 +518,7 @@ describe("assertMatchesModel failure tables and cleanup", () => {
       states: [a, b],
       initial: a,
       setup: (m) => {
-        m.on(a, { event: go, to: [a], handler: () => ({ state: a }) });
+        m.state(a).on(go, { to: [a], handler: () => ({ state: a }) });
       },
     });
 
@@ -599,8 +595,7 @@ describe("assertMatchesModel failure tables and cleanup", () => {
         states: [a, b],
         initial: a,
         setup: (m) => {
-          m.on(a, {
-            event: go,
+          m.state(a).on(go, {
             to: [b],
             handler: () => {
               throw new Error("bad");
@@ -633,9 +628,10 @@ describe("assertMatchesModel failure tables and cleanup", () => {
         states: [x, y, z],
         initial: x,
         setup: (m) => {
-          m.on(y, { event: p, to: [x], handler: () => ({ state: x }) });
-          m.on(x, { event: q, to: [x, y], handler: () => ({ state: x }) });
-          m.on(x, { event: p, to: [x, z, y], handler: () => ({ state: x }) });
+          m.state(y).on(p, { to: [x], handler: () => ({ state: x }) });
+          m.state(x)
+            .on(q, { to: [x, y], handler: () => ({ state: x }) })
+            .on(p, { to: [x, z, y], handler: () => ({ state: x }) });
         },
       });
     const msg = await message(() =>
@@ -662,8 +658,8 @@ describe("assertMatchesModel failure tables and cleanup", () => {
         states: [a, b],
         initial: a,
         setup: (m) => {
-          m.on(a, { event: go, to: [a], handler: () => ({ state: a }) });
-          m.onAny({ event: stop, to: [a, b], handler: (e) => ({ state: e.payload.ok ? b : a }) });
+          m.state(a).on(go, { to: [a], handler: () => ({ state: a }) });
+          m.any().on(stop, { to: [a, b], handler: (e) => ({ state: e.payload.ok ? b : a }) });
         },
       });
     const msg = await message(() =>
@@ -686,13 +682,14 @@ describe("assertMatchesModel failure tables and cleanup", () => {
         states: [a],
         initial: a,
         setup: (m) => {
-          m.on(a, { event: go, to: [a], handler: () => ({ state: a }) });
-          m.effect(a, {
-            name: "watch",
-            fn: ({ signal }) => {
-              signals.push(signal);
-            },
-          });
+          m.state(a)
+            .on(go, { to: [a], handler: () => ({ state: a }) })
+            .effect({
+              name: "watch",
+              fn: ({ signal }) => {
+                signals.push(signal);
+              },
+            });
         },
       });
     await assertMatchesModel({

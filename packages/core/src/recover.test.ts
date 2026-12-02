@@ -29,26 +29,27 @@ describe("recover() resource cleanup", () => {
       states: [idle, loading],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [loading], handler: () => ({ state: loading }) });
-        m.effect(loading, {
-          name: "scheduleLateEmit",
-          fn: ({ signal, emit }) => {
-            effectSignal = signal;
-            return new Promise<void>((resolve) => {
-              signal.addEventListener("abort", () => resolve());
-              clock.setTimeout(1000, {
-                signal,
-                cb: () => {
-                  lateEmits++;
-                  emit(tick.create());
-                  resolve();
-                },
+        m.state(idle).on(trigger, { to: [loading], handler: () => ({ state: loading }) });
+        m.state(loading)
+          .effect({
+            name: "scheduleLateEmit",
+            fn: ({ signal, emit }) => {
+              effectSignal = signal;
+              return new Promise<void>((resolve) => {
+                signal.addEventListener("abort", () => resolve());
+                clock.setTimeout(1000, {
+                  signal,
+                  cb: () => {
+                    lateEmits++;
+                    emit(tick.create());
+                    resolve();
+                  },
+                });
               });
-            });
-          },
-        });
-        m.on(loading, { event: boom, handler: () => isErrorBomb("boom") });
-        m.on(loading, { event: tick, to: [idle], handler: () => ({ state: idle }) });
+            },
+          })
+          .on(boom, { handler: () => isErrorBomb("boom") })
+          .on(tick, { to: [idle], handler: () => ({ state: idle }) });
       },
     });
 
@@ -96,17 +97,18 @@ describe("recover() resource cleanup", () => {
       states: [idle, loading],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [loading], handler: () => ({ state: loading }) });
-        m.effect(loading, {
-          name: "resolveOnAbort",
-          fn: ({ signal }) => {
-            return new Promise<void>((resolve) => {
-              signal.addEventListener("abort", () => resolve());
-              clock.setTimeout(1000, { signal, cb: () => resolve() });
-            });
-          },
-        });
-        m.on(loading, { event: boom, handler: () => isErrorBomb("boom") });
+        m.state(idle).on(trigger, { to: [loading], handler: () => ({ state: loading }) });
+        m.state(loading)
+          .effect({
+            name: "resolveOnAbort",
+            fn: ({ signal }) => {
+              return new Promise<void>((resolve) => {
+                signal.addEventListener("abort", () => resolve());
+                clock.setTimeout(1000, { signal, cb: () => resolve() });
+              });
+            },
+          })
+          .on(boom, { handler: () => isErrorBomb("boom") });
       },
     });
 

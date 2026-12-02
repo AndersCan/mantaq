@@ -36,7 +36,7 @@ export const examples = machine("examples", {
       clock,
       context: {},
       setup: (m) => {
-        m.on(idle, { event: save, to: [done], handler: () => ({ state: done }) });
+        m.state(idle).on(save, { to: [done], handler: () => ({ state: done }) });
       },
     });
   },

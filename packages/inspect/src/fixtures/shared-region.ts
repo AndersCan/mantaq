@@ -23,11 +23,13 @@ export const sharedRegion = machine("sharedRegion", {
       states: [a, b, c, d],
       initial: a,
       setup: (m) => {
-        m.on(a, { event: next, to: [b], handler: () => ({ state: b }) });
-        m.on(b, { event: next, to: [c], handler: () => ({ state: c }) });
-        m.on(a, { event: stop, to: [d], handler: () => ({ state: d }) });
-        m.on(b, { event: stop, to: [d], handler: () => ({ state: d }) });
-        m.on(c, { event: stop, to: [d], handler: () => ({ state: d }) });
+        m.state(a)
+          .on(next, { to: [b], handler: () => ({ state: b }) })
+          .on(stop, { to: [d], handler: () => ({ state: d }) });
+        m.state(b)
+          .on(next, { to: [c], handler: () => ({ state: c }) })
+          .on(stop, { to: [d], handler: () => ({ state: d }) });
+        m.state(c).on(stop, { to: [d], handler: () => ({ state: d }) });
       },
     });
     return Actor({

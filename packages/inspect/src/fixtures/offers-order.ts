@@ -16,8 +16,9 @@ export const offersOrder = machine("offersOrder", {
       clock,
       context: {},
       setup: (m) => {
-        m.on(idle, { event: zap, to: [done], handler: () => ({ state: done }) });
-        m.on(idle, { event: apply, to: [done], handler: () => ({ state: done }) });
+        m.state(idle)
+          .on(zap, { to: [done], handler: () => ({ state: done }) })
+          .on(apply, { to: [done], handler: () => ({ state: done }) });
       },
     });
   },

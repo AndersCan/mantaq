@@ -19,7 +19,7 @@ function create(clock: Clock) {
     initial: idle,
     clock,
     setup: (m) => {
-      m.on(idle, { event: known, to: [idle], handler: () => ({ state: idle }) });
+      m.state(idle).on(known, { to: [idle], handler: () => ({ state: idle }) });
     },
   });
   const b = Actor({
@@ -29,8 +29,7 @@ function create(clock: Clock) {
     initial: idle,
     clock,
     setup: (m) => {
-      m.on(idle, {
-        event: known,
+      m.state(idle).on(known, {
         to: [idle],
         handler: () => ({ state: idle, emit: [bee.create()] }),
       });
@@ -44,8 +43,7 @@ function create(clock: Clock) {
     initial: idle,
     clock,
     setup: (m) => {
-      m.on(idle, {
-        event: go,
+      m.state(idle).on(go, {
         to: [idle],
         handler: () => ({
           state: idle,

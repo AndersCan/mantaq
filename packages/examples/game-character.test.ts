@@ -78,22 +78,19 @@ function createCharacter(clock?: VirtualClock) {
     initial: movementStates.idle,
     context: {},
     setup: (m) => {
-      m.on(movementStates.idle, {
-        event: combatEvents.START_SPRINT,
+      m.state(movementStates.idle).on(combatEvents.START_SPRINT, {
         to: [movementStates.sprinting],
         handler: () => ({
           state: movementStates.sprinting,
         }),
       });
-      m.on(movementStates.running, {
-        event: combatEvents.START_SPRINT,
+      m.state(movementStates.running).on(combatEvents.START_SPRINT, {
         to: [movementStates.sprinting],
         handler: () => ({
           state: movementStates.sprinting,
         }),
       });
-      m.on(movementStates.sprinting, {
-        event: combatEvents.STOP_SPRINT,
+      m.state(movementStates.sprinting).on(combatEvents.STOP_SPRINT, {
         to: [movementStates.running],
         handler: () => ({
           state: movementStates.running,
@@ -133,88 +130,85 @@ function createCharacter(clock?: VirtualClock) {
       movement: movementRegion,
     },
     setup: (m) => {
-      m.effect(lifeStates.alive, {
-        name: "regenHealthAndStamina",
-        fn: ({ signal, clock, emit }: EffectInput<CharacterContext>) => {
-          const intervalId = clock.setInterval(500, {
-            cb: () => {
-              emit(combatEvents.REGEN.create(undefined));
-            },
-          });
-          signal.addEventListener("abort", () => clock.clearInterval(intervalId));
-        },
-      });
-      m.on(lifeStates.alive, {
-        event: combatEvents.START_SPRINT,
-        handler: (_event, { context }) => {
-          const current = context.get();
-          if (current.stamina <= 0) return {};
-          current.stamina = Math.max(0, current.stamina - 20);
-          context.set(current);
-          actor.regions.movement.send(combatEvents.START_SPRINT.create());
-          return {};
-        },
-      });
-      m.on(lifeStates.alive, {
-        event: combatEvents.STOP_SPRINT,
-        handler: () => {
-          actor.regions.movement.send(combatEvents.STOP_SPRINT.create());
-          return {};
-        },
-      });
-      m.on(lifeStates.alive, {
-        event: combatEvents.ATTACK,
-        handler: (_event, { context }) => {
-          const current = context.get();
-          if (current.health <= 0) return {};
-          if (current.combatState !== "idle") return {};
-          current.combatState = "attacking";
-          context.set(current);
-          c.setTimeout(500, {
-            cb: () => {
-              const updated = context.get();
-              updated.combatState = "cooldown";
-              context.set(updated);
-              c.setTimeout(updated.attackCooldownMs, {
-                cb: () => {
-                  const settled = context.get();
-                  settled.combatState = "idle";
-                  context.set(settled);
-                },
-              });
-            },
-          });
-          return {};
-        },
-      });
-      m.onAny({
-        event: takeDamageEvent,
-        to: [lifeStates.dead],
-        handler: (event, { context }) => {
-          const current = context.get();
-          current.health = Math.max(0, current.health - event.payload.amount);
-          if (current.health <= 0) {
-            current.combatState = "idle";
+      m.state(lifeStates.alive)
+        .effect({
+          name: "regenHealthAndStamina",
+          fn: ({ signal, clock, emit }: EffectInput<CharacterContext>) => {
+            const intervalId = clock.setInterval(500, {
+              cb: () => {
+                emit(combatEvents.REGEN.create(undefined));
+              },
+            });
+            signal.addEventListener("abort", () => clock.clearInterval(intervalId));
+          },
+        })
+        .on(combatEvents.START_SPRINT, {
+          handler: (_event, { context }) => {
+            const current = context.get();
+            if (current.stamina <= 0) return {};
+            current.stamina = Math.max(0, current.stamina - 20);
             context.set(current);
-            return { state: lifeStates.dead };
-          }
-          context.set(current);
-          return {};
-        },
-      });
-      m.onAny({
-        event: combatEvents.REGEN,
-        handler: (_event, { context }) => {
-          const current = context.get();
-          current.stamina = Math.min(
-            current.maxStamina,
-            current.stamina + current.staminaRegenRate,
-          );
-          current.health = Math.min(current.maxHealth, current.health + current.healthRegenRate);
-          context.set(current);
-          return {};
-        },
-      });
+            actor.regions.movement.send(combatEvents.START_SPRINT.create());
+            return {};
+          },
+        })
+        .on(combatEvents.STOP_SPRINT, {
+          handler: () => {
+            actor.regions.movement.send(combatEvents.STOP_SPRINT.create());
+            return {};
+          },
+        })
+        .on(combatEvents.ATTACK, {
+          handler: (_event, { context }) => {
+            const current = context.get();
+            if (current.health <= 0) return {};
+            if (current.combatState !== "idle") return {};
+            current.combatState = "attacking";
+            context.set(current);
+            c.setTimeout(500, {
+              cb: () => {
+                const updated = context.get();
+                updated.combatState = "cooldown";
+                context.set(updated);
+                c.setTimeout(updated.attackCooldownMs, {
+                  cb: () => {
+                    const settled = context.get();
+                    settled.combatState = "idle";
+                    context.set(settled);
+                  },
+                });
+              },
+            });
+            return {};
+          },
+        });
+      m.any()
+        .on(takeDamageEvent, {
+          to: [lifeStates.dead],
+          handler: (event, { context }) => {
+            const current = context.get();
+            current.health = Math.max(0, current.health - event.payload.amount);
+            if (current.health <= 0) {
+              current.combatState = "idle";
+              context.set(current);
+              return { state: lifeStates.dead };
+            }
+            context.set(current);
+            return {};
+          },
+        })
+        .on(combatEvents.REGEN, {
+          handler: (_event, { context }) => {
+            const current = context.get();
+            current.stamina = Math.min(
+              current.maxStamina,
+              current.stamina + current.staminaRegenRate,
+            );
+            current.health = Math.min(current.maxHealth, current.health + current.healthRegenRate);
+            context.set(current);
+            return {};
+          },
+        });
     },
   });
 

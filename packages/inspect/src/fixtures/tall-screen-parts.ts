@@ -21,7 +21,7 @@ export const tallScreenParts = machine("tallScreenParts", {
       initial: hub,
       setup: (m) => {
         leaves.forEach((leaf, i) => {
-          m.on(hub, { event: goes[i]!, to: [leaf], handler: () => ({ state: leaf }) });
+          m.state(hub).on(goes[i]!, { to: [leaf], handler: () => ({ state: leaf }) });
         });
       },
     }),

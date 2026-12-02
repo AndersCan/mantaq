@@ -142,81 +142,78 @@ function createAccountAggregate(clock?: VirtualClock) {
     clock: c,
     context: initialContext,
     setup: (m) => {
-      m.on(activeState, {
-        event: openAccountCmd,
-        handler: (evt, { context }) => {
-          const current = context.get();
-          const domainEvent: AccountEvent = {
-            type: "ACCOUNT_OPENED",
-            payload: {
-              accountId: evt.payload.accountId,
-              initialBalance: evt.payload.initialBalance,
-              at: c.now(),
-            },
-          };
-          current.events = [...current.events, domainEvent];
-          current.balance += evt.payload.initialBalance;
-          current.version += 1;
-          context.set(current);
-          return { emit: [eventStoredEvt.create({ event: domainEvent })] };
-        },
-      });
-      m.on(activeState, {
-        event: depositCmd,
-        handler: (evt, { context }) => {
-          const current = context.get();
-          if (evt.payload.amount <= 0) return {};
-          const domainEvent: AccountEvent = {
-            type: "MONEY_DEPOSITED",
-            payload: {
-              amount: evt.payload.amount,
-              at: c.now(),
-            },
-          };
-          current.events = [...current.events, domainEvent];
-          current.balance += evt.payload.amount;
-          current.version += 1;
-          context.set(current);
-          return { emit: [eventStoredEvt.create({ event: domainEvent })] };
-        },
-      });
-      m.on(activeState, {
-        event: withdrawCmd,
-        handler: (evt, { context }) => {
-          const current = context.get();
-          if (evt.payload.amount <= 0 || evt.payload.amount > current.balance) return {};
-          const domainEvent: AccountEvent = {
-            type: "MONEY_WITHDRAWN",
-            payload: {
-              amount: evt.payload.amount,
-              at: c.now(),
-            },
-          };
-          current.events = [...current.events, domainEvent];
-          current.balance -= evt.payload.amount;
-          current.version += 1;
-          context.set(current);
-          return { emit: [eventStoredEvt.create({ event: domainEvent })] };
-        },
-      });
-      m.on(activeState, {
-        event: closeAccountCmd,
-        to: [closedState],
-        handler: (evt, { context }) => {
-          const current = context.get();
-          const domainEvent: AccountEvent = {
-            type: "ACCOUNT_CLOSED",
-            payload: {
-              reason: evt.payload.reason,
-              at: c.now(),
-            },
-          };
-          current.events = [...current.events, domainEvent];
-          current.version += 1;
-          context.set(current);
-          return { state: closedState, emit: [eventStoredEvt.create({ event: domainEvent })] };
-        },
-      });
+      m.state(activeState)
+        .on(openAccountCmd, {
+          handler: (evt, { context }) => {
+            const current = context.get();
+            const domainEvent: AccountEvent = {
+              type: "ACCOUNT_OPENED",
+              payload: {
+                accountId: evt.payload.accountId,
+                initialBalance: evt.payload.initialBalance,
+                at: c.now(),
+              },
+            };
+            current.events = [...current.events, domainEvent];
+            current.balance += evt.payload.initialBalance;
+            current.version += 1;
+            context.set(current);
+            return { emit: [eventStoredEvt.create({ event: domainEvent })] };
+          },
+        })
+        .on(depositCmd, {
+          handler: (evt, { context }) => {
+            const current = context.get();
+            if (evt.payload.amount <= 0) return {};
+            const domainEvent: AccountEvent = {
+              type: "MONEY_DEPOSITED",
+              payload: {
+                amount: evt.payload.amount,
+                at: c.now(),
+              },
+            };
+            current.events = [...current.events, domainEvent];
+            current.balance += evt.payload.amount;
+            current.version += 1;
+            context.set(current);
+            return { emit: [eventStoredEvt.create({ event: domainEvent })] };
+          },
+        })
+        .on(withdrawCmd, {
+          handler: (evt, { context }) => {
+            const current = context.get();
+            if (evt.payload.amount <= 0 || evt.payload.amount > current.balance) return {};
+            const domainEvent: AccountEvent = {
+              type: "MONEY_WITHDRAWN",
+              payload: {
+                amount: evt.payload.amount,
+                at: c.now(),
+              },
+            };
+            current.events = [...current.events, domainEvent];
+            current.balance -= evt.payload.amount;
+            current.version += 1;
+            context.set(current);
+            return { emit: [eventStoredEvt.create({ event: domainEvent })] };
+          },
+        })
+        .on(closeAccountCmd, {
+          to: [closedState],
+          handler: (evt, { context }) => {
+            const current = context.get();
+            const domainEvent: AccountEvent = {
+              type: "ACCOUNT_CLOSED",
+              payload: {
+                reason: evt.payload.reason,
+                at: c.now(),
+              },
+            };
+            current.events = [...current.events, domainEvent];
+            current.version += 1;
+            context.set(current);
+            return { state: closedState, emit: [eventStoredEvt.create({ event: domainEvent })] };
+          },
+        });
     },
   });
 
@@ -249,8 +246,7 @@ function createBalanceProjection(clock?: VirtualClock) {
     clock: c,
     context: initialContext,
     setup: (m) => {
-      m.on(trackingState, {
-        event: eventStoredEvt,
+      m.state(trackingState).on(eventStoredEvt, {
         handler: (evt, { context }) => {
           const current = context.get();
           current.accountEvents = [...current.accountEvents, evt.payload.event];

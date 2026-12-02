@@ -18,10 +18,11 @@ export const shop = machine("shop", {
       states: [open],
       initial: open,
       setup: (m) => {
-        /** Looking around changes nothing. */
-        m.on(open, { event: looked, handler: () => ({}) });
-        /** Counting changes nothing. */
-        m.on(open, { event: counted, handler: () => ({}) });
+        m.state(open)
+          /** Looking around changes nothing. */
+          .on(looked, { handler: () => ({}) })
+          /** Counting changes nothing. */
+          .on(counted, { handler: () => ({}) });
       },
     });
     return { actor: root, store: makeStore(clock) };

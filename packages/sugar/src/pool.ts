@@ -212,83 +212,79 @@ function buildInbox<T, N extends string>(shared: Shared<T, N>) {
     initial: allWorkersFree,
     context: start,
     setup: (m) => {
-      /** A free worker always exists, so the item goes straight out. */
-      m.on(allWorkersFree, {
-        event: events.ITEM_ARRIVED,
-        to: [workersBusy],
-        handler: ({ payload }, { context }) => {
-          const next = apply(shared, context, arrival(shared, context.get(), payload.item));
-          return { state: workersBusy, emit: next.emit };
-        },
-      });
-      /** The item waits only if no worker is free. */
-      m.on(workersBusy, {
-        event: events.ITEM_ARRIVED,
-        to: [workersBusy, workWaiting],
-        handler: ({ payload }, { context }) => {
-          const next = apply(shared, context, arrival(shared, context.get(), payload.item));
-          return { state: next.waits ? workWaiting : workersBusy, emit: next.emit };
-        },
-      });
-      /** Every worker is running, so the item joins the line. */
-      m.on(workWaiting, {
-        event: events.ITEM_ARRIVED,
-        to: [workWaiting],
-        handler: ({ payload }, { context }) => {
-          const next = apply(shared, context, arrival(shared, context.get(), payload.item));
-          return { state: workWaiting, emit: next.emit };
-        },
-      });
-      /** A running worker is free again. An id that is free or unknown changes nothing. */
-      m.on(workersBusy, {
-        event: events.ITEMS_FINISHED,
-        to: [allWorkersFree, workersBusy],
-        handler: ({ payload }, { context }) => {
-          const current = context.get();
-          const done = afterReport(shared, { current, worker: payload.worker, items: [] });
-          const next = apply(shared, context, done);
-          return { state: next.busy ? workersBusy : allWorkersFree, emit: next.emit };
-        },
-      });
-      /** The freed worker takes the front of the line at once. */
-      m.on(workWaiting, {
-        event: events.ITEMS_FINISHED,
-        to: [workWaiting, workersBusy],
-        handler: ({ payload }, { context }) => {
-          const current = context.get();
-          const done = afterReport(shared, { current, worker: payload.worker, items: [] });
-          const next = apply(shared, context, done);
-          return { state: next.waits ? workWaiting : workersBusy, emit: next.emit };
-        },
-      });
-      /** Failed items go to the front; the freed worker or another free one takes them. */
-      m.on(workersBusy, {
-        event: events.ITEMS_FAILED,
-        to: [workersBusy, workWaiting],
-        handler: ({ payload }, { context }) => {
-          const current = context.get();
-          const next = apply(
-            shared,
-            context,
-            afterReport(shared, { current, worker: payload.worker, items: payload.items }),
-          );
-          return { state: next.waits ? workWaiting : workersBusy, emit: next.emit };
-        },
-      });
-      /** Failed items go to the front of the line; the freed worker takes the front at once. */
-      m.on(workWaiting, {
-        event: events.ITEMS_FAILED,
-        to: [workWaiting, workersBusy],
-        handler: ({ payload }, { context }) => {
-          const current = context.get();
-          const next = apply(
-            shared,
-            context,
-            afterReport(shared, { current, worker: payload.worker, items: payload.items }),
-          );
-          return { state: next.waits ? workWaiting : workersBusy, emit: next.emit };
-        },
-      });
+      m.state(allWorkersFree)
+        /** A free worker always exists, so the item goes straight out. */
+        .on(events.ITEM_ARRIVED, {
+          to: [workersBusy],
+          handler: ({ payload }, { context }) => {
+            const next = apply(shared, context, arrival(shared, context.get(), payload.item));
+            return { state: workersBusy, emit: next.emit };
+          },
+        });
+      m.state(workersBusy)
+        /** The item waits only if no worker is free. */
+        .on(events.ITEM_ARRIVED, {
+          to: [workersBusy, workWaiting],
+          handler: ({ payload }, { context }) => {
+            const next = apply(shared, context, arrival(shared, context.get(), payload.item));
+            return { state: next.waits ? workWaiting : workersBusy, emit: next.emit };
+          },
+        })
+        /** A running worker is free again. An id that is free or unknown changes nothing. */
+        .on(events.ITEMS_FINISHED, {
+          to: [allWorkersFree, workersBusy],
+          handler: ({ payload }, { context }) => {
+            const current = context.get();
+            const done = afterReport(shared, { current, worker: payload.worker, items: [] });
+            const next = apply(shared, context, done);
+            return { state: next.busy ? workersBusy : allWorkersFree, emit: next.emit };
+          },
+        })
+        /** Failed items go to the front; the freed worker or another free one takes them. */
+        .on(events.ITEMS_FAILED, {
+          to: [workersBusy, workWaiting],
+          handler: ({ payload }, { context }) => {
+            const current = context.get();
+            const next = apply(
+              shared,
+              context,
+              afterReport(shared, { current, worker: payload.worker, items: payload.items }),
+            );
+            return { state: next.waits ? workWaiting : workersBusy, emit: next.emit };
+          },
+        });
+      m.state(workWaiting)
+        /** Every worker is running, so the item joins the line. */
+        .on(events.ITEM_ARRIVED, {
+          to: [workWaiting],
+          handler: ({ payload }, { context }) => {
+            const next = apply(shared, context, arrival(shared, context.get(), payload.item));
+            return { state: workWaiting, emit: next.emit };
+          },
+        })
+        /** The freed worker takes the front of the line at once. */
+        .on(events.ITEMS_FINISHED, {
+          to: [workWaiting, workersBusy],
+          handler: ({ payload }, { context }) => {
+            const current = context.get();
+            const done = afterReport(shared, { current, worker: payload.worker, items: [] });
+            const next = apply(shared, context, done);
+            return { state: next.waits ? workWaiting : workersBusy, emit: next.emit };
+          },
+        })
+        /** Failed items go to the front of the line; the freed worker takes the front at once. */
+        .on(events.ITEMS_FAILED, {
+          to: [workWaiting, workersBusy],
+          handler: ({ payload }, { context }) => {
+            const current = context.get();
+            const next = apply(
+              shared,
+              context,
+              afterReport(shared, { current, worker: payload.worker, items: payload.items }),
+            );
+            return { state: next.waits ? workWaiting : workersBusy, emit: next.emit };
+          },
+        });
       /** Keep `count` workers; new free ones take waiting items at once. */
       const resizeFrom = [
         { from: allWorkersFree, to: [allWorkersFree] },
@@ -296,16 +292,16 @@ function buildInbox<T, N extends string>(shared: Shared<T, N>) {
         { from: workWaiting, to: [workWaiting, workersBusy] },
       ];
       for (const { from, to } of resizeFrom) {
-        /** Keep `count` workers; new free ones take waiting items at once. */
-        m.on(from, {
-          event: events.WORKERS_RESIZED,
-          to,
-          handler: ({ payload }, { context }) => {
-            const next = apply(shared, context, resized(context.get(), payload.count));
-            if (next.waits) return { state: workWaiting, emit: next.emit };
-            return { state: next.busy ? workersBusy : allWorkersFree, emit: next.emit };
-          },
-        });
+        m.state(from)
+          /** Keep `count` workers; new free ones take waiting items at once. */
+          .on(events.WORKERS_RESIZED, {
+            to,
+            handler: ({ payload }, { context }) => {
+              const next = apply(shared, context, resized(context.get(), payload.count));
+              if (next.waits) return { state: workWaiting, emit: next.emit };
+              return { state: next.busy ? workersBusy : allWorkersFree, emit: next.emit };
+            },
+          });
       }
     },
   });
@@ -323,53 +319,55 @@ function buildWorker<T, N extends string>(options: { shared: Shared<T, N>; worke
     initial: free,
     context: idle,
     setup: (m) => {
-      /** Take the assignment and start the run. */
-      m.on(free, {
-        event: events.ITEMS_ASSIGNED,
-        to: [working],
-        handler: ({ payload }, { context }) => {
-          context.set({ items: payload.items });
-          return { state: working };
-        },
-      });
-      /** Run the items; a synchronous throw counts as a failure. */
-      m.effect(working, {
-        name: "runItems",
-        sends: [events.RUN_SUCCEEDED, events.RUN_FAILED],
-        fn: ({ context, signal, emit }) =>
-          withPromise({
-            promise: Promise.resolve().then(() => run(context.get().items, { signal })),
-            signal,
-            emit,
-            events: {
-              success: () => events.RUN_SUCCEEDED.create(),
-              error: (err) => events.RUN_FAILED.create({ error: String(err) }),
-            },
-          }),
-      });
-      /** The run resolved: report the items done and take work again. */
-      m.on(working, {
-        event: events.RUN_SUCCEEDED,
-        to: [free],
-        handler: (_event, { context }) => {
-          const items = context.get().items;
-          context.set({ items: [] });
-          return { state: free, emit: [events.ITEMS_FINISHED.create({ worker: workerId, items })] };
-        },
-      });
-      /** The run rejected: report the items failed and take work again. */
-      m.on(working, {
-        event: events.RUN_FAILED,
-        to: [free],
-        handler: ({ payload }, { context }) => {
-          const items = context.get().items;
-          context.set({ items: [] });
-          return {
-            state: free,
-            emit: [events.ITEMS_FAILED.create({ worker: workerId, items, error: payload.error })],
-          };
-        },
-      });
+      m.state(free)
+        /** Take the assignment and start the run. */
+        .on(events.ITEMS_ASSIGNED, {
+          to: [working],
+          handler: ({ payload }, { context }) => {
+            context.set({ items: payload.items });
+            return { state: working };
+          },
+        });
+      m.state(working)
+        /** Run the items; a synchronous throw counts as a failure. */
+        .effect({
+          name: "runItems",
+          sends: [events.RUN_SUCCEEDED, events.RUN_FAILED],
+          fn: ({ context, signal, emit }) =>
+            withPromise({
+              promise: Promise.resolve().then(() => run(context.get().items, { signal })),
+              signal,
+              emit,
+              events: {
+                success: () => events.RUN_SUCCEEDED.create(),
+                error: (err) => events.RUN_FAILED.create({ error: String(err) }),
+              },
+            }),
+        })
+        /** The run resolved: report the items done and take work again. */
+        .on(events.RUN_SUCCEEDED, {
+          to: [free],
+          handler: (_event, { context }) => {
+            const items = context.get().items;
+            context.set({ items: [] });
+            return {
+              state: free,
+              emit: [events.ITEMS_FINISHED.create({ worker: workerId, items })],
+            };
+          },
+        })
+        /** The run rejected: report the items failed and take work again. */
+        .on(events.RUN_FAILED, {
+          to: [free],
+          handler: ({ payload }, { context }) => {
+            const items = context.get().items;
+            context.set({ items: [] });
+            return {
+              state: free,
+              emit: [events.ITEMS_FAILED.create({ worker: workerId, items, error: payload.error })],
+            };
+          },
+        });
     },
   });
 }

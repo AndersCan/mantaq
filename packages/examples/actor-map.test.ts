@@ -27,8 +27,8 @@ function createWorker(workerId: string, options: { clock: VirtualClock; reportTo
     context: { id: workerId },
     clock,
     setup: (m) => {
-      m.on(idle, { event: doWork, to: [working], handler: () => ({ state: working }) });
-      m.effect(working, {
+      m.state(idle).on(doWork, { to: [working], handler: () => ({ state: working }) });
+      m.state(working).effect({
         name: "doWork",
         fn: ({ clock: effectClock }) => {
           effectClock.setTimeout(10, {
@@ -57,33 +57,32 @@ describe("actor map example", () => {
       initial: collecting,
       context: collectorContext,
       setup: (m) => {
-        m.on(collecting, {
-          event: requestWork,
-          handler: (event, { context }) => {
-            const snapshot = context.get();
-            snapshot.pending += 1;
-            context.set(snapshot);
-            try {
-              workers.spawn(event.payload.id);
-            } catch (e) {
-              console.log("spawn failed:", e instanceof Error ? e.stack : String(e));
-            }
-            workers.send(event.payload.id, doWork.create({ id: event.payload.id }));
-            return {};
-          },
-        });
-        m.on(collecting, {
-          event: workResult,
-          handler: (event, { context }) => {
-            const snapshot = context.get();
-            snapshot.results = [...snapshot.results, event.payload];
-            snapshot.pending -= 1;
-            context.set(snapshot);
-            return snapshot.pending === 0
-              ? { emit: [allResults.create({ results: snapshot.results })] }
-              : {};
-          },
-        });
+        m.state(collecting)
+          .on(requestWork, {
+            handler: (event, { context }) => {
+              const snapshot = context.get();
+              snapshot.pending += 1;
+              context.set(snapshot);
+              try {
+                workers.spawn(event.payload.id);
+              } catch (e) {
+                console.log("spawn failed:", e instanceof Error ? e.stack : String(e));
+              }
+              workers.send(event.payload.id, doWork.create({ id: event.payload.id }));
+              return {};
+            },
+          })
+          .on(workResult, {
+            handler: (event, { context }) => {
+              const snapshot = context.get();
+              snapshot.results = [...snapshot.results, event.payload];
+              snapshot.pending -= 1;
+              context.set(snapshot);
+              return snapshot.pending === 0
+                ? { emit: [allResults.create({ results: snapshot.results })] }
+                : {};
+            },
+          });
       },
     });
 

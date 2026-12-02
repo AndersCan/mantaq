@@ -28,7 +28,7 @@ describe("API type safety", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: clicked, handler: () => ({ emit: [pong.create()] }) });
+        m.state(idle).on(clicked, { handler: () => ({ emit: [pong.create()] }) });
       },
     });
 
@@ -55,8 +55,8 @@ describe("API type safety", () => {
       states: [idle, active],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: triggered, to: [active], handler: () => ({ state: active }) });
-        m.onAny({ event: triggered, to: [idle], handler: () => ({ state: idle }) });
+        m.state(idle).on(triggered, { to: [active], handler: () => ({ state: active }) });
+        m.any().on(triggered, { to: [idle], handler: () => ({ state: idle }) });
       },
     });
 
@@ -75,7 +75,7 @@ describe("API type safety", () => {
       states: [pending, done],
       initial: pending,
       setup: (m) => {
-        m.on(pending, { event: complete, to: [done], handler: () => ({ state: done }) });
+        m.state(pending).on(complete, { to: [done], handler: () => ({ state: done }) });
       },
     });
 
@@ -92,8 +92,7 @@ describe("API type safety", () => {
       initial: idle,
       context: { count: 0 },
       setup: (m) => {
-        m.on(idle, {
-          event: tick,
+        m.state(idle).on(tick, {
           handler: (_e, { context }) => {
             const current = context.get();
             context.set({ ...current, count: current.count + 1 });
@@ -235,8 +234,7 @@ describe("type level contract — type = behavior", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.on(idle, {
-          event: clicked,
+        m.state(idle).on(clicked, {
           handler: (event) => {
             expectTypeOf(event).toEqualTypeOf<{ type: "CLICKED"; payload: { x: number } }>();
             return {};
@@ -256,21 +254,21 @@ describe("type level contract — type = behavior", () => {
       initial: idle,
       context: { count: 0 },
       setup: (m) => {
-        m.on(idle, {
-          event: tick,
-          handler: (_e, { context }) => {
-            expectTypeOf(context).toEqualTypeOf<Context<{ count: number }>>();
-            expectTypeOf(context.get()).toEqualTypeOf<{ count: number }>();
-            return {};
-          },
-        });
-        m.effect(idle, {
-          name: "readContext",
-          fn: ({ context }) => {
-            expectTypeOf(context).toEqualTypeOf<Context<{ count: number }>>();
-            expectTypeOf(context.get()).toEqualTypeOf<{ count: number }>();
-          },
-        });
+        m.state(idle)
+          .on(tick, {
+            handler: (_e, { context }) => {
+              expectTypeOf(context).toEqualTypeOf<Context<{ count: number }>>();
+              expectTypeOf(context.get()).toEqualTypeOf<{ count: number }>();
+              return {};
+            },
+          })
+          .effect({
+            name: "readContext",
+            fn: ({ context }) => {
+              expectTypeOf(context).toEqualTypeOf<Context<{ count: number }>>();
+              expectTypeOf(context.get()).toEqualTypeOf<{ count: number }>();
+            },
+          });
       },
     });
 
@@ -289,8 +287,7 @@ describe("type level contract — type = behavior", () => {
       initial: idle,
       context: initialContext,
       setup: (m) => {
-        m.on(idle, {
-          event: tick,
+        m.state(idle).on(tick, {
           handler: (_e, { context }) => {
             expectTypeOf(context.get()).toEqualTypeOf<Ctx>();
             return {};
@@ -324,7 +321,7 @@ describe("type level contract — type = behavior", () => {
       states: [idle, loading],
       initial: idle,
       setup: (m) => {
-        m.effect(loading, {
+        m.state(loading).effect({
           name: "readPayload",
           fn: ({ state }) => {
             expectTypeOf(state.payload).toEqualTypeOf<{ url: string }>();
@@ -334,13 +331,14 @@ describe("type level contract — type = behavior", () => {
             expectTypeOf(state.payload.nope).toBeUnknown();
           },
         });
-        // a state without a payload generic keeps payload unknown
-        m.effect(idle, {
-          name: "observePayload",
-          fn: ({ state }) => {
-            expectTypeOf(state.payload).toBeUnknown();
-          },
-        });
+        m.state(idle)
+          // a state without a payload generic keeps payload unknown
+          .effect({
+            name: "observePayload",
+            fn: ({ state }) => {
+              expectTypeOf(state.payload).toBeUnknown();
+            },
+          });
       },
     });
   });
@@ -359,39 +357,41 @@ describe("type level contract — type = behavior", () => {
       states: [idle, charging],
       initial: idle,
       setup: (m) => {
-        m.effect(charging, {
-          name: "charge",
-          sends: [ok, fail],
-          fn: ({ emit }) => {
-            emit(ok.create({ id: "1" }));
-            emit(fail.create());
-            // @ts-expect-error other is not in sends
-            // suppressed: emit(other.create()) — other is not declared in sends
-            emit(other.create());
-          },
-        });
-        m.effect(charging, {
-          name: "silent",
-          sends: [],
-          fn: ({ emit }) => {
-            // @ts-expect-error an empty sends list allows no emits
-            // suppressed: emit(ok.create(...)) — sends: [] declares no events
-            emit(ok.create({ id: "1" }));
-          },
-        });
-        m.effect(idle, {
-          name: "undeclared",
-          fn: ({ emit }) => {
-            emit({ type: "anything" });
-          },
-        });
-        m.effect(idle, {
-          name: "inputNotAllowed",
-          // @ts-expect-error sends lists internal events only
-          // suppressed: sends: [go] — go is an input, not an internal event
-          sends: [go],
-          fn: () => undefined,
-        });
+        m.state(charging)
+          .effect({
+            name: "charge",
+            sends: [ok, fail],
+            fn: ({ emit }) => {
+              emit(ok.create({ id: "1" }));
+              emit(fail.create());
+              // @ts-expect-error other is not in sends
+              // suppressed: emit(other.create()) — other is not declared in sends
+              emit(other.create());
+            },
+          })
+          .effect({
+            name: "silent",
+            sends: [],
+            fn: ({ emit }) => {
+              // @ts-expect-error an empty sends list allows no emits
+              // suppressed: emit(ok.create(...)) — sends: [] declares no events
+              emit(ok.create({ id: "1" }));
+            },
+          });
+        m.state(idle)
+          .effect({
+            name: "undeclared",
+            fn: ({ emit }) => {
+              emit({ type: "anything" });
+            },
+          })
+          .effect({
+            name: "inputNotAllowed",
+            // @ts-expect-error sends lists internal events only
+            // suppressed: sends: [go] — go is an input, not an internal event
+            sends: [go],
+            fn: () => undefined,
+          });
       },
     });
     expect(actor.options.effects["charging"]?.map((entry) => entry.sends)).toEqual([
@@ -467,10 +467,10 @@ describe("transition contract — type = behavior", () => {
       states: [idle, active],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: clicked, to: [active], handler: () => ({ state: active }) });
+        m.state(idle).on(clicked, { to: [active], handler: () => ({ state: active }) });
         // @ts-expect-error transition target must be a declared state
         // suppressed: m.on(idle, { event: other, to: [alien], handler: () => ({ state: alien }) }); — transition target must be a declared state
-        m.on(idle, { event: other, to: [alien], handler: () => ({ state: alien }) });
+        m.state(idle).on(other, { to: [alien], handler: () => ({ state: alien }) });
       },
     });
 
@@ -481,7 +481,7 @@ describe("transition contract — type = behavior", () => {
       setup: (m) => {
         // @ts-expect-error emit id must be a declared output
         // suppressed: m.on(idle, { event: clicked, handler: () => ({ emit: [{ type: "UNDE — emit id must be a declared output
-        m.on(idle, { event: clicked, handler: () => ({ emit: [{ type: "UNDECLARED_OUT" }] }) });
+        m.state(idle).on(clicked, { handler: () => ({ emit: [{ type: "UNDECLARED_OUT" }] }) });
       },
     });
   });
@@ -498,22 +498,21 @@ describe("transition contract — type = behavior", () => {
       states: [idle, active, done],
       initial: idle,
       setup: (m) => {
-        m.on(idle, {
-          event: clicked,
+        m.state(idle).on(clicked, {
           to: [active, done],
           handler: () => (Number("1") > 0 ? { state: active } : { state: done }),
         });
-        m.on(active, { event: clicked, to: [done], handler: () => ({}) });
-        m.on(active, {
-          event: other,
-          to: [idle],
-          // @ts-expect-error returned state must be listed in `to`
-          // suppressed: handler: () => ({ state: done }) — returned state must be listed in `to`
-          handler: () => ({ state: done }),
-        });
+        m.state(active)
+          .on(clicked, { to: [done], handler: () => ({}) })
+          .on(other, {
+            to: [idle],
+            // @ts-expect-error returned state must be listed in `to`
+            // suppressed: handler: () => ({ state: done }) — returned state must be listed in `to`
+            handler: () => ({ state: done }),
+          });
         // @ts-expect-error without `to` the handler can only stay
         // suppressed: m.onAny({ event: other, handler: () => ({ state: idle }) }) — without `to` the handler can only stay
-        m.onAny({ event: other, handler: () => ({ state: idle }) });
+        m.any().on(other, { to: [idle], handler: () => ({ state: idle }) });
       },
     });
     expect(actor.options.targets).toEqual({
@@ -534,7 +533,7 @@ describe("transition contract — type = behavior", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: clicked, handler: () => ({ emit: [pong.create({ n: 1 })] }) });
+        m.state(idle).on(clicked, { handler: () => ({ emit: [pong.create({ n: 1 })] }) });
       },
     });
   });
@@ -550,8 +549,7 @@ describe("transition contract — type = behavior", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.on(idle, {
-          event: clicked,
+        m.state(idle).on(clicked, {
           handler: () => ({ emit: [{ type: "PONG", payload: { n: 1 } }] }),
         });
       },
@@ -684,8 +682,7 @@ describe("handler state typing", () => {
       states: [pending, idle],
       initial: idle,
       setup: (m) => {
-        m.on(pending, {
-          event: go,
+        m.state(pending).on(go, {
           handler: (_e, { state }) => {
             expectTypeOf(state.name).toEqualTypeOf<"pending">();
             expectTypeOf(state.payload).toEqualTypeOf<PayloadOf<typeof pending>>();
@@ -706,8 +703,7 @@ describe("handler state typing", () => {
       states: [pending, idle],
       initial: idle,
       setup: (m) => {
-        m.on(idle, {
-          event: go,
+        m.state(idle).on(go, {
           to: [pending],
           // @ts-expect-error idle carries no payload, so it cannot build pending
           handler: (_e, { state }) => ({ state: pending.create(state.payload) }),
@@ -726,8 +722,7 @@ describe("handler state typing", () => {
       states: [pending, idle],
       initial: idle,
       setup: (m) => {
-        m.onAny({
-          event: go,
+        m.any().on(go, {
           handler: (_e, { state }) => {
             if (state.name === "pending") {
               expectTypeOf(state.payload).toEqualTypeOf<{ id: string }>();
@@ -748,27 +743,25 @@ describe("handler state typing", () => {
       states: [locked, unlocked],
       initial: locked,
       setup: (m) => {
-        m.on(locked, {
-          event: enter,
-          to: [unlocked],
-          handler: (e) => {
-            if (e.payload.code === "1234") return { state: unlocked };
-          },
-        });
-        m.on(locked, { event: enter, handler: () => {} });
-        m.on(locked, {
-          event: enter,
-          to: [unlocked],
-          handler: (e) => {
-            if (e.payload.code === "1234") return { state: unlocked };
-            return;
-          },
-        });
-        m.on(locked, {
-          event: enter,
-          to: [unlocked],
-          handler: (e) => (e.payload.code === "1234" ? { state: unlocked } : undefined),
-        });
+        m.state(locked)
+          .on(enter, {
+            to: [unlocked],
+            handler: (e) => {
+              if (e.payload.code === "1234") return { state: unlocked };
+            },
+          })
+          .on(enter, { handler: () => {} })
+          .on(enter, {
+            to: [unlocked],
+            handler: (e) => {
+              if (e.payload.code === "1234") return { state: unlocked };
+              return;
+            },
+          })
+          .on(enter, {
+            to: [unlocked],
+            handler: (e) => (e.payload.code === "1234" ? { state: unlocked } : undefined),
+          });
       },
     });
   });
@@ -824,7 +817,7 @@ describe("time only when given", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.effect(idle, { name: "wait", fn: (input) => void input.clock.now() });
+        m.state(idle).effect({ name: "wait", fn: (input) => void input.clock.now() });
       },
     });
     expectTypeOf(actor.clock).toEqualTypeOf<typeof clock>();
@@ -837,7 +830,7 @@ describe("time only when given", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.effect(idle, {
+        m.state(idle).effect({
           name: "wait",
           // @ts-expect-error Property 'clock' does not exist: no clock was given
           // suppressed: the compile error is the contract
@@ -854,7 +847,7 @@ describe("time only when given", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.effect(idle, { name: "quiet", fn: ({ context }) => void context.get() });
+        m.state(idle).effect({ name: "quiet", fn: ({ context }) => void context.get() });
       },
     });
     expectTypeOf(actor.clock).toEqualTypeOf<undefined>();
@@ -885,7 +878,7 @@ describe("time only when given", () => {
           states: [idle],
           initial: idle,
           setup: (m) => {
-            m.effect(idle, { name: "wait", fn: (input) => void input.clock.now() });
+            m.state(idle).effect({ name: "wait", fn: (input) => void input.clock.now() });
           },
         }),
     });
@@ -904,14 +897,15 @@ describe("time only when given", () => {
       states: [waiting, done],
       initial: waiting,
       setup: (m) => {
-        m.on(waiting, { event: fired, to: [done], handler: () => ({ state: done }) });
-        m.effect(waiting, {
-          name: "wait",
-          sends: [fired],
-          fn: (input) => {
-            input.clock.setTimeout(100, { cb: () => input.emit(fired.create()) });
-          },
-        });
+        m.state(waiting)
+          .on(fired, { to: [done], handler: () => ({ state: done }) })
+          .effect({
+            name: "wait",
+            sends: [fired],
+            fn: (input) => {
+              input.clock.setTimeout(100, { cb: () => input.emit(fired.create()) });
+            },
+          });
       },
     });
     clock.advance(100);
@@ -925,7 +919,10 @@ describe("time only when given", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.effect(idle, { name: "look", fn: (input) => void keys.push(...Object.keys(input)) });
+        m.state(idle).effect({
+          name: "look",
+          fn: (input) => void keys.push(...Object.keys(input)),
+        });
       },
     });
     expect(keys).not.toContain("clock");

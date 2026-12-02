@@ -11,7 +11,7 @@ function build() {
     states: [first, second],
     initial: first,
     setup: (m) => {
-      m.on(first, { event: go, to: [second], handler: () => ({ state: second }) });
+      m.state(first).on(go, { to: [second], handler: () => ({ state: second }) });
     },
   });
 }

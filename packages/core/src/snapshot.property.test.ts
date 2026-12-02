@@ -27,8 +27,7 @@ describe("Snapshot live context property tests", () => {
           initial: idle,
           context: { items: items.map((n) => ({ n })) },
           setup: (m) => {
-            m.on(idle, {
-              event: rename,
+            m.state(idle).on(rename, {
               handler: (e, { context }) => {
                 const target = context.get().items[e.payload.at];
                 if (target !== undefined) target.n += 1;
@@ -69,8 +68,7 @@ describe("Snapshot live context property tests", () => {
           initial: idle,
           context: { items: items.map((v, id) => ({ id, n: v })) },
           setup: (m) => {
-            m.on(idle, {
-              event: edit,
+            m.state(idle).on(edit, {
               handler: (e, { context }) => {
                 const c = context.get();
                 context.set({
@@ -102,7 +100,7 @@ describe("Snapshot live context property tests", () => {
         initial: idle,
         context: { n },
         setup: (m) => {
-          m.onAny({ event: bad, handler: () => isErrorBomb("boom") });
+          m.any().on(bad, { handler: () => isErrorBomb("boom") });
         },
       });
       const before = actor.context;

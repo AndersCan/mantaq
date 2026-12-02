@@ -21,8 +21,8 @@ function nameOf(actor: { state: { name: string } }): string {
 }
 
 const emitBoomPart = definePart<typeof machine>((m) => {
-  m.on(idle, { event: start, to: [loading], handler: () => ({ state: loading }) });
-  m.effect(loading, {
+  m.state(idle).on(start, { to: [loading], handler: () => ({ state: loading }) });
+  m.state(loading).effect({
     name: "emitBoom",
     fn: (input) => {
       input.emit(boom.create());
@@ -65,16 +65,17 @@ describe("parts error paths", () => {
       internalBudget: 2,
     });
     const floodPart = definePart<typeof flood>((m) => {
-      m.on(idle, { event: start, to: [loading], handler: () => ({ state: loading }) });
-      m.on(loading, { event: loop, to: [loading], handler: () => ({ state: loading }) });
-      m.effect(loading, {
-        name: "floodLoopEvents",
-        fn: (input) => {
-          input.emit(loop.create());
-          input.emit(loop.create());
-          input.emit(loop.create());
-        },
-      });
+      m.state(idle).on(start, { to: [loading], handler: () => ({ state: loading }) });
+      m.state(loading)
+        .on(loop, { to: [loading], handler: () => ({ state: loading }) })
+        .effect({
+          name: "floodLoopEvents",
+          fn: (input) => {
+            input.emit(loop.create());
+            input.emit(loop.create());
+            input.emit(loop.create());
+          },
+        });
     });
     const actor = withParts(flood, floodPart);
     actor.send(start.create());

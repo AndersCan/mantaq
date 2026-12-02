@@ -133,15 +133,59 @@ function createCreditCheckActor(options: { clock?: VirtualClock; random?: () => 
     clock: c,
     context: initialContext,
     setup: (m) => {
-      m.effect(checkingCreditState, { name: "checkCredit", fn: checkCreditEffect });
-      m.effect(processingPaymentState, { name: "processPayment", fn: processPaymentEffect });
-      m.effect(notifyingWarehouseState, {
-        name: "notifyWarehouse",
-        fn: notifyWarehouseEffect,
-      });
-      m.onAny({ event: cancelEvent, to: [idleState], handler: () => ({ state: idleState }) });
-      m.on(idleState, {
-        event: startOrderEvent,
+      m.state(checkingCreditState)
+        .effect({ name: "checkCredit", fn: checkCreditEffect })
+        .on(creditCheckDoneEvent, {
+          to: [processingPaymentState, creditDeniedState],
+          handler: (event, { context }) => {
+            const current = context.get();
+            current.creditCheckResult = event.payload.result;
+            context.set(current);
+            if (event.payload.result.approved) {
+              return { state: processingPaymentState };
+            }
+            return { state: creditDeniedState };
+          },
+        })
+        .on(creditCheckErrorEvent, {
+          to: [creditCheckFailedState],
+          handler: () => {
+            return { state: creditCheckFailedState };
+          },
+        });
+      m.state(processingPaymentState)
+        .effect({ name: "processPayment", fn: processPaymentEffect })
+        .on(paymentDoneEvent, {
+          to: [notifyingWarehouseState],
+          handler: () => {
+            return { state: notifyingWarehouseState };
+          },
+        })
+        .on(paymentErrorEvent, {
+          to: [paymentFailedState],
+          handler: () => {
+            return { state: paymentFailedState };
+          },
+        });
+      m.state(notifyingWarehouseState)
+        .effect({
+          name: "notifyWarehouse",
+          fn: notifyWarehouseEffect,
+        })
+        .on(notificationDoneEvent, {
+          to: [orderCompleteState],
+          handler: () => {
+            return { state: orderCompleteState };
+          },
+        })
+        .on(notificationErrorEvent, {
+          to: [notificationFailedState],
+          handler: () => {
+            return { state: notificationFailedState };
+          },
+        });
+      m.any().on(cancelEvent, { to: [idleState], handler: () => ({ state: idleState }) });
+      m.state(idleState).on(startOrderEvent, {
         to: [checkingCreditState],
         handler: (event, { context }) => {
           const current = context.get();
@@ -150,56 +194,7 @@ function createCreditCheckActor(options: { clock?: VirtualClock; random?: () => 
           return { state: checkingCreditState };
         },
       });
-      m.on(checkingCreditState, {
-        event: creditCheckDoneEvent,
-        to: [processingPaymentState, creditDeniedState],
-        handler: (event, { context }) => {
-          const current = context.get();
-          current.creditCheckResult = event.payload.result;
-          context.set(current);
-          if (event.payload.result.approved) {
-            return { state: processingPaymentState };
-          }
-          return { state: creditDeniedState };
-        },
-      });
-      m.on(checkingCreditState, {
-        event: creditCheckErrorEvent,
-        to: [creditCheckFailedState],
-        handler: () => {
-          return { state: creditCheckFailedState };
-        },
-      });
-      m.on(processingPaymentState, {
-        event: paymentDoneEvent,
-        to: [notifyingWarehouseState],
-        handler: () => {
-          return { state: notifyingWarehouseState };
-        },
-      });
-      m.on(processingPaymentState, {
-        event: paymentErrorEvent,
-        to: [paymentFailedState],
-        handler: () => {
-          return { state: paymentFailedState };
-        },
-      });
-      m.on(notifyingWarehouseState, {
-        event: notificationDoneEvent,
-        to: [orderCompleteState],
-        handler: () => {
-          return { state: orderCompleteState };
-        },
-      });
-      m.on(notifyingWarehouseState, {
-        event: notificationErrorEvent,
-        to: [notificationFailedState],
-        handler: () => {
-          return { state: notificationFailedState };
-        },
-      });
-      m.on(creditCheckFailedState, {
-        event: retryEvent,
+      m.state(creditCheckFailedState).on(retryEvent, {
         to: [checkingCreditState],
         handler: (_event, { context }) => {
           const current = context.get();
@@ -208,15 +203,13 @@ function createCreditCheckActor(options: { clock?: VirtualClock; random?: () => 
           return { state: checkingCreditState };
         },
       });
-      m.on(paymentFailedState, {
-        event: retryEvent,
+      m.state(paymentFailedState).on(retryEvent, {
         to: [processingPaymentState],
         handler: () => {
           return { state: processingPaymentState };
         },
       });
-      m.on(notificationFailedState, {
-        event: retryEvent,
+      m.state(notificationFailedState).on(retryEvent, {
         to: [notifyingWarehouseState],
         handler: () => {
           return { state: notifyingWarehouseState };

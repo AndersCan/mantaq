@@ -21,8 +21,7 @@ const base = actorSpec({
 });
 
 function rawA(builder: BuilderOf<typeof base>): void {
-  builder.on(idle, {
-    event: start,
+  builder.state(idle).on(start, {
     to: [loading],
     handler: (_event, { context }) => {
       const cur = context.get();
@@ -31,8 +30,7 @@ function rawA(builder: BuilderOf<typeof base>): void {
       return { state: loading };
     },
   });
-  builder.on(loading, {
-    event: finish,
+  builder.state(loading).on(finish, {
     to: [done],
     handler: (_event, { context }) => {
       const cur = context.get();
@@ -44,8 +42,7 @@ function rawA(builder: BuilderOf<typeof base>): void {
 }
 
 function rawB(builder: BuilderOf<typeof base>): void {
-  builder.on(loading, {
-    event: fail,
+  builder.state(loading).on(fail, {
     to: [idle],
     handler: (_event, { context }) => {
       const cur = context.get();

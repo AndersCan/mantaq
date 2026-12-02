@@ -23,7 +23,7 @@ test("two parts that each forward PING in one step are each named as the sender"
           initial: s1,
           clock,
           setup: (m) => {
-            m.on(s1, { event: kick, handler: () => ({ emit: [ping.create()] }) });
+            m.state(s1).on(kick, { handler: () => ({ emit: [ping.create()] }) });
           },
         });
       const a = maker();
@@ -34,7 +34,7 @@ test("two parts that each forward PING in one step are each named as the sender"
         initial: s1,
         clock,
         setup: (m) => {
-          m.on(s1, { event: ping, to: [s1], handler: () => ({ state: s1 }) });
+          m.state(s1).on(ping, { to: [s1], handler: () => ({ state: s1 }) });
         },
       });
       const root = Actor({
@@ -44,8 +44,7 @@ test("two parts that each forward PING in one step are each named as the sender"
         initial: idle,
         clock,
         setup: (m) => {
-          m.on(idle, {
-            event: go,
+          m.state(idle).on(go, {
             to: [idle],
             handler: () => ({ state: idle, emit: [kick.create()] }),
           });
@@ -81,7 +80,7 @@ test("a region step's event that the root passes on to another part is recorded 
         initial: s1,
         clock,
         setup: (m) => {
-          m.on(s1, { event: go, handler: () => ({ emit: [ping.create()] }) });
+          m.state(s1).on(go, { handler: () => ({ emit: [ping.create()] }) });
         },
       });
       const other = Actor({
@@ -90,7 +89,7 @@ test("a region step's event that the root passes on to another part is recorded 
         initial: s1,
         clock,
         setup: (m) => {
-          m.on(s1, { event: go, to: [s1], handler: () => ({ state: s1 }) });
+          m.state(s1).on(go, { to: [s1], handler: () => ({ state: s1 }) });
         },
       });
       const root = Actor({
@@ -102,7 +101,7 @@ test("a region step's event that the root passes on to another part is recorded 
         clock,
         regions: { r },
         setup: (m) => {
-          m.on(idle, { event: ping, handler: () => ({ emit: [go.create()] }) });
+          m.state(idle).on(ping, { handler: () => ({ emit: [go.create()] }) });
         },
       });
       onOutput(root, (out) => other.send(out as never));
@@ -129,7 +128,7 @@ const twoParts = () =>
         initial: s1,
         clock,
         setup: (m) => {
-          m.on(s1, { event: kick, handler: () => ({ emit: [ping.create()] }) });
+          m.state(s1).on(kick, { handler: () => ({ emit: [ping.create()] }) });
         },
       });
       const c = Actor({
@@ -139,12 +138,11 @@ const twoParts = () =>
         initial: s1,
         clock,
         setup: (m) => {
-          m.on(s1, {
-            event: ping,
+          m.state(s1).on(ping, {
             to: [first],
             handler: () => ({ state: first, emit: [ping.create()] }),
           });
-          m.on(first, { event: ping, to: [first], handler: () => ({ state: first }) });
+          m.state(first).on(ping, { to: [first], handler: () => ({ state: first }) });
         },
       });
       const root = Actor({
@@ -153,7 +151,7 @@ const twoParts = () =>
         initial: idle,
         clock,
         setup: (m) => {
-          m.on(idle, { event: go, to: [idle], handler: () => ({ state: idle }) });
+          m.state(idle).on(go, { to: [idle], handler: () => ({ state: idle }) });
         },
       });
       root.on("transition", { fn: () => c.send(ping.create() as never) });

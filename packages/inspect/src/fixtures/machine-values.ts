@@ -18,13 +18,14 @@ export const deadline = machine("deadline", {
       initial: idle,
       clock,
       setup: (m) => {
-        m.on(idle, { event: start, to: [waiting], handler: () => ({ state: waiting }) });
-        m.effect(waiting, {
-          name: "deadline",
-          sends: [expired],
-          fn: (input) => withTimeout(800, { input, event: () => expired.create() }),
-        });
-        m.on(waiting, { event: expired, to: [error], handler: () => ({ state: error }) });
+        m.state(idle).on(start, { to: [waiting], handler: () => ({ state: waiting }) });
+        m.state(waiting)
+          .effect({
+            name: "deadline",
+            sends: [expired],
+            fn: (input) => withTimeout(800, { input, event: () => expired.create() }),
+          })
+          .on(expired, { to: [error], handler: () => ({ state: error }) });
       },
     }),
 });
@@ -42,7 +43,7 @@ export const sleeper = machine("sleeper", {
       initial: sleeping,
       context: { greeting: greet() },
       setup: (m) => {
-        m.on(sleeping, { event: wake, to: [awake], handler: () => ({ state: awake }) });
+        m.state(sleeping).on(wake, { to: [awake], handler: () => ({ state: awake }) });
       },
     }),
 });
@@ -56,7 +57,7 @@ export const stubborn = machine("stubborn", {
       initial: sleeping,
       clock: VirtualClock(),
       setup: (m) => {
-        m.on(sleeping, { event: wake, to: [awake], handler: () => ({ state: awake }) });
+        m.state(sleeping).on(wake, { to: [awake], handler: () => ({ state: awake }) });
       },
     }),
 });

@@ -17,8 +17,8 @@ export const frontDoor = machine("door", {
       initial: closed,
       clock,
       setup: (m) => {
-        m.on(closed, { event: toggle, to: [open], handler: () => ({ state: open }) });
-        m.on(open, { event: toggle, to: [closed], handler: () => ({ state: closed }) });
+        m.state(closed).on(toggle, { to: [open], handler: () => ({ state: open }) });
+        m.state(open).on(toggle, { to: [closed], handler: () => ({ state: closed }) });
       },
     });
   },

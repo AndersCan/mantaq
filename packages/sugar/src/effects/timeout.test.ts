@@ -188,20 +188,21 @@ describe("withTimeout — timer lifecycle", () => {
   });
 
   const startPart = definePart<typeof spec>((m) => {
-    m.on(idle, { event: start, to: [loading], handler: () => ({ state: loading }) });
+    m.state(idle).on(start, { to: [loading], handler: () => ({ state: loading }) });
   });
   const timeoutPart = definePart<typeof spec>((m) => {
-    m.effect(loading, {
-      name: "startTimeoutTimer",
-      sends: [slow],
-      fn: (input) => {
-        withTimeout(1000, { input, event: () => slow.create() });
-      },
-    });
-    m.on(loading, { event: slow, to: [failed], handler: () => ({ state: failed }) });
+    m.state(loading)
+      .effect({
+        name: "startTimeoutTimer",
+        sends: [slow],
+        fn: (input) => {
+          withTimeout(1000, { input, event: () => slow.create() });
+        },
+      })
+      .on(slow, { to: [failed], handler: () => ({ state: failed }) });
   });
   const toDonePart = definePart<typeof spec>((m) => {
-    m.on(loading, { event: finish, to: [done], handler: () => ({ state: done }) });
+    m.state(loading).on(finish, { to: [done], handler: () => ({ state: done }) });
   });
 
   test("deletes the fired one-shot timer from the clock (no dangling timer on the happy path)", () => {
@@ -279,7 +280,7 @@ describe("withTimeout — timer lifecycle", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.effect(idle, {
+        m.state(idle).effect({
           name: "wait",
           fn: (input) =>
             // @ts-expect-error this actor has no clock, so the effect input has none

@@ -20,10 +20,12 @@ function makeActor(effects?: {
     states: [stateA, stateB],
     initial: stateA,
     setup: (machine) => {
-      machine.on(stateA, { event: goEvent, to: [stateB], handler: () => ({ state: stateB }) });
-      machine.on(stateB, { event: stopEvent, to: [stateA], handler: () => ({ state: stateA }) });
-      if (effects?.a !== undefined) machine.effect(stateA, { name: "aEffect", fn: effects.a });
-      if (effects?.b !== undefined) machine.effect(stateB, { name: "bEffect", fn: effects.b });
+      machine.state(stateA).on(goEvent, { to: [stateB], handler: () => ({ state: stateB }) });
+      machine.state(stateB).on(stopEvent, { to: [stateA], handler: () => ({ state: stateA }) });
+      if (effects?.a !== undefined)
+        machine.state(stateA).effect({ name: "aEffect", fn: effects.a });
+      if (effects?.b !== undefined)
+        machine.state(stateB).effect({ name: "bEffect", fn: effects.b });
     },
   });
 }
@@ -137,9 +139,8 @@ describe("computeCoverage", () => {
         states: [stateA, stateB],
         initial: stateA,
         setup: (machine) => {
-          machine.on(stateA, { event: goEvent, to: [stateB], handler: () => ({ state: stateB }) });
-          machine.onAny({
-            event: resetEvent,
+          machine.state(stateA).on(goEvent, { to: [stateB], handler: () => ({ state: stateB }) });
+          machine.any().on(resetEvent, {
             to: [stateA],
             handler: () => ({ state: stateA }),
           });
@@ -187,8 +188,7 @@ describe("computeCoverage", () => {
         states: [idleState, busyState],
         initial: idleState,
         setup: (machine) => {
-          machine.onAny({
-            event: resetEvent,
+          machine.any().on(resetEvent, {
             to: [idleState],
             handler: () => ({ state: idleState }),
           });
@@ -202,8 +202,7 @@ describe("computeCoverage", () => {
         initial: rootState,
         regions: { r1: child, r2: child },
         setup: (machine) => {
-          machine.onAny({
-            event: resetEvent,
+          machine.any().on(resetEvent, {
             to: [rootState],
             handler: () => ({ state: rootState }),
           });

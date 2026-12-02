@@ -70,53 +70,51 @@ export const checkoutWithBugsMachine = machine("checkoutWithBugs", {
       initial: basicInfo,
       context: initialContext,
       setup: (m) => {
-        /** The email is saved, and the shipping form opens. */
-        m.on(basicInfo, {
-          event: submitBasicInfo,
-          to: [shippingAddress],
-          handler: (received, { context }) => {
-            context.set({ ...context.get(), email: received.payload.email });
-            return { state: shippingAddress };
-          },
-        });
-        /** The address is saved, and the card form opens. */
-        m.on(shippingAddress, {
-          event: submitShipping,
-          to: [payment],
-          // Planted bug 2: the shipping step accepts an empty address.
-          handler: (received, { context }) => {
-            context.set({ ...context.get(), address: received.payload.address });
-            return { state: payment };
-          },
-        });
-        /** The visitor went back to shipping. */
-        m.on(payment, {
-          event: back,
-          to: [shippingAddress],
-          // Planted bug 1: going back from payment throws.
-          handler: () => {
-            throw new Error("the shipping address was lost");
-          },
-        });
-        /** The order is placed. */
-        m.on(payment, {
-          event: placeOrder,
-          to: [orderPlaced],
-          handler: () => ({ state: orderPlaced }),
-        });
-        // Planted bug 3: `paymentDeclined` has no handler, so the visitor is stuck.
-        /** The card was declined. */
-        m.on(payment, {
-          event: cardDeclined,
-          to: [paymentDeclined],
-          handler: () => ({ state: paymentDeclined }),
-        });
-        /** The refund went through. */
-        m.on(refunding, {
-          event: refundIssued,
-          to: [refunded],
-          handler: () => ({ state: refunded }),
-        });
+        m.state(basicInfo)
+          /** The email is saved, and the shipping form opens. */
+          .on(submitBasicInfo, {
+            to: [shippingAddress],
+            handler: (received, { context }) => {
+              context.set({ ...context.get(), email: received.payload.email });
+              return { state: shippingAddress };
+            },
+          });
+        m.state(shippingAddress)
+          /** The address is saved, and the card form opens. */
+          .on(submitShipping, {
+            to: [payment],
+            // Planted bug 2: the shipping step accepts an empty address.
+            handler: (received, { context }) => {
+              context.set({ ...context.get(), address: received.payload.address });
+              return { state: payment };
+            },
+          });
+        m.state(payment)
+          /** The visitor went back to shipping. */
+          .on(back, {
+            to: [shippingAddress],
+            // Planted bug 1: going back from payment throws.
+            handler: () => {
+              throw new Error("the shipping address was lost");
+            },
+          })
+          /** The order is placed. */
+          .on(placeOrder, {
+            to: [orderPlaced],
+            handler: () => ({ state: orderPlaced }),
+          })
+          // Planted bug 3: `paymentDeclined` has no handler, so the visitor is stuck.
+          /** The card was declined. */
+          .on(cardDeclined, {
+            to: [paymentDeclined],
+            handler: () => ({ state: paymentDeclined }),
+          });
+        m.state(refunding)
+          /** The refund went through. */
+          .on(refundIssued, {
+            to: [refunded],
+            handler: () => ({ state: refunded }),
+          });
       },
     });
   },

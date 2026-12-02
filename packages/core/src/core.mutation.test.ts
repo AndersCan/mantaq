@@ -350,14 +350,15 @@ describe("Actor state entry directed mutation tests", () => {
       states: [idle, done],
       initial: idle,
       setup: (m) => {
-        m.effect(idle, {
-          name: "recordInitEvent",
-          fn: ({ event: e, emit }) => {
-            sawEvent = e;
-            emit(tick.create());
-          },
-        });
-        m.on(idle, { event: tick, to: [done], handler: () => ({ state: done }) });
+        m.state(idle)
+          .effect({
+            name: "recordInitEvent",
+            fn: ({ event: e, emit }) => {
+              sawEvent = e;
+              emit(tick.create());
+            },
+          })
+          .on(tick, { to: [done], handler: () => ({ state: done }) });
       },
     });
     expect({
@@ -383,13 +384,14 @@ describe("Actor state entry directed mutation tests", () => {
       states: [idle, done],
       initial: idle,
       setup: (m) => {
-        m.effect(idle, {
-          name: "armDeadlineTimer",
-          fn: ({ clock: c, emit }) => {
-            c.setTimeout(100, { cb: () => emit(tick.create()) });
-          },
-        });
-        m.on(idle, { event: tick, to: [done], handler: () => ({ state: done }) });
+        m.state(idle)
+          .effect({
+            name: "armDeadlineTimer",
+            fn: ({ clock: c, emit }) => {
+              c.setTimeout(100, { cb: () => emit(tick.create()) });
+            },
+          })
+          .on(tick, { to: [done], handler: () => ({ state: done }) });
       },
     });
     const statesAt = [actor.snapshot().path[0]];
@@ -408,11 +410,12 @@ describe("Actor state entry directed mutation tests", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [idle], handler: () => ({ state: idle }) });
-        m.effect(idle, {
-          name: "settleAsync",
-          fn: () => new Promise<void>((resolve) => setTimeout(resolve, 0)),
-        });
+        m.state(idle)
+          .on(trigger, { to: [idle], handler: () => ({ state: idle }) })
+          .effect({
+            name: "settleAsync",
+            fn: () => new Promise<void>((resolve) => setTimeout(resolve, 0)),
+          });
       },
     });
     for (let idx = 0; idx < 200; idx++) actor.send(trigger.create());
@@ -428,11 +431,12 @@ describe("Actor state entry directed mutation tests", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [idle], handler: () => ({ state: idle }) });
-        m.effect(idle, {
-          name: "hangAsync",
-          fn: () => new Promise<void>(() => {}),
-        });
+        m.state(idle)
+          .on(trigger, { to: [idle], handler: () => ({ state: idle }) })
+          .effect({
+            name: "hangAsync",
+            fn: () => new Promise<void>(() => {}),
+          });
       },
     });
     for (let idx = 0; idx < 50; idx++) actor.send(trigger.create());
@@ -455,14 +459,15 @@ describe("Actor state entry directed mutation tests", () => {
       states: [idle, running],
       initial: idle,
       setup: (m) => {
-        m.effect(running, {
-          name: "captureEmit",
-          fn: ({ emit }) => {
-            savedEmit = emit;
-          },
-        });
-        m.on(idle, { event: trigger, to: [running], handler: () => ({ state: running }) });
-        m.on(running, { event: stop, to: [idle], handler: () => ({ state: idle }) });
+        m.state(running)
+          .effect({
+            name: "captureEmit",
+            fn: ({ emit }) => {
+              savedEmit = emit;
+            },
+          })
+          .on(stop, { to: [idle], handler: () => ({ state: idle }) });
+        m.state(idle).on(trigger, { to: [running], handler: () => ({ state: running }) });
       },
     });
     actor.on("output", { fn: (e) => received.push(e.type) });
@@ -489,8 +494,9 @@ describe("builder effect sends", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.effect(idle, { name: "declared", sends: [done], fn: () => undefined });
-        m.effect(idle, { name: "undeclared", fn: () => undefined });
+        m.state(idle)
+          .effect({ name: "declared", sends: [done], fn: () => undefined })
+          .effect({ name: "undeclared", fn: () => undefined });
       },
     });
     const [declared, undeclared] = actor.options.effects["idle"] ?? [];
@@ -522,7 +528,7 @@ describe("on('error') death signal", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.effect(idle, { name: "emitProbe", fn: ({ emit }) => emit(probe.create()) });
+        m.state(idle).effect({ name: "emitProbe", fn: ({ emit }) => emit(probe.create()) });
       },
     });
     expect(actor.snapshot().path[0]).toBe("__error");
@@ -540,7 +546,7 @@ describe("on('error') death signal", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, handler: () => isErrorBomb("boom") });
+        m.state(idle).on(trigger, { handler: () => isErrorBomb("boom") });
       },
     });
     let errors = 0;
@@ -561,7 +567,7 @@ describe("on('error') death signal", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, handler: () => isErrorBomb("boom") });
+        m.state(idle).on(trigger, { handler: () => isErrorBomb("boom") });
       },
     });
     const seen: string[] = [];
@@ -605,7 +611,7 @@ describe("Actor", () => {
       states: [idle, active],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [active], handler: () => ({ state: active }) });
+        m.state(idle).on(trigger, { to: [active], handler: () => ({ state: active }) });
       },
     });
     const off = actor.on("change", { fn: () => calls++ });
@@ -625,7 +631,7 @@ describe("Actor", () => {
       states: [pending, done],
       initial: pending,
       setup: (m) => {
-        m.on(pending, { event: finish, to: [done], handler: () => ({ state: done }) });
+        m.state(pending).on(finish, { to: [done], handler: () => ({ state: done }) });
       },
     });
     const off = actor.on("done", { fn: () => doneCalls++ });
@@ -679,8 +685,8 @@ describe("Actor", () => {
       states: [idle, active],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: tick, handler: () => ({ emit: [out.create()] }) });
-        m.onAny({ event: tick, to: [active], handler: () => ({ state: active }) });
+        m.state(idle).on(tick, { handler: () => ({ emit: [out.create()] }) });
+        m.any().on(tick, { to: [active], handler: () => ({ state: active }) });
       },
     });
     actor.on("output", { fn: (e) => received.push(e.type) });
@@ -700,8 +706,7 @@ describe("Actor", () => {
       initial: idle,
       context: { n: 5 },
       setup: (m) => {
-        m.onAny({
-          event: tick,
+        m.any().on(tick, {
           handler: (_e, { context, actor: a }) => {
             gotContext = context.get().n;
             gotActor = a;
@@ -724,7 +729,7 @@ describe("Actor", () => {
       states: [idle, active],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [active], handler: () => ({ state: active }) });
+        m.state(idle).on(trigger, { to: [active], handler: () => ({ state: active }) });
       },
     });
     const warns: string[] = [];
@@ -751,8 +756,7 @@ describe("Actor", () => {
       states: [idle, active],
       initial: idle,
       setup: (m) => {
-        m.on(idle, {
-          event: trigger,
+        m.state(idle).on(trigger, {
           to: [active],
           handler: () => ({ state: active, emit: [out.create()] }),
         });
@@ -784,13 +788,11 @@ describe("Actor", () => {
       states: [idle, active],
       initial: idle,
       setup: (m) => {
-        m.on(idle, {
-          event: trigger,
+        m.state(idle).on(trigger, {
           to: [active],
           handler: () => ({ state: active, emit: [out.create()] }),
         });
-        m.on(active, {
-          event: stop,
+        m.state(active).on(stop, {
           to: [idle],
           handler: () => ({ state: idle, emit: [out.create()] }),
         });
@@ -815,14 +817,15 @@ describe("Actor", () => {
       states: [init, idle, done],
       initial: init,
       setup: (m) => {
-        m.effect(idle, {
-          name: "emitTick",
-          fn: ({ emit }) => {
-            emit(tick.create());
-          },
-        });
-        m.on(init, { event: start, to: [idle], handler: () => ({ state: idle }) });
-        m.on(idle, { event: tick, to: [done], handler: () => ({ state: done }) });
+        m.state(idle)
+          .effect({
+            name: "emitTick",
+            fn: ({ emit }) => {
+              emit(tick.create());
+            },
+          })
+          .on(tick, { to: [done], handler: () => ({ state: done }) });
+        m.state(init).on(start, { to: [idle], handler: () => ({ state: idle }) });
       },
     });
     actor.send(start.create());
@@ -839,7 +842,7 @@ describe("Actor", () => {
       states: [idle, active],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [active], handler: () => ({ state: active }) });
+        m.state(idle).on(trigger, { to: [active], handler: () => ({ state: active }) });
       },
     });
     actor.on("done", { fn: () => doneCalls++ });
@@ -856,7 +859,7 @@ describe("Actor", () => {
       states: [idle, active],
       initial: idle,
       setup: (m) => {
-        m.onAny({ event: tick, to: [active], handler: () => ({ state: active }) });
+        m.any().on(tick, { to: [active], handler: () => ({ state: active }) });
       },
     });
     actor.send(tick.create());
@@ -873,8 +876,8 @@ describe("Actor", () => {
       states: [idle, running],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: start, to: [running], handler: () => ({ state: running }) });
-        m.effect(running, {
+        m.state(idle).on(start, { to: [running], handler: () => ({ state: running }) });
+        m.state(running).effect({
           name: "captureSignal",
           fn: ({ signal }) => {
             effectSignal = signal;
@@ -914,8 +917,9 @@ describe("Actor directed mutation tests", () => {
       initial: idle,
       internalBudget: 0,
       setup: (m) => {
-        m.on(idle, { event: start, handler: () => ({ emit: [loop.create()] }) });
-        m.on(idle, { event: loop, handler: () => ({ emit: [loop.create()] }) });
+        m.state(idle)
+          .on(start, { handler: () => ({ emit: [loop.create()] }) })
+          .on(loop, { handler: () => ({ emit: [loop.create()] }) });
       },
     });
     actor.send(start.create());
@@ -1011,7 +1015,7 @@ describe("Actor directed mutation tests", () => {
       states: [idle, active],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [active], handler: () => ({ state: active }) });
+        m.state(idle).on(trigger, { to: [active], handler: () => ({ state: active }) });
       },
     });
     actor.send(trigger.create());
@@ -1029,8 +1033,8 @@ describe("Actor directed mutation tests", () => {
       states: [idle, active],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [active], handler: () => ({ state: active }) });
-        m.on(active, { event: back, to: [idle], handler: () => ({ state: idle }) });
+        m.state(idle).on(trigger, { to: [active], handler: () => ({ state: active }) });
+        m.state(active).on(back, { to: [idle], handler: () => ({ state: idle }) });
       },
     });
     actor.on("change", {
@@ -1055,14 +1059,14 @@ describe("Actor directed mutation tests", () => {
       initial: idle,
       internalBudget: 1,
       setup: (m) => {
-        m.on(idle, { event: start, handler: () => ({ emit: [loop.create()] }) });
-        m.on(idle, {
-          event: loop,
-          handler: () => {
-            handlerCalls++;
-            return { emit: [loop.create()] };
-          },
-        });
+        m.state(idle)
+          .on(start, { handler: () => ({ emit: [loop.create()] }) })
+          .on(loop, {
+            handler: () => {
+              handlerCalls++;
+              return { emit: [loop.create()] };
+            },
+          });
       },
     });
     actor.send(start.create());
@@ -1081,7 +1085,7 @@ describe("Actor directed mutation tests", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, handler: () => ({ emit: [out.create()] }) });
+        m.state(idle).on(trigger, { handler: () => ({ emit: [out.create()] }) });
       },
     });
     actor.on("output", { fn: (e) => received.push(e.type) });
@@ -1102,9 +1106,8 @@ describe("Actor directed mutation tests 2", () => {
       states: [pending, done],
       initial: pending,
       setup: (m) => {
-        m.on(pending, { event: finish, to: [done], handler: () => ({ state: done }) });
-        m.onAny({
-          event: stray,
+        m.state(pending).on(finish, { to: [done], handler: () => ({ state: done }) });
+        m.any().on(stray, {
           handler: () => {
             strayRuns++;
             return {};
@@ -1154,8 +1157,7 @@ describe("Actor directed mutation tests 2", () => {
       states: [childIdle, childDone],
       initial: childIdle,
       setup: (m) => {
-        m.on(childIdle, {
-          event: childGo,
+        m.state(childIdle).on(childGo, {
           to: [childDone],
           handler: () => ({ state: childDone, emit: [doneEvt.create()] }),
         });
@@ -1168,8 +1170,7 @@ describe("Actor directed mutation tests 2", () => {
       initial: parentIdle,
       regions: { child },
       setup: (m) => {
-        m.on(parentIdle, {
-          event: doneEvt,
+        m.state(parentIdle).on(doneEvt, {
           to: [parentActive],
           handler: () => ({ state: parentActive }),
         });
@@ -1195,7 +1196,7 @@ describe("Actor directed mutation tests 2", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.onAny({ event: tick, handler: () => ({ emit: [out.create()] }) });
+        m.any().on(tick, { handler: () => ({ emit: [out.create()] }) });
       },
     });
     actor.on("output", { fn: (e) => received.push(e.type) });
@@ -1214,9 +1215,8 @@ describe("Actor directed mutation tests 2", () => {
       states: [idle, active],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: tick, to: [active], handler: () => ({ state: active }) });
-        m.onAny({
-          event: tick,
+        m.state(idle).on(tick, { to: [active], handler: () => ({ state: active }) });
+        m.any().on(tick, {
           to: [idle],
           handler: () => {
             anyRuns++;
@@ -1240,7 +1240,7 @@ describe("Actor directed mutation tests 2", () => {
       states: [pending, done],
       initial: pending,
       setup: (m) => {
-        m.on(pending, { event: finish, to: [done], handler: () => ({ state: done }) });
+        m.state(pending).on(finish, { to: [done], handler: () => ({ state: done }) });
       },
     });
     actor.on("done", { fn: () => doneCalls++ });
@@ -1261,14 +1261,15 @@ describe("Actor directed mutation tests 2", () => {
       states: [init, done],
       initial: init,
       setup: (m) => {
-        m.on(init, { event: start, to: [init], handler: () => ({ state: init }) });
-        m.effect(init, {
-          name: "emitTick",
-          fn: ({ emit }) => {
-            emit(tick.create());
-          },
-        });
-        m.on(init, { event: tick, to: [done], handler: () => ({ state: done }) });
+        m.state(init)
+          .on(start, { to: [init], handler: () => ({ state: init }) })
+          .effect({
+            name: "emitTick",
+            fn: ({ emit }) => {
+              emit(tick.create());
+            },
+          })
+          .on(tick, { to: [done], handler: () => ({ state: done }) });
       },
     });
     actor.send(start.create());
@@ -1286,8 +1287,7 @@ describe("Actor directed mutation tests 2", () => {
       states: [idle, active],
       initial: idle,
       setup: (m) => {
-        m.on(idle, {
-          event: trigger,
+        m.state(idle).on(trigger, {
           to: [active],
           handler: (_e, { actor: a }) => {
             gotActor = a;
@@ -1311,7 +1311,7 @@ describe("Actor error state directed mutation tests", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, handler: () => isErrorBomb("boom") });
+        m.state(idle).on(trigger, { handler: () => isErrorBomb("boom") });
       },
     });
     expect(() => actor.send(trigger.create())).not.toThrow();
@@ -1329,10 +1329,9 @@ describe("Actor error state directed mutation tests", () => {
       states: [idle, active],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [active], handler: () => ({ state: active }) });
-        m.onAny({ event: bad, handler: () => isErrorBomb("boom") });
-        m.on(active, {
-          event: trigger,
+        m.state(idle).on(trigger, { to: [active], handler: () => ({ state: active }) });
+        m.any().on(bad, { handler: () => isErrorBomb("boom") });
+        m.state(active).on(trigger, {
           to: [idle],
           handler: () => {
             handlerCalls++;
@@ -1356,7 +1355,7 @@ describe("Actor error state directed mutation tests", () => {
       states: [idle, active],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [active], handler: () => ({ state: active }) });
+        m.state(idle).on(trigger, { to: [active], handler: () => ({ state: active }) });
       },
     });
     actor.on("change", { fn: () => isErrorBomb("boom") });
@@ -1380,8 +1379,9 @@ describe("Actor error state directed mutation tests", () => {
       initial: idle,
       internalBudget: 1,
       setup: (m) => {
-        m.on(idle, { event: start, handler: () => ({ emit: [loop.create()] }) });
-        m.on(idle, { event: loop, handler: () => ({ emit: [loop.create()] }) });
+        m.state(idle)
+          .on(start, { handler: () => ({ emit: [loop.create()] }) })
+          .on(loop, { handler: () => ({ emit: [loop.create()] }) });
       },
     });
     expect(() => actor.send(start.create())).not.toThrow();
@@ -1402,20 +1402,21 @@ describe("Actor error state directed mutation tests", () => {
       states: [idle, loading],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [loading], handler: () => ({ state: loading }) });
-        m.effect(loading, {
-          name: "failFirst",
-          fn: () => {
-            seen.push("first");
-            return isErrorBomb("boom");
-          },
-        });
-        m.effect(loading, {
-          name: "recordSecond",
-          fn: () => {
-            seen.push("second");
-          },
-        });
+        m.state(idle).on(trigger, { to: [loading], handler: () => ({ state: loading }) });
+        m.state(loading)
+          .effect({
+            name: "failFirst",
+            fn: () => {
+              seen.push("first");
+              return isErrorBomb("boom");
+            },
+          })
+          .effect({
+            name: "recordSecond",
+            fn: () => {
+              seen.push("second");
+            },
+          });
       },
     });
     expect(() => actor.send(trigger.create())).not.toThrow();
@@ -1433,7 +1434,7 @@ describe("Actor error state directed mutation tests", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, handler: () => ({ emit: [out.create()] }) });
+        m.state(idle).on(trigger, { handler: () => ({ emit: [out.create()] }) });
       },
     });
     actor.on("output", { fn: () => isErrorBomb("output boom") });
@@ -1454,8 +1455,9 @@ describe("Actor error state directed mutation tests", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.onAny({ event: trigger, handler: () => isErrorBomb("first") });
-        m.onAny({ event: bad, handler: () => isErrorBomb("second") });
+        m.any()
+          .on(trigger, { handler: () => isErrorBomb("first") })
+          .on(bad, { handler: () => isErrorBomb("second") });
       },
     });
     actor.send(trigger.create());
@@ -1479,8 +1481,8 @@ describe("Actor error state directed mutation tests", () => {
       states: [idle, active],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [active], handler: () => ({ state: active }) });
-        m.effect(active, {
+        m.state(idle).on(trigger, { to: [active], handler: () => ({ state: active }) });
+        m.state(active).effect({
           name: "throwOnEnter",
           fn: () => isErrorBomb("boom"),
         });
@@ -1503,8 +1505,8 @@ describe("Actor error state directed mutation tests", () => {
       states: [idle, loading],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [loading], handler: () => ({ state: loading }) });
-        m.effect(loading, {
+        m.state(idle).on(trigger, { to: [loading], handler: () => ({ state: loading }) });
+        m.state(loading).effect({
           name: "rejectAsync",
           fn: async () => isErrorBomb("late boom"),
         });
@@ -1530,15 +1532,15 @@ describe("Actor error state directed mutation tests", () => {
       states: [idle, active],
       initial: idle,
       setup: (m) => {
-        m.onAny({
-          event: trigger,
-          to: [active],
-          handler: () => {
-            anyCalls++;
-            return { state: active };
-          },
-        });
-        m.onAny({ event: bad, handler: () => isErrorBomb("boom") });
+        m.any()
+          .on(trigger, {
+            to: [active],
+            handler: () => {
+              anyCalls++;
+              return { state: active };
+            },
+          })
+          .on(bad, { handler: () => isErrorBomb("boom") });
       },
     });
     expect(() => actor.send(trigger.create())).not.toThrow();
@@ -1569,15 +1571,16 @@ describe("Actor error state directed mutation tests", () => {
       states: [idle, loading],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [loading], handler: () => ({ state: loading }) });
-        m.on(loading, { event: boom, handler: () => isErrorBomb("nested") });
-        m.effect(loading, {
-          name: "emitBoomThenThrow",
-          fn: ({ emit }) => {
-            emit(boom.create());
-            return isErrorBomb("outer");
-          },
-        });
+        m.state(idle).on(trigger, { to: [loading], handler: () => ({ state: loading }) });
+        m.state(loading)
+          .on(boom, { handler: () => isErrorBomb("nested") })
+          .effect({
+            name: "emitBoomThenThrow",
+            fn: ({ emit }) => {
+              emit(boom.create());
+              return isErrorBomb("outer");
+            },
+          });
       },
     });
     actor.send(trigger.create());
@@ -1596,7 +1599,7 @@ describe("Actor error state directed mutation tests", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, handler: () => isFalsyBomb() });
+        m.state(idle).on(trigger, { handler: () => isFalsyBomb() });
       },
     });
     expect(() => actor.send(trigger.create())).not.toThrow();
@@ -1612,8 +1615,7 @@ describe("Actor error state directed mutation tests", () => {
       states: declaredStates,
       initial: idle,
       setup: (m) => {
-        m.on(idle, {
-          event: trigger,
+        m.state(idle).on(trigger, {
           to: [impostorState],
           handler: () => ({ state: impostorState }),
         });
@@ -1640,9 +1642,8 @@ describe("Actor error state directed mutation tests", () => {
       states: [idle, active],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, handler: () => isErrorBomb("boom") });
-        m.onAny({
-          event: trigger,
+        m.state(idle).on(trigger, { handler: () => isErrorBomb("boom") });
+        m.any().on(trigger, {
           to: [active],
           handler: () => {
             ranAny = true;
@@ -1673,7 +1674,7 @@ describe("Actor error state directed mutation tests", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, handler: () => ({ emit: [out.create(), out.create()] }) });
+        m.state(idle).on(trigger, { handler: () => ({ emit: [out.create(), out.create()] }) });
       },
     });
     actor.on("output", { fn: (e) => received.push(e.type) });
@@ -1692,14 +1693,14 @@ describe("Actor error state directed mutation tests", () => {
       initial: idle,
       context: { n: 0 },
       setup: (m) => {
-        m.on(idle, {
-          event: trigger,
-          handler: (_e, { context }) => {
-            context.set({ n: 1 });
-            return {};
-          },
-        });
-        m.on(idle, { event: ping, handler: () => ({}) });
+        m.state(idle)
+          .on(trigger, {
+            handler: (_e, { context }) => {
+              context.set({ n: 1 });
+              return {};
+            },
+          })
+          .on(ping, { handler: () => ({}) });
       },
     });
     actor.on("change", { fn: () => changes++ });
@@ -1718,8 +1719,7 @@ describe("Actor error state directed mutation tests", () => {
       states: declaredStates,
       initial: idle,
       setup: (m) => {
-        m.on(idle, {
-          event: trigger,
+        m.state(idle).on(trigger, {
           to: [impostorState],
           handler: () => ({ state: impostorState }),
         });
@@ -1743,13 +1743,11 @@ describe("Actor error state directed mutation tests", () => {
       states: [idle, loading],
       initial: idle,
       setup: (m) => {
-        m.on(idle, {
-          event: trigger,
+        m.state(idle).on(trigger, {
           to: [loading],
           handler: () => ({ state: loading, emit: [boom.create(), boom.create()] }),
         });
-        m.on(loading, {
-          event: boom,
+        m.state(loading).on(boom, {
           handler: () => {
             boomCalls++;
             return isErrorBomb("boom");
@@ -1772,8 +1770,8 @@ describe("Actor error state directed mutation tests", () => {
       states: [idle, loading],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [loading], handler: () => ({ state: loading }) });
-        m.effect(loading, {
+        m.state(idle).on(trigger, { to: [loading], handler: () => ({ state: loading }) });
+        m.state(loading).effect({
           name: "settleAfterMicrotasks",
           fn: async () => {
             await Promise.resolve();
@@ -1801,8 +1799,8 @@ describe("Actor error state directed mutation tests", () => {
       states: [idle, loading],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [loading], handler: () => ({ state: loading }) });
-        m.effect(loading, {
+        m.state(idle).on(trigger, { to: [loading], handler: () => ({ state: loading }) });
+        m.state(loading).effect({
           name: "rejectDelayed",
           fn: async () => {
             await Promise.resolve();
@@ -1832,7 +1830,7 @@ describe("Actor error state directed mutation tests", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, handler: () => ({ emit: [out.create()] }) });
+        m.state(idle).on(trigger, { handler: () => ({ emit: [out.create()] }) });
       },
     });
     expect(() => actor.send(trigger.create())).not.toThrow();
@@ -1890,7 +1888,7 @@ describe("Actor error state directed mutation tests", () => {
       initial: idle,
       internalBudget: 0,
       setup: (m) => {
-        m.on(idle, { event: start, handler: () => ({ emit: [loop.create()] }) });
+        m.state(idle).on(start, { handler: () => ({ emit: [loop.create()] }) });
       },
     });
     actor.send(start.create());
@@ -1911,8 +1909,8 @@ describe("Actor error state directed mutation tests", () => {
       states: [idle, loading],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [loading], handler: () => ({ state: loading }) });
-        m.effect(loading, {
+        m.state(idle).on(trigger, { to: [loading], handler: () => ({ state: loading }) });
+        m.state(loading).effect({
           name: "throwOnEnter",
           fn: () => isErrorBomb("boom"),
         });
@@ -1937,8 +1935,7 @@ describe("Actor error state directed mutation tests", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.on(idle, {
-          event: update,
+        m.state(idle).on(update, {
           handler: (e) => {
             void e.payload.codeSize;
             return {};
@@ -1963,7 +1960,7 @@ describe("Actor error state directed mutation tests", () => {
       states: [idle, active],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [active], handler: () => ({ state: active }) });
+        m.state(idle).on(trigger, { to: [active], handler: () => ({ state: active }) });
       },
     });
     const seen: Array<{ from: string; to: string; transitioned: boolean }> = [];
@@ -1984,9 +1981,10 @@ describe("Actor error state directed mutation tests", () => {
       states: [idle, active],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [active], handler: () => ({ state: active }) });
-        m.effect(active, { name: "markReady", fn: () => {} });
-        m.effect(active, { name: "logEntry", fn: () => {} });
+        m.state(idle).on(trigger, { to: [active], handler: () => ({ state: active }) });
+        m.state(active)
+          .effect({ name: "markReady", fn: () => {} })
+          .effect({ name: "logEntry", fn: () => {} });
       },
     });
     const seen: Array<{ to: string; effects: string[] }> = [];
@@ -2007,7 +2005,7 @@ describe("Actor error state directed mutation tests", () => {
       states: [idle, bare],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [bare], handler: () => ({ state: bare }) });
+        m.state(idle).on(trigger, { to: [bare], handler: () => ({ state: bare }) });
       },
     });
     const seen: Array<string[]> = [];
@@ -2024,7 +2022,7 @@ describe("Actor error state directed mutation tests", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: ping, handler: () => ({}) });
+        m.state(idle).on(ping, { handler: () => ({}) });
       },
     });
     const seen: Array<string[]> = [];
@@ -2057,7 +2055,7 @@ describe("Actor error state directed mutation tests", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, handler: () => isErrorBomb("boom") });
+        m.state(idle).on(trigger, { handler: () => isErrorBomb("boom") });
       },
     });
     let fires = 0;
@@ -2076,8 +2074,8 @@ describe("Actor error state directed mutation tests", () => {
       states: [idle, loading],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [loading], handler: () => ({ state: loading }) });
-        m.effect(loading, {
+        m.state(idle).on(trigger, { to: [loading], handler: () => ({ state: loading }) });
+        m.state(loading).effect({
           name: "throwOnEnter",
           fn: () => isErrorBomb("effect boom"),
         });
@@ -2098,7 +2096,7 @@ describe("Actor error state directed mutation tests", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [idle], handler: () => ({ state: idle }) });
+        m.state(idle).on(trigger, { to: [idle], handler: () => ({ state: idle }) });
       },
     });
     actor.on("transition", { fn: () => isErrorBomb("sub boom") });
@@ -2122,19 +2120,19 @@ describe("Actor error state directed mutation tests", () => {
       initial: idle,
       context: { n: 0 },
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [loading], handler: () => ({ state: loading }) });
-        m.effect(loading, {
-          name: "throwOnEnter",
-          fn: () => isErrorBomb("effect boom"),
-        });
-        m.on(loading, {
-          event: tick,
-          to: [idle],
-          handler: () => {
-            ticks++;
-            return { state: idle };
-          },
-        });
+        m.state(idle).on(trigger, { to: [loading], handler: () => ({ state: loading }) });
+        m.state(loading)
+          .effect({
+            name: "throwOnEnter",
+            fn: () => isErrorBomb("effect boom"),
+          })
+          .on(tick, {
+            to: [idle],
+            handler: () => {
+              ticks++;
+              return { state: idle };
+            },
+          });
       },
     });
     actor.send(trigger.create());
@@ -2160,7 +2158,7 @@ describe("Actor error state directed mutation tests", () => {
       initial: idle,
       context: { n: 1 },
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [idle], handler: () => ({ state: idle }) });
+        m.state(idle).on(trigger, { to: [idle], handler: () => ({ state: idle }) });
       },
     });
     let changes = 0;
@@ -2180,7 +2178,7 @@ describe("Actor error state directed mutation tests", () => {
       states: [pending, done],
       initial: pending,
       setup: (m) => {
-        m.on(pending, { event: finish, to: [done], handler: () => ({ state: done }) });
+        m.state(pending).on(finish, { to: [done], handler: () => ({ state: done }) });
       },
     });
     let dones = 0;
@@ -2199,8 +2197,7 @@ describe("Actor error state directed mutation tests", () => {
       states: [idle, ready],
       initial: idle,
       setup: (m) => {
-        m.on(idle, {
-          event: trigger,
+        m.state(idle).on(trigger, {
           to: [ready],
           handler: () => ({ state: ready, payload: { items: ["a"] } }),
         });
@@ -2220,12 +2217,11 @@ describe("Actor error state directed mutation tests", () => {
       states: [idle, ready],
       initial: idle,
       setup: (m) => {
-        m.on(idle, {
-          event: trigger,
+        m.state(idle).on(trigger, {
           to: [ready],
           handler: () => ({ state: ready, payload: { items: ["a"] } }),
         });
-        m.effect(ready, {
+        m.state(ready).effect({
           name: "throwOnEnter",
           fn: () => isErrorBomb("boom"),
         });
@@ -2273,8 +2269,7 @@ describe("dispose and inject directed mutation tests", () => {
       internal: [boom],
       states: [idle, active],
       initial: idle,
-      setup: (m) =>
-        m.on(idle, { event: trigger, to: [active], handler: () => ({ state: active }) }),
+      setup: (m) => m.state(idle).on(trigger, { to: [active], handler: () => ({ state: active }) }),
     });
     actor.dispose();
     actor.send(trigger.create());
@@ -2301,15 +2296,14 @@ describe("dispose and inject directed mutation tests", () => {
       states: [idle, active],
       initial: idle,
       setup: (m) => {
-        m.on(idle, {
-          event: trigger,
+        m.state(idle).on(trigger, {
           to: [active],
           handler: (_e, { actor: actorRef }) => {
             actorRef.dispose();
             return { state: active, emit: [boom.create()] };
           },
         });
-        m.effect(active, {
+        m.state(active).effect({
           name: "markEffectRan",
           fn: () => {
             effectRan = true;
@@ -2348,7 +2342,7 @@ describe("dispose and inject directed mutation tests", () => {
       inputs: [tick],
       states: [idle],
       initial: idle,
-      setup: (m) => m.onAny({ event: tick, handler: () => ({}) }),
+      setup: (m) => m.any().on(tick, { handler: () => ({}) }),
     });
     let changes = 0;
     actor.on("change", { fn: () => changes++ });
@@ -2366,7 +2360,7 @@ describe("dispose and inject directed mutation tests", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, handler: () => isErrorBomb("boom") });
+        m.state(idle).on(trigger, { handler: () => isErrorBomb("boom") });
       },
     });
     actor.send(trigger.create());
@@ -2396,7 +2390,7 @@ describe("ActorBuilder registration invariants", () => {
       states: [idle, active],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [active], handler: () => ({ state: active }) });
+        m.state(idle).on(trigger, { to: [active], handler: () => ({ state: active }) });
       },
     });
     actor.send(trigger.create());
@@ -2413,8 +2407,8 @@ describe("ActorBuilder registration invariants", () => {
       states: [idle, active],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [active], handler: () => ({ state: active }) });
-        m.on(active, { event: stop, to: [idle], handler: () => ({ state: idle }) });
+        m.state(idle).on(trigger, { to: [active], handler: () => ({ state: active }) });
+        m.state(active).on(stop, { to: [idle], handler: () => ({ state: idle }) });
       },
     });
     actor.send(trigger.create());
@@ -2434,8 +2428,9 @@ describe("ActorBuilder registration invariants", () => {
       states: [idle, active, done],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [active], handler: () => ({ state: active }) });
-        m.on(idle, { event: trigger, to: [done], handler: () => ({ state: done }) });
+        m.state(idle)
+          .on(trigger, { to: [active], handler: () => ({ state: active }) })
+          .on(trigger, { to: [done], handler: () => ({ state: done }) });
       },
     });
     actor.send(trigger.create());
@@ -2452,7 +2447,7 @@ describe("ActorBuilder registration invariants", () => {
       states: [idle, active],
       initial: idle,
       setup: (m) => {
-        m.onAny({ event: tick, to: [active], handler: () => ({ state: active }) });
+        m.any().on(tick, { to: [active], handler: () => ({ state: active }) });
       },
     });
     actor.send(tick.create());
@@ -2469,8 +2464,9 @@ describe("ActorBuilder registration invariants", () => {
       states: [idle, active, done],
       initial: idle,
       setup: (m) => {
-        m.onAny({ event: trigger, to: [active], handler: () => ({ state: active }) });
-        m.onAny({ event: trigger, to: [done], handler: () => ({ state: done }) });
+        m.any()
+          .on(trigger, { to: [active], handler: () => ({ state: active }) })
+          .on(trigger, { to: [done], handler: () => ({ state: done }) });
       },
     });
     actor.send(trigger.create());

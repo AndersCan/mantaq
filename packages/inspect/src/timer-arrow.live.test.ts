@@ -22,13 +22,14 @@ const create = () => {
     initial: idle,
     clock,
     setup: (m) => {
-      m.on(idle, { event: start, to: [waiting], handler: () => ({ state: waiting }) });
-      m.effect(waiting, {
-        name: "deadline",
-        sends: [expired],
-        fn: (input) => withTimeout(30000, { input, event: () => expired.create() }),
-      });
-      m.on(waiting, { event: expired, to: [timedOut], handler: () => ({ state: timedOut }) });
+      m.state(idle).on(start, { to: [waiting], handler: () => ({ state: waiting }) });
+      m.state(waiting)
+        .effect({
+          name: "deadline",
+          sends: [expired],
+          fn: (input) => withTimeout(30000, { input, event: () => expired.create() }),
+        })
+        .on(expired, { to: [timedOut], handler: () => ({ state: timedOut }) });
     },
   });
   return { actor, clock };

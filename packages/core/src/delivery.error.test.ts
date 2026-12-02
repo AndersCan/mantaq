@@ -12,7 +12,11 @@ describe("delivery failures", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.effect(idle, { name: "finish", sends: [done], fn: ({ emit }) => emit(done.create()) });
+        m.state(idle).effect({
+          name: "finish",
+          sends: [done],
+          fn: ({ emit }) => emit(done.create()),
+        });
       },
     });
     expect(actor.state.name).toBe("__error");
@@ -29,7 +33,7 @@ describe("delivery failures", () => {
       states: [childIdle],
       initial: childIdle,
       setup: (m) => {
-        m.on(childIdle, { event: go, handler: () => ({ emit: [tell.create()] }) });
+        m.state(childIdle).on(go, { handler: () => ({ emit: [tell.create()] }) });
       },
     });
     const parent = Actor({
@@ -57,25 +61,24 @@ describe("delivery failures", () => {
       states: [start, next],
       initial: start,
       setup: (m) => {
-        m.effect(start, {
-          name: "twice",
-          sends: [first, second],
-          fn: ({ emit }) => {
-            emit(first.create());
-            emit(second.create());
-          },
-        });
-        m.on(start, {
-          event: first,
-          to: [next],
-          handler: () => {
-            handled.push("first");
-            return { state: next };
-          },
-        });
+        m.state(start)
+          .effect({
+            name: "twice",
+            sends: [first, second],
+            fn: ({ emit }) => {
+              emit(first.create());
+              emit(second.create());
+            },
+          })
+          .on(first, {
+            to: [next],
+            handler: () => {
+              handled.push("first");
+              return { state: next };
+            },
+          });
         for (const where of [start, next]) {
-          m.on(where, {
-            event: second,
+          m.state(where).on(second, {
             handler: () => {
               handled.push("second");
               return {};

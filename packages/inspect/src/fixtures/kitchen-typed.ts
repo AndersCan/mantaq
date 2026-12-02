@@ -28,8 +28,7 @@ export const kitchen = machine("kitchen", {
       initial: takingOrders,
       clock,
       setup: (m) => {
-        m.on(takingOrders, {
-          event: orderPlaced,
+        m.state(takingOrders).on(orderPlaced, {
           handler: (placed) => ({
             emit: [pool.events.ITEM_ARRIVED.create({ item: placed.payload.dish })],
           }),

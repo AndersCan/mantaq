@@ -18,11 +18,12 @@ export const sharedGo = machine("sharedGo", {
       states: [idle, a, b, c, home],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: begin, to: [a], handler: () => ({ state: a }) });
-        m.on(a, { event: next, to: [b], handler: () => ({ state: b }) });
-        m.on(a, { event: go, to: [home], handler: () => ({ state: home }) });
-        m.on(b, { event: go, to: [home], handler: () => ({ state: home }) });
-        m.on(c, { event: go, to: [home], handler: () => ({ state: home }) });
+        m.state(idle).on(begin, { to: [a], handler: () => ({ state: a }) });
+        m.state(a)
+          .on(next, { to: [b], handler: () => ({ state: b }) })
+          .on(go, { to: [home], handler: () => ({ state: home }) });
+        m.state(b).on(go, { to: [home], handler: () => ({ state: home }) });
+        m.state(c).on(go, { to: [home], handler: () => ({ state: home }) });
       },
     }),
 });

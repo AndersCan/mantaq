@@ -80,55 +80,91 @@ function createWsActor(clock?: VirtualClock, options?: { maxRetries?: number }) 
     clock: c,
     context: initialContext,
     setup: (m) => {
-      m.effect(connectingState, {
-        name: "timeConnect",
-        fn: (input) =>
-          withTimeout(500, { input: input, event: () => ({ type: "CONNECTION_ESTABLISHED" }) }),
-      });
-      m.effect(connectedState, {
-        name: "startHeartbeatTimer",
-        fn: (input) =>
-          withTimeout(5000, { input: input, event: () => ({ type: "HEARTBEAT_TIMEOUT" }) }),
-      });
-      m.effect(reconnectingState, {
-        name: "scheduleReconnect",
-        fn: ({ signal, context, emit, clock }) => {
-          const current = context.get();
-          if (current.retryCount >= current.maxRetries) {
-            clock.setTimeout(100, {
-              cb: () => {
-                if (signal.aborted) return;
-                emit({ type: "MAX_RETRIES_REACHED" });
-              },
-            });
-          } else {
-            const delay = 1000 * Math.pow(2, current.retryCount);
-            clock.setTimeout(delay, {
-              cb: () => {
-                if (signal.aborted) return;
-                emit({ type: "RECONNECT_TIMEOUT" });
-              },
-            });
-          }
-        },
-      });
-      m.onAny({
-        event: disconnect,
-        to: [disconnectedState],
-        handler: () => ({ state: disconnectedState }),
-      });
-      m.onAny({
-        event: forceReconnect,
-        to: [reconnectingState],
-        handler: (_event, { context }) => {
-          const current = context.get();
-          current.retryCount = 0;
-          context.set(current);
-          return { state: reconnectingState };
-        },
-      });
-      m.on(disconnectedState, {
-        event: connect,
+      m.state(connectingState)
+        .effect({
+          name: "timeConnect",
+          fn: (input) =>
+            withTimeout(500, { input: input, event: () => ({ type: "CONNECTION_ESTABLISHED" }) }),
+        })
+        .on(connectionEstablished, {
+          to: [connectedState],
+          handler: () => ({ state: connectedState }),
+        })
+        .on(connectionFailed, {
+          to: [reconnectingState],
+          handler: (event, { context }) => {
+            const current = context.get();
+            current.retryCount += 1;
+            current.error = event.payload.error;
+            context.set(current);
+            return { state: reconnectingState };
+          },
+        });
+      m.state(connectedState)
+        .effect({
+          name: "startHeartbeatTimer",
+          fn: (input) =>
+            withTimeout(5000, { input: input, event: () => ({ type: "HEARTBEAT_TIMEOUT" }) }),
+        })
+        .on(heartbeatTimeout, {
+          to: [reconnectingState],
+          handler: () => ({ state: reconnectingState }),
+        });
+      m.state(reconnectingState)
+        .effect({
+          name: "scheduleReconnect",
+          fn: ({ signal, context, emit, clock }) => {
+            const current = context.get();
+            if (current.retryCount >= current.maxRetries) {
+              clock.setTimeout(100, {
+                cb: () => {
+                  if (signal.aborted) return;
+                  emit({ type: "MAX_RETRIES_REACHED" });
+                },
+              });
+            } else {
+              const delay = 1000 * Math.pow(2, current.retryCount);
+              clock.setTimeout(delay, {
+                cb: () => {
+                  if (signal.aborted) return;
+                  emit({ type: "RECONNECT_TIMEOUT" });
+                },
+              });
+            }
+          },
+        })
+        .on(connectionEstablished, {
+          to: [connectedState],
+          handler: (_event, { context }) => {
+            const current = context.get();
+            current.retryCount = 0;
+            context.set(current);
+            return { state: connectedState };
+          },
+        })
+        .on(reconnectTimeout, {
+          to: [connectingState],
+          handler: () => ({ state: connectingState }),
+        })
+        .on(maxRetriesReached, {
+          to: [permanentlyDisconnectedState],
+          handler: () => ({ state: permanentlyDisconnectedState }),
+        });
+      m.any()
+        .on(disconnect, {
+          to: [disconnectedState],
+          handler: () => ({ state: disconnectedState }),
+        })
+        .on(forceReconnect, {
+          to: [reconnectingState],
+          handler: (_event, { context }) => {
+            const current = context.get();
+            current.retryCount = 0;
+            context.set(current);
+            return { state: reconnectingState };
+          },
+        });
+      m.state(disconnectedState).on(connect, {
         to: [connectingState],
         handler: (event, { context }) => {
           const current = context.get();
@@ -138,49 +174,7 @@ function createWsActor(clock?: VirtualClock, options?: { maxRetries?: number }) 
           return { state: connectingState };
         },
       });
-      m.on(connectingState, {
-        event: connectionEstablished,
-        to: [connectedState],
-        handler: () => ({ state: connectedState }),
-      });
-      m.on(connectingState, {
-        event: connectionFailed,
-        to: [reconnectingState],
-        handler: (event, { context }) => {
-          const current = context.get();
-          current.retryCount += 1;
-          current.error = event.payload.error;
-          context.set(current);
-          return { state: reconnectingState };
-        },
-      });
-      m.on(connectedState, {
-        event: heartbeatTimeout,
-        to: [reconnectingState],
-        handler: () => ({ state: reconnectingState }),
-      });
-      m.on(reconnectingState, {
-        event: connectionEstablished,
-        to: [connectedState],
-        handler: (_event, { context }) => {
-          const current = context.get();
-          current.retryCount = 0;
-          context.set(current);
-          return { state: connectedState };
-        },
-      });
-      m.on(reconnectingState, {
-        event: reconnectTimeout,
-        to: [connectingState],
-        handler: () => ({ state: connectingState }),
-      });
-      m.on(reconnectingState, {
-        event: maxRetriesReached,
-        to: [permanentlyDisconnectedState],
-        handler: () => ({ state: permanentlyDisconnectedState }),
-      });
-      m.on(permanentlyDisconnectedState, {
-        event: connect,
+      m.state(permanentlyDisconnectedState).on(connect, {
         to: [connectingState],
         handler: (event, { context }) => {
           const current = context.get();

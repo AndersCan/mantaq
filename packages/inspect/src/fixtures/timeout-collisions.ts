@@ -20,12 +20,13 @@ export const slow = machine("slow", {
       initial: waiting,
       clock,
       setup: (m) => {
-        m.effect(waiting, {
-          name: "deadline",
-          sends: [expired],
-          fn: (input) => withTimeout(800, { input, event: () => expired.create() }),
-        });
-        m.on(waiting, { event: expired, to: [stopped], handler: () => ({ state: stopped }) });
+        m.state(waiting)
+          .effect({
+            name: "deadline",
+            sends: [expired],
+            fn: (input) => withTimeout(800, { input, event: () => expired.create() }),
+          })
+          .on(expired, { to: [stopped], handler: () => ({ state: stopped }) });
       },
     }),
 });
@@ -39,12 +40,13 @@ export const fast = machine("fast", {
       initial: waiting,
       clock,
       setup: (m) => {
-        m.effect(waiting, {
-          name: "deadline",
-          sends: [expired],
-          fn: (input) => withTimeout(500, { input, event: () => expired.create() }),
-        });
-        m.on(waiting, { event: expired, to: [stopped], handler: () => ({ state: stopped }) });
+        m.state(waiting)
+          .effect({
+            name: "deadline",
+            sends: [expired],
+            fn: (input) => withTimeout(500, { input, event: () => expired.create() }),
+          })
+          .on(expired, { to: [stopped], handler: () => ({ state: stopped }) });
       },
     }),
 });
@@ -58,13 +60,14 @@ export const huge = machine("huge", {
       initial: named,
       clock,
       setup: (m) => {
-        m.effect(named, {
-          name: "forever",
-          sends: [expired],
-          // oxlint-disable-next-line no-loss-of-precision
-          fn: (input) => withTimeout(1e999, { input, event: () => expired.create() }),
-        });
-        m.on(named, { event: expired, to: [stopped], handler: () => ({ state: stopped }) });
+        m.state(named)
+          .effect({
+            name: "forever",
+            sends: [expired],
+            // oxlint-disable-next-line no-loss-of-precision
+            fn: (input) => withTimeout(1e999, { input, event: () => expired.create() }),
+          })
+          .on(expired, { to: [stopped], handler: () => ({ state: stopped }) });
       },
     }),
 });

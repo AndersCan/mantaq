@@ -40,13 +40,14 @@ const timed: FuzzTarget = {
       initial: idle,
       clock,
       setup: (m) => {
-        m.on(idle, { event: start, to: [waiting], handler: () => ({ state: waiting }) });
-        m.effect(waiting, {
-          name: "deadline",
-          sends: [expired],
-          fn: (input) => withTimeout(800, { input, event: () => expired.create() }),
-        });
-        m.on(waiting, { event: expired, to: [timedOut], handler: () => ({ state: timedOut }) });
+        m.state(idle).on(start, { to: [waiting], handler: () => ({ state: waiting }) });
+        m.state(waiting)
+          .effect({
+            name: "deadline",
+            sends: [expired],
+            fn: (input) => withTimeout(800, { input, event: () => expired.create() }),
+          })
+          .on(expired, { to: [timedOut], handler: () => ({ state: timedOut }) });
       },
     });
     return { actor, clock };
@@ -171,16 +172,17 @@ const asyncTarget = (mode: "sync" | "async"): FuzzTarget => ({
       initial: idle,
       clock,
       setup: (m) => {
-        m.on(idle, { event: ping, to: [waiting], handler: () => ({ state: waiting }) });
-        m.effect(waiting, {
-          name: "reply",
-          sends: [pong],
-          fn: async ({ emit }) => {
-            if (mode === "async") await Promise.resolve();
-            emit(pong.create());
-          },
-        });
-        m.on(waiting, { event: pong, to: [timedOut], handler: () => ({ state: timedOut }) });
+        m.state(idle).on(ping, { to: [waiting], handler: () => ({ state: waiting }) });
+        m.state(waiting)
+          .effect({
+            name: "reply",
+            sends: [pong],
+            fn: async ({ emit }) => {
+              if (mode === "async") await Promise.resolve();
+              emit(pong.create());
+            },
+          })
+          .on(pong, { to: [timedOut], handler: () => ({ state: timedOut }) });
       },
     });
     return { actor, clock };
@@ -236,18 +238,20 @@ describe("createDriver ordering inside one step", () => {
         initial: stateA,
         clock,
         setup: (m) => {
-          m.effect(stateA, {
-            name: "waitA",
-            sends: [toB],
-            fn: (input) => withTimeout(100, { input, event: () => toB.create() }),
-          });
-          m.effect(stateB, {
-            name: "waitB",
-            sends: [toA],
-            fn: (input) => withTimeout(100, { input, event: () => toA.create() }),
-          });
-          m.on(stateA, { event: toB, to: [stateB], handler: () => ({ state: stateB }) });
-          m.on(stateB, { event: toA, to: [stateA], handler: () => ({ state: stateA }) });
+          m.state(stateA)
+            .effect({
+              name: "waitA",
+              sends: [toB],
+              fn: (input) => withTimeout(100, { input, event: () => toB.create() }),
+            })
+            .on(toB, { to: [stateB], handler: () => ({ state: stateB }) });
+          m.state(stateB)
+            .effect({
+              name: "waitB",
+              sends: [toA],
+              fn: (input) => withTimeout(100, { input, event: () => toA.create() }),
+            })
+            .on(toA, { to: [stateA], handler: () => ({ state: stateA }) });
         },
       });
       return { actor, clock };
@@ -282,19 +286,21 @@ describe("createDriver sync effect sending two events", () => {
             initial: s0,
             clock,
             setup: (m) => {
-              m.on(s0, { event: go, to: [s1], handler: () => ({ state: s1 }) });
-              m.effect(s1, {
-                name: "fan",
-                sends: [one],
-                fn: ({ emit }) => emit(one.create()),
-              });
-              m.on(s1, { event: one, to: [s2], handler: () => ({ state: s2 }) });
-              m.effect(s2, {
-                name: "fan2",
-                sends: [two],
-                fn: ({ emit }) => emit(two.create()),
-              });
-              m.on(s2, { event: two, to: [s3], handler: () => ({ state: s3 }) });
+              m.state(s0).on(go, { to: [s1], handler: () => ({ state: s1 }) });
+              m.state(s1)
+                .effect({
+                  name: "fan",
+                  sends: [one],
+                  fn: ({ emit }) => emit(one.create()),
+                })
+                .on(one, { to: [s2], handler: () => ({ state: s2 }) });
+              m.state(s2)
+                .effect({
+                  name: "fan2",
+                  sends: [two],
+                  fn: ({ emit }) => emit(two.create()),
+                })
+                .on(two, { to: [s3], handler: () => ({ state: s3 }) });
             },
           });
           return { actor, clock };
@@ -324,16 +330,15 @@ describe("createDriver payload", () => {
         initial: home,
         clock,
         setup: (m) => {
-          m.on(home, {
-            event: ask,
-            to: [waitingFor],
-            handler: () => ({ state: waitingFor, payload: { code: "c1" } }),
-          });
-          m.on(home, {
-            event: hold,
-            to: [holding],
-            handler: () => ({ state: holding, payload: { run: () => {} } }),
-          });
+          m.state(home)
+            .on(ask, {
+              to: [waitingFor],
+              handler: () => ({ state: waitingFor, payload: { code: "c1" } }),
+            })
+            .on(hold, {
+              to: [holding],
+              handler: () => ({ state: holding, payload: { run: () => {} } }),
+            });
         },
       });
       return { actor, clock };
@@ -379,22 +384,22 @@ describe("createDriver held effects", () => {
         initial: idleS,
         clock,
         setup: (m) => {
-          m.on(idleS, { event: startEv, to: [charging], handler: () => ({ state: charging }) });
-          m.effect(charging, {
-            name: "charge",
-            sends: [paid, declined],
-            fn: (input) => {
-              called.push("charge");
-              withTimeout(800, { input, event: () => declined.create() });
-              return Promise.resolve().then(() => input.emit(paid.create()));
-            },
-          });
-          m.on(charging, { event: paid, to: [paidS], handler: () => ({ state: paidS }) });
-          m.on(charging, {
-            event: declined,
-            to: [declinedS],
-            handler: () => ({ state: declinedS }),
-          });
+          m.state(idleS).on(startEv, { to: [charging], handler: () => ({ state: charging }) });
+          m.state(charging)
+            .effect({
+              name: "charge",
+              sends: [paid, declined],
+              fn: (input) => {
+                called.push("charge");
+                withTimeout(800, { input, event: () => declined.create() });
+                return Promise.resolve().then(() => input.emit(paid.create()));
+              },
+            })
+            .on(paid, { to: [paidS], handler: () => ({ state: paidS }) })
+            .on(declined, {
+              to: [declinedS],
+              handler: () => ({ state: declinedS }),
+            });
         },
       });
       return { actor, clock };
@@ -411,13 +416,14 @@ describe("createDriver held effects", () => {
         initial: loading,
         clock,
         setup: (m) => {
-          m.effect(loading, {
-            name: "load",
-            sends: [loaded],
-            fn: ({ emit }) => emit(loaded.create()),
-          });
-          m.on(loading, { event: loaded, to: [ready], handler: () => ({ state: ready }) });
-          m.on(ready, { event: startEv, to: [loading], handler: () => ({ state: loading }) });
+          m.state(loading)
+            .effect({
+              name: "load",
+              sends: [loaded],
+              fn: ({ emit }) => emit(loaded.create()),
+            })
+            .on(loaded, { to: [ready], handler: () => ({ state: ready }) });
+          m.state(ready).on(startEv, { to: [loading], handler: () => ({ state: loading }) });
         },
       });
       return { actor, clock };
@@ -484,12 +490,11 @@ describe("createDriver held effects", () => {
           initial: childIdle,
           clock,
           setup: (m) => {
-            m.on(childIdle, {
-              event: startEv,
+            m.state(childIdle).on(startEv, {
               to: [childBusy],
               handler: () => ({ state: childBusy }),
             });
-            m.effect(childBusy, {
+            m.state(childBusy).effect({
               name: "childWork",
               fn: () => {
                 regionCalled.push("childWork");

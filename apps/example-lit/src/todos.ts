@@ -26,64 +26,60 @@ export function todosActor(options?: { clock?: Clock }) {
       ],
     } as TodoContext,
     setup: (m) => {
-      m.on(ready, {
-        event: add,
-        handler: (e, { context }) => {
-          const text = e.payload.text.trim();
-          if (text === "") return {};
-          const c = context.get();
-          c.items.push({ id: c.nextId, text, done: false });
-          c.nextId += 1;
-          context.set(c);
-          return {};
-        },
-      });
-      m.on(ready, {
-        event: remove,
-        handler: (e, { context }) => {
-          const c = context.get();
-          const index = c.items.findIndex((t) => t.id === e.payload.id);
-          if (index === -1) return {};
-          c.items.splice(index, 1);
-          context.set(c);
-          return {};
-        },
-      });
-      m.on(ready, {
-        event: move,
-        handler: (e, { context }) => {
-          const c = context.get();
-          const index = c.items.findIndex((t) => t.id === e.payload.id);
-          const target = index + e.payload.by;
-          if (index === -1 || target < 0 || target >= c.items.length) return {};
-          const [item] = c.items.splice(index, 1);
-          if (item) c.items.splice(target, 0, item);
-          context.set(c);
-          return {};
-        },
-      });
-      m.on(ready, {
-        event: rename,
-        handler: (e, { context }) => {
-          const c = context.get();
-          const todo = c.items.find((t) => t.id === e.payload.id);
-          if (!todo) return {};
-          todo.text = e.payload.text;
-          context.set(c);
-          return {};
-        },
-      });
-      m.on(ready, {
-        event: toggle,
-        handler: (e, { context }) => {
-          const c = context.get();
-          const todo = c.items.find((t) => t.id === e.payload.id);
-          if (!todo) return {};
-          todo.done = !todo.done;
-          context.set(c);
-          return {};
-        },
-      });
+      m.state(ready)
+        .on(add, {
+          handler: (e, { context }) => {
+            const text = e.payload.text.trim();
+            if (text === "") return {};
+            const c = context.get();
+            c.items.push({ id: c.nextId, text, done: false });
+            c.nextId += 1;
+            context.set(c);
+            return {};
+          },
+        })
+        .on(remove, {
+          handler: (e, { context }) => {
+            const c = context.get();
+            const index = c.items.findIndex((t) => t.id === e.payload.id);
+            if (index === -1) return {};
+            c.items.splice(index, 1);
+            context.set(c);
+            return {};
+          },
+        })
+        .on(move, {
+          handler: (e, { context }) => {
+            const c = context.get();
+            const index = c.items.findIndex((t) => t.id === e.payload.id);
+            const target = index + e.payload.by;
+            if (index === -1 || target < 0 || target >= c.items.length) return {};
+            const [item] = c.items.splice(index, 1);
+            if (item) c.items.splice(target, 0, item);
+            context.set(c);
+            return {};
+          },
+        })
+        .on(rename, {
+          handler: (e, { context }) => {
+            const c = context.get();
+            const todo = c.items.find((t) => t.id === e.payload.id);
+            if (!todo) return {};
+            todo.text = e.payload.text;
+            context.set(c);
+            return {};
+          },
+        })
+        .on(toggle, {
+          handler: (e, { context }) => {
+            const c = context.get();
+            const todo = c.items.find((t) => t.id === e.payload.id);
+            if (!todo) return {};
+            todo.done = !todo.done;
+            context.set(c);
+            return {};
+          },
+        });
     },
   });
 }

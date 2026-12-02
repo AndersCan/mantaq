@@ -75,7 +75,7 @@ test("a wire sent while an entry effect emits at once names the right state", ()
     initial: ready,
     clock,
     setup: (m) => {
-      m.on(ready, { event: ping, to: [pinged], handler: () => ({ state: pinged }) });
+      m.state(ready).on(ping, { to: [pinged], handler: () => ({ state: pinged }) });
     },
   });
   const a = Actor({
@@ -86,13 +86,13 @@ test("a wire sent while an entry effect emits at once names the right state", ()
     initial: idle,
     clock,
     setup: (m) => {
-      m.on(idle, {
-        event: go,
+      m.state(idle).on(go, {
         to: [busy],
         handler: () => ({ state: busy, emit: [ping.create()] }),
       });
-      m.effect(busy, { name: "finish", sends: [done], fn: ({ emit }) => emit(done.create()) });
-      m.on(busy, { event: done, to: [rested], handler: () => ({ state: rested }) });
+      m.state(busy)
+        .effect({ name: "finish", sends: [done], fn: ({ emit }) => emit(done.create()) })
+        .on(done, { to: [rested], handler: () => ({ state: rested }) });
     },
   });
   onOutput(a, (out) => {
@@ -144,7 +144,7 @@ function listener(inputs: Array<typeof ping | typeof pong>, clock: VirtualClock)
     clock,
     setup: (m) => {
       for (const input of inputs)
-        m.on(idle, { event: input, to: [done], handler: () => ({ state: done }) });
+        m.state(idle).on(input, { to: [done], handler: () => ({ state: done }) });
     },
   });
 }
@@ -158,12 +158,12 @@ test("a machine that sends to itself records no message", () => {
     initial: idle,
     clock,
     setup: (m) => {
-      m.on(idle, {
-        event: go,
-        to: [idle],
-        handler: () => ({ state: idle, emit: [ping.create()] }),
-      });
-      m.on(idle, { event: ping, to: [done], handler: () => ({ state: done }) });
+      m.state(idle)
+        .on(go, {
+          to: [idle],
+          handler: () => ({ state: idle, emit: [ping.create()] }),
+        })
+        .on(ping, { to: [done], handler: () => ({ state: done }) });
     },
   });
   onOutput(a, (out) => {
@@ -182,12 +182,12 @@ test("a reply to a message is recorded next to the message it answers", () => {
     initial: idle,
     clock,
     setup: (m) => {
-      m.on(idle, {
-        event: go,
-        to: [idle],
-        handler: () => ({ state: idle, emit: [ping.create()] }),
-      });
-      m.on(idle, { event: pong, to: [done], handler: () => ({ state: done }) });
+      m.state(idle)
+        .on(go, {
+          to: [idle],
+          handler: () => ({ state: idle, emit: [ping.create()] }),
+        })
+        .on(pong, { to: [done], handler: () => ({ state: done }) });
     },
   });
   const b = Actor({
@@ -197,8 +197,7 @@ test("a reply to a message is recorded next to the message it answers", () => {
     initial: idle,
     clock,
     setup: (m) => {
-      m.on(idle, {
-        event: ping,
+      m.state(idle).on(ping, {
         to: [done],
         handler: () => ({ state: done, emit: [pong.create()] }),
       });
@@ -229,8 +228,7 @@ test("messages are sorted by sender state, then event, then receiver", () => {
       initial: idle,
       clock,
       setup: (m) => {
-        m.on(idle, {
-          event: go,
+        m.state(idle).on(go, {
           to: [idle],
           handler: () => ({ state: idle, emit: [ping.create(), pong.create()] }),
         });
@@ -269,8 +267,7 @@ test("a receiver that moves again while it answers is recorded at the arrow that
       initial: idle,
       clock,
       setup: (m) => {
-        m.on(idle, {
-          event: pong,
+        m.state(idle).on(pong, {
           to: [idle],
           handler: () => ({ state: idle, emit: [answer.create()] }),
         });
@@ -283,12 +280,11 @@ test("a receiver that moves again while it answers is recorded at the arrow that
       initial: idle,
       clock,
       setup: (m) => {
-        m.on(idle, {
-          event: ping,
+        m.state(idle).on(ping, {
           to: [waiting],
           handler: () => ({ state: waiting, emit: [pong.create()] }),
         });
-        m.on(waiting, { event: answer, to: [done], handler: () => ({ state: done }) });
+        m.state(waiting).on(answer, { to: [done], handler: () => ({ state: done }) });
       },
     });
     const a = Actor({
@@ -298,8 +294,7 @@ test("a receiver that moves again while it answers is recorded at the arrow that
       initial: idle,
       clock,
       setup: (m) => {
-        m.on(idle, {
-          event: go,
+        m.state(idle).on(go, {
           to: [idle],
           handler: () => ({ state: idle, emit: [ping.create()] }),
         });
@@ -339,13 +334,13 @@ test("a message sent from the receiver's entry effect does not take over the one
       initial: idle,
       clock,
       setup: (m) => {
-        m.on(idle, { event: ping, to: [mid], handler: () => ({ state: mid }) });
-        m.effect(mid, { name: "tell", sends: [next], fn: ({ emit }) => emit(next.create()) });
-        m.on(mid, {
-          event: next,
-          to: [done],
-          handler: () => ({ state: done, emit: [pong.create()] }),
-        });
+        m.state(idle).on(ping, { to: [mid], handler: () => ({ state: mid }) });
+        m.state(mid)
+          .effect({ name: "tell", sends: [next], fn: ({ emit }) => emit(next.create()) })
+          .on(next, {
+            to: [done],
+            handler: () => ({ state: done, emit: [pong.create()] }),
+          });
       },
     });
     const a = Actor({
@@ -355,8 +350,7 @@ test("a message sent from the receiver's entry effect does not take over the one
       initial: idle,
       clock,
       setup: (m) => {
-        m.on(idle, {
-          event: go,
+        m.state(idle).on(go, {
           to: [idle],
           handler: () => ({ state: idle, emit: [ping.create()] }),
         });
@@ -392,12 +386,11 @@ test("a receiver that sends itself a message is recorded at the arrow that took 
       initial: ready,
       clock,
       setup: (m) => {
-        m.on(ready, {
-          event: ask,
+        m.state(ready).on(ask, {
           to: [mid],
           handler: () => ({ state: mid, emit: [again.create()] }),
         });
-        m.on(mid, { event: again, to: [done], handler: () => ({ state: done }) });
+        m.state(mid).on(again, { to: [done], handler: () => ({ state: done }) });
       },
     });
     const a = Actor({
@@ -407,8 +400,7 @@ test("a receiver that sends itself a message is recorded at the arrow that took 
       initial: idle,
       clock,
       setup: (m) => {
-        m.on(idle, {
-          event: go,
+        m.state(idle).on(go, {
           to: [idle],
           handler: () => ({ state: idle, emit: [ask.create()] }),
         });
@@ -446,8 +438,7 @@ test("messages with one sender state and event are sorted by receiver", () => {
       initial: idle,
       clock,
       setup: (m) => {
-        m.on(idle, {
-          event: go,
+        m.state(idle).on(go, {
           to: [idle],
           handler: () => ({ state: idle, emit: [ping.create()] }),
         });
@@ -484,12 +475,11 @@ test("a receiver that sends itself the same event is recorded at the arrow that 
       initial: ready,
       clock,
       setup: (m) => {
-        m.on(ready, {
-          event: ask,
+        m.state(ready).on(ask, {
           to: [mid],
           handler: () => ({ state: mid, emit: [ask.create()] }),
         });
-        m.on(mid, { event: ask, to: [done], handler: () => ({ state: done }) });
+        m.state(mid).on(ask, { to: [done], handler: () => ({ state: done }) });
       },
     });
     const a = Actor({
@@ -499,8 +489,7 @@ test("a receiver that sends itself the same event is recorded at the arrow that 
       initial: idle,
       clock,
       setup: (m) => {
-        m.on(idle, {
-          event: go,
+        m.state(idle).on(go, {
           to: [idle],
           handler: () => ({ state: idle, emit: [ask.create()] }),
         });
@@ -547,8 +536,8 @@ test("a wire never taken stops at the budget", () => {
       initial: waiting,
       clock,
       setup: (m) => {
-        m.on(waiting, { event: open, to: [ready], handler: () => ({ state: ready }) });
-        m.on(ready, { event: ping, to: [pinged], handler: () => ({ state: pinged }) });
+        m.state(waiting).on(open, { to: [ready], handler: () => ({ state: ready }) });
+        m.state(ready).on(ping, { to: [pinged], handler: () => ({ state: pinged }) });
       },
     });
     const a = Actor({
@@ -558,8 +547,7 @@ test("a wire never taken stops at the budget", () => {
       initial: idle,
       clock,
       setup: (m) => {
-        m.on(idle, {
-          event: go,
+        m.state(idle).on(go, {
           to: [sent],
           handler: () => ({ state: sent, emit: [ping.create()] }),
         });
@@ -593,8 +581,9 @@ test("fuzzing stops once a wire was taken in any send, even when a later send wa
       initial: waiting,
       clock,
       setup: (m) => {
-        m.on(waiting, { event: ping, to: [pinged], handler: () => ({ state: pinged }) });
-        m.on(waiting, { event: shut, to: [closed], handler: () => ({ state: closed }) });
+        m.state(waiting)
+          .on(ping, { to: [pinged], handler: () => ({ state: pinged }) })
+          .on(shut, { to: [closed], handler: () => ({ state: closed }) });
       },
     });
     const a = Actor({
@@ -604,16 +593,15 @@ test("fuzzing stops once a wire was taken in any send, even when a later send wa
       initial: idle,
       clock,
       setup: (m) => {
-        m.on(idle, {
-          event: go,
-          to: [idle],
-          handler: () => ({ state: idle, emit: [ping.create()] }),
-        });
-        m.on(idle, {
-          event: close,
-          to: [idle],
-          handler: () => ({ state: idle, emit: [shut.create()] }),
-        });
+        m.state(idle)
+          .on(go, {
+            to: [idle],
+            handler: () => ({ state: idle, emit: [ping.create()] }),
+          })
+          .on(close, {
+            to: [idle],
+            handler: () => ({ state: idle, emit: [shut.create()] }),
+          });
       },
     });
     onOutput(a, (out) => {

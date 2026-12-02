@@ -14,13 +14,11 @@ function toggler() {
     initial: counterStates.on,
     context: {},
     setup: (machine) => {
-      machine.on(counterStates.on, {
-        event: counterEvents.TOGGLE,
+      machine.state(counterStates.on).on(counterEvents.TOGGLE, {
         to: [counterStates.off],
         handler: () => ({ state: counterStates.off }),
       });
-      machine.on(counterStates.off, {
-        event: counterEvents.TOGGLE,
+      machine.state(counterStates.off).on(counterEvents.TOGGLE, {
         to: [counterStates.on],
         handler: () => ({ state: counterStates.on }),
       });
@@ -38,7 +36,7 @@ export function dispatchWorkload() {
     initial: counterStates.on,
     context: {},
     setup: (machine) => {
-      machine.on(counterStates.on, { event: counterEvents.TICK, handler: () => ({}) });
+      machine.state(counterStates.on).on(counterEvents.TICK, { handler: () => ({}) });
     },
   });
   return () => {
@@ -64,8 +62,7 @@ export function contextGuardWorkload() {
     initial: counterStates.on,
     context: { health: 100 },
     setup: (machine) => {
-      machine.on(counterStates.on, {
-        event: damage,
+      machine.state(counterStates.on).on(damage, {
         handler: (incoming, { context }) => {
           const current = context.get();
           if (current.health <= 0) return {};
@@ -93,8 +90,7 @@ export function regionWorkload() {
     context: {},
     regions: { child: toggler() },
     setup: (machine) => {
-      machine.on(counterStates.on, {
-        event: counterEvents.TOGGLE,
+      machine.state(counterStates.on).on(counterEvents.TOGGLE, {
         handler: () => {
           actor.regions.child.send(counterEvents.TOGGLE.create());
           return {};

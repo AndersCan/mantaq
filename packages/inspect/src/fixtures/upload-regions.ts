@@ -37,13 +37,11 @@ export const uploadRegions = machine("uploadRegions", {
       states: [waitingForPhoto, sendingPhoto, photoSent],
       initial: waitingForPhoto,
       setup: (m) => {
-        m.on(waitingForPhoto, {
-          event: photoPicked,
+        m.state(waitingForPhoto).on(photoPicked, {
           to: [sendingPhoto],
           handler: () => ({ state: sendingPhoto }),
         });
-        m.on(sendingPhoto, {
-          event: uploadConfirmed,
+        m.state(sendingPhoto).on(uploadConfirmed, {
           to: [photoSent],
           handler: () => ({ state: photoSent, emit: [photoUploaded.create()] }),
         });
@@ -55,13 +53,11 @@ export const uploadRegions = machine("uploadRegions", {
       states: [online, offline],
       initial: online,
       setup: (m) => {
-        m.on(online, {
-          event: connectionLost,
+        m.state(online).on(connectionLost, {
           to: [offline],
           handler: () => ({ state: offline }),
         });
-        m.on(offline, {
-          event: connectionRestored,
+        m.state(offline).on(connectionRestored, {
           to: [online],
           handler: () => ({ state: online }),
         });
@@ -75,8 +71,7 @@ export const uploadRegions = machine("uploadRegions", {
       initial: showingUploadScreen,
       regions: { upload, network },
       setup: (m) => {
-        m.on(showingUploadScreen, {
-          event: photoUploaded,
+        m.state(showingUploadScreen).on(photoUploaded, {
           to: [showingUploadedPhoto],
           handler: () => ({ state: showingUploadedPhoto }),
         });

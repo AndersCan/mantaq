@@ -39,14 +39,15 @@ export const checkout = machine("checkout", {
       initial: ready,
       clock,
       setup: (m) => {
-        /** Checkout asked for the charge, so payment starts charging the card. */
-        m.on(ready, {
-          event: paymentStarted,
-          to: [charging],
-          handler: () => ({ state: charging }),
-        });
-        /** The card was charged, so payment is idle again. */
-        m.on(charging, { event: cardCharged, to: [ready], handler: () => ({ state: ready }) });
+        m.state(ready)
+          /** Checkout asked for the charge, so payment starts charging the card. */
+          .on(paymentStarted, {
+            to: [charging],
+            handler: () => ({ state: charging }),
+          });
+        m.state(charging)
+          /** The card was charged, so payment is idle again. */
+          .on(cardCharged, { to: [ready], handler: () => ({ state: ready }) });
       },
     });
     const till = Actor({
@@ -57,24 +58,24 @@ export const checkout = machine("checkout", {
       initial: browsing,
       clock,
       setup: (m) => {
-        /** The shopper clicked pay, so checkout waits and tells payment to start. */
-        m.on(browsing, {
-          event: payClicked,
-          to: [waiting],
-          handler: () => ({ state: waiting, emit: [paymentStarted.create()] }),
-        });
-        /** Waiting for payment starts a 3 second deadline. */
-        m.effect(waiting, {
-          name: "paymentDeadline",
-          sends: [waitedTooLong],
-          fn: (input) => withTimeout(3000, { input, event: () => waitedTooLong.create() }),
-        });
-        /** The deadline passed, so checkout gives up and tells payment. */
-        m.on(waiting, {
-          event: waitedTooLong,
-          to: [gaveUp],
-          handler: () => ({ state: gaveUp, emit: [paymentTimedOut.create()] }),
-        });
+        m.state(browsing)
+          /** The shopper clicked pay, so checkout waits and tells payment to start. */
+          .on(payClicked, {
+            to: [waiting],
+            handler: () => ({ state: waiting, emit: [paymentStarted.create()] }),
+          });
+        m.state(waiting)
+          /** Waiting for payment starts a 3 second deadline. */
+          .effect({
+            name: "paymentDeadline",
+            sends: [waitedTooLong],
+            fn: (input) => withTimeout(3000, { input, event: () => waitedTooLong.create() }),
+          })
+          /** The deadline passed, so checkout gives up and tells payment. */
+          .on(waitedTooLong, {
+            to: [gaveUp],
+            handler: () => ({ state: gaveUp, emit: [paymentTimedOut.create()] }),
+          });
       },
     });
     onOutput(till, (out) => {

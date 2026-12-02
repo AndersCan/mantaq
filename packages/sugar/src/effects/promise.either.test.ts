@@ -29,48 +29,46 @@ function buildActor(load: () => Promise<Either<PortError, Loaded>>) {
     initial: idle,
     clock: VirtualClock(),
     setup: (m) => {
-      m.on(idle, { event: start, to: [loading], handler: () => ({ state: loading }) });
-      m.on(loading, { event: stop, to: [idle], handler: () => ({ state: idle }) });
-      m.on(loading, {
-        event: loaded,
-        to: [ready],
-        handler: (e) => ({ state: ready.create(e.payload) }),
-      });
-      m.on(loading, {
-        event: failed,
-        to: [failure],
-        handler: (e) => ({ state: failure.create(e.payload) }),
-      });
-      m.on(loading, {
-        event: rejected,
-        to: [crashed],
-        handler: (e) => ({ state: crashed.create(e.payload) }),
-      });
-      m.effect(loading, {
-        name: "load",
-        sends: [loaded, failed, rejected],
-        fn: (input) =>
-          withPromise({
-            promise: load(),
-            signal: input.signal,
-            emit: input.emit,
-            events: {
-              success: (r) =>
-                Either.match(r, {
-                  onLeft: (e): LoadEvent => {
-                    expectTypeOf(e).toEqualTypeOf<PortError>();
-                    return failed.create(e);
-                  },
-                  onRight: (v): LoadEvent => {
-                    expectTypeOf(v).toEqualTypeOf<Loaded>();
-                    return loaded.create(v);
-                  },
-                }),
-              error: (err) => rejected.create({ message: String(err) }),
-            },
-          }),
-      });
-      m.effect(parked, {
+      m.state(idle).on(start, { to: [loading], handler: () => ({ state: loading }) });
+      m.state(loading)
+        .on(stop, { to: [idle], handler: () => ({ state: idle }) })
+        .on(loaded, {
+          to: [ready],
+          handler: (e) => ({ state: ready.create(e.payload) }),
+        })
+        .on(failed, {
+          to: [failure],
+          handler: (e) => ({ state: failure.create(e.payload) }),
+        })
+        .on(rejected, {
+          to: [crashed],
+          handler: (e) => ({ state: crashed.create(e.payload) }),
+        })
+        .effect({
+          name: "load",
+          sends: [loaded, failed, rejected],
+          fn: (input) =>
+            withPromise({
+              promise: load(),
+              signal: input.signal,
+              emit: input.emit,
+              events: {
+                success: (r) =>
+                  Either.match(r, {
+                    onLeft: (e): LoadEvent => {
+                      expectTypeOf(e).toEqualTypeOf<PortError>();
+                      return failed.create(e);
+                    },
+                    onRight: (v): LoadEvent => {
+                      expectTypeOf(v).toEqualTypeOf<Loaded>();
+                      return loaded.create(v);
+                    },
+                  }),
+                error: (err) => rejected.create({ message: String(err) }),
+              },
+            }),
+        });
+      m.state(parked).effect({
         name: "undeclared",
         sends: [loaded],
         fn: (input) => {

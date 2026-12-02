@@ -14,7 +14,7 @@ export const stay = machine("stay", {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: tap, to: [idle], handler: () => ({ state: idle }) });
+        m.state(idle).on(tap, { to: [idle], handler: () => ({ state: idle }) });
       },
     });
   },

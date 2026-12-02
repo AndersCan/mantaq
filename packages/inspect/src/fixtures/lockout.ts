@@ -24,9 +24,8 @@ export const lockout = machine("lockout", {
       clock,
       context: initialContext,
       setup: (m) => {
-        m.on(signedOut, { event: submit, to: [checking], handler: () => ({ state: checking }) });
-        m.on(checking, {
-          event: rejected,
+        m.state(signedOut).on(submit, { to: [checking], handler: () => ({ state: checking }) });
+        m.state(checking).on(rejected, {
           to: [signedOut, lockedOut],
           handler: (_event, { context }) => {
             const failedAttempts = context.get().failedAttempts + 1;
