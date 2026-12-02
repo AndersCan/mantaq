@@ -384,7 +384,7 @@ describe("recordRuns plays the page's walk with effects held", () => {
       fixture: REMEMBERED,
       factory: "rememberedAsk",
     });
-    const result = run(dir, {});
+    const result = run(dir, { GITHUB_ACTIONS: "" });
     expect(result.ok).toBe(false);
     const line = result.output.split("\n").find((each) => each.includes("recordRuns: run"));
     expect(line?.slice(line.indexOf("recordRuns:"))).toBe(

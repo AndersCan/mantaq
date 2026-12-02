@@ -1,6 +1,6 @@
 /**
  * Machines whose later builds differ from the first, so a replay of a test's
- * walk cannot repeat it: `unsteadyEnd` ends elsewhere on every second build,
+ * walk cannot repeat it: `unsteadyEnd` ends elsewhere on every later build,
  * `unsteadyBuild` throws on it.
  */
 import { Actor, event, machine, state } from "@mantaq/core";
@@ -36,7 +36,7 @@ export const unsteadyEnd = machine("unsteadyEnd", {
   create: ({ clock }) => {
     endBuilds += 1;
     const build = endBuilds;
-    return walker({ clock, target: () => (build % 2 === 1 ? first : second) });
+    return walker({ clock, target: () => (build === 1 ? first : second) });
   },
 });
 
