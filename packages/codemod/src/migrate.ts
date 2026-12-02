@@ -1,11 +1,12 @@
 import ts from "typescript";
 import { applyEdits } from "./edits.ts";
 import type { Transform } from "./edits.ts";
+import { chainApi } from "./transforms/chain-api.ts";
 import { declareTargets } from "./transforms/declare-targets.ts";
 import { eventKey } from "./transforms/event-key.ts";
 
 /** Every migration, oldest first. Append new breaking changes here. */
-export const TRANSFORMS: readonly Transform[] = [eventKey, declareTargets];
+export const TRANSFORMS: readonly Transform[] = [eventKey, declareTargets, chainApi];
 
 export interface MigrateInput {
   /** Absolute path -> current text. Only these files are rewritten; imports resolve from disk. */
