@@ -135,8 +135,8 @@ function eventMatches(site: HandlerSite, event: string): boolean {
 function siteFor(sites: ReadonlyArray<HandlerSite>, edge: VizEdge): HandlerSite | undefined {
   const state = localState(edge.from);
   return (
-    sites.find((site) => site.state === state && eventMatches(site, edge.event)) ??
-    sites.find((site) => site.state === null && eventMatches(site, edge.event))
+    sites.findLast((site) => site.state === state && eventMatches(site, edge.event)) ??
+    sites.findLast((site) => site.state === null && eventMatches(site, edge.event))
   );
 }
 

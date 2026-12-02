@@ -31,7 +31,7 @@ export interface Registration {
   call: ts.CallExpression;
   /** The `on` name of that link: where the explanation's location points. */
   at: ts.MemberName;
-  /** Leading JSDoc of the statement holding the call. null = none. */
+  /** JSDoc above this link, or above its statement when it is the first link. null = none. */
   doc: string | null;
 }
 
