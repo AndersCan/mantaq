@@ -121,6 +121,31 @@ describe("API type safety", () => {
   });
 });
 
+describe("handler emit typing", () => {
+  test("a handler may emit its machine's internal events, not its inputs", () => {
+    const begin = event("GO")();
+    const chosen = event("CHOSEN")();
+    const idle = state("idle")();
+    const router = state("router")();
+    const actor = Actor({
+      inputs: [begin],
+      internal: [chosen],
+      states: [idle, router],
+      initial: idle,
+      setup: (m) => {
+        m.state(idle).on(begin, {
+          to: [router],
+          handler: () => ({ state: router, emit: [chosen.create()] }),
+        });
+        // @ts-expect-error an input is not an internal event, so a handler cannot emit it
+        // suppressed: emit accepts outputs and internal events only
+        m.state(router).on(chosen, { to: [idle], handler: () => ({ emit: [begin.create()] }) });
+      },
+    });
+    expect(actor.state.name).toBe("idle");
+  });
+});
+
 describe("type level contract — type = behavior", () => {
   test("send validates its argument against the declared inputs", () => {
     const clicked = event("CLICKED")<{ x: number }>();
@@ -967,5 +992,51 @@ describe("time only when given", () => {
       });
     }
     expectTypeOf(build).toBeFunction();
+  });
+});
+
+describe("handler emit typing, any and other machines", () => {
+  test("an m.any() handler may emit its machine's internal events", () => {
+    const begin = event("GO")();
+    const chosen = event("CHOSEN")();
+    const idle = state("idle")();
+    const router = state("router")();
+    const actor = Actor({
+      inputs: [begin],
+      internal: [chosen],
+      states: [idle, router],
+      initial: idle,
+      setup: (m) => {
+        m.any().on(begin, {
+          to: [router],
+          handler: () => ({ state: router, emit: [chosen.create()] }),
+        });
+        m.state(router).on(chosen, { to: [], handler: () => ({}) });
+      },
+    });
+    actor.send(begin.create());
+    expect(actor.state.name).toBe("router");
+  });
+
+  test("a handler cannot emit another machine's internal event", () => {
+    const begin = event("GO")();
+    const chosen = event("CHOSEN")();
+    const elsewhere = event("ELSEWHERE")();
+    const idle = state("idle")();
+    const actor = Actor({
+      inputs: [begin],
+      internal: [chosen],
+      states: [idle],
+      initial: idle,
+      setup: (m) => {
+        // @ts-expect-error ELSEWHERE belongs to another machine
+        // suppressed: emit accepts this machine's outputs and internal events only
+        m.state(idle).on(begin, { to: [], handler: () => ({ emit: [elsewhere.create()] }) });
+        // @ts-expect-error ELSEWHERE belongs to another machine
+        // suppressed: emit accepts this machine's outputs and internal events only
+        m.any().on(begin, { to: [], handler: () => ({ emit: [elsewhere.create()] }) });
+      },
+    });
+    expect(actor.state.name).toBe("idle");
   });
 });

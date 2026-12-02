@@ -110,7 +110,7 @@ export interface ActorBuilder<
     States,
     Internal,
     Inputs[number] | Internal[number],
-    Outputs,
+    readonly [...Outputs, ...Internal],
     ActorContext,
     Time
   >;
@@ -119,7 +119,7 @@ export interface ActorBuilder<
     States[number],
     States,
     Inputs[number] | Internal[number],
-    Outputs,
+    readonly [...Outputs, ...Internal],
     ActorContext
   >;
   /** @internal */
