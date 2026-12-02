@@ -1,7 +1,6 @@
 /**
  * Two machines in one file with an effect of the same name in a state of the same name, armed
- * with different lengths; a third whose effect of that name arms no timer; and a literal too large
- * to be finite.
+ * with different lengths; and a literal too large to be finite.
  */
 import { Actor, event, machine, state } from "@mantaq/core";
 import { withTimeout } from "@mantaq/sugar";

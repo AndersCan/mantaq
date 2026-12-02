@@ -1,4 +1,5 @@
 import * as collisions from "../fixtures/timeout-collisions.ts";
+import * as quiet from "../fixtures/timeout-quiet.ts";
 import * as values from "../fixtures/machine-values.ts";
 import { describe, expect, test } from "vite-plus/test";
 import { validateViz, VIZ_SCHEMA_VERSION } from "@mantaq/viz";
@@ -106,6 +107,15 @@ describe("effect timeouts across machines and documents", () => {
     }
     expect(effectOf("slow")).not.toHaveProperty("timeouts");
     expect(effectOf("fast")).not.toHaveProperty("timeouts");
+  });
+
+  test("an effect that arms no timer never shows another machine's length", async () => {
+    const machines = await machinesOf("timeout-quiet.ts", quiet);
+    const effect = machines
+      .find((found) => found.id === "quiet")
+      ?.states.find((s) => s.id === "waiting")?.effects[0];
+    expect(effect).toBeDefined();
+    expect(effect).not.toHaveProperty("timeouts");
   });
 
   test("a literal too large to be finite leaves the timeout out, and the document still validates", async () => {
