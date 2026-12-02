@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.49.1
+
+<sub>2026-12-02</sub>
+
+- _(patch)_
+  A recorded walk's page copy keeps the events only a running timer or effect sends, so a recorded timeout plays on the live page as in its test. Someone who feeds `VizMachine.runs` steps to their own `createDriver(..., { effectMode: "real" })` may now see a timer's event in the list.
+
 ## 0.49.0
 
 <sub>2026-12-01</sub>
