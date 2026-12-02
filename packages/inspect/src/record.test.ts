@@ -42,11 +42,13 @@ function run(dir: string, env: Record<string, string>): { ok: boolean; output: s
     ["test", "run", "--root", dir, "--silent=false"],
     {
       cwd: PACKAGE,
-      env: { ...process.env, CI: "", ...env },
+      env: { ...process.env, CI: "", FORCE_COLOR: "0", NO_COLOR: "1", ...env },
       encoding: "utf8",
     },
   );
-  return { ok: result.status === 0, output: `${result.stdout}${result.stderr}` };
+  // eslint-disable-next-line no-control-regex
+  const plain = `${result.stdout}${result.stderr}`.replace(/\u001b\[[0-9;]*m/g, "");
+  return { ok: result.status === 0, output: plain };
 }
 
 const PASSING = `
