@@ -191,7 +191,7 @@ import { invite } from "./invite.machine.ts";
 
 const target = {
   machine: invite,
-  // The machine's own file, from the folder you run the tests in.
+  // The machine's own file, from the folder you run the tests in. A wrong path fails the check.
   source: { file: "src/invite.machine.ts", root: "." },
 };
 
