@@ -53,4 +53,20 @@ describe("validateViz reads effect timeouts", () => {
       "$.machines[0].states[0].effects[0].timeouts[1].ms",
     ]);
   });
+
+  test("timeouts that are not a list, or an entry whose event is not a string, are reported at their path", () => {
+    const notList = documentWithEffect({ name: "chargeCard", sends: [], timeouts: "soon" });
+    const badEvent = documentWithEffect({
+      name: "chargeCard",
+      sends: [],
+      timeouts: [{ event: 3, ms: 800 }],
+    });
+    expect({
+      notList: Either.getLeft(validateViz(notList))?.map((issue) => issue.path),
+      badEvent: Either.getLeft(validateViz(badEvent))?.map((issue) => issue.path),
+    }).toEqual({
+      notList: ["$.machines[0].states[0].effects[0].timeouts"],
+      badEvent: ["$.machines[0].states[0].effects[0].timeouts[0].event"],
+    });
+  });
 });

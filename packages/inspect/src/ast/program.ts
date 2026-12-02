@@ -199,12 +199,15 @@ function collectEffectDoc(
   effectDocs.set(state, [...(effectDocs.get(state) ?? []), doc]);
 }
 
-/** Whether the callee comes from sugar, through a re-export; a local function of the same name is not. */
+type ArmedTimeout = { event: string; ms: number };
+
+/** Whether the callee is sugar's `withTimeout`, through a re-export; a local function of the same name is not. */
 function isSugarCallee(checker: ts.TypeChecker, callee: ts.Expression): boolean {
   const direct = checker.getSymbolAtLocation(callee);
   const isAlias = direct !== undefined && (direct.flags & ts.SymbolFlags.Alias) !== 0;
   const symbol = isAlias ? checker.getAliasedSymbol(direct) : direct;
-  return (symbol?.declarations ?? []).some((declaration) => {
+  if (symbol?.name !== "withTimeout") return false;
+  return (symbol.declarations ?? []).some((declaration) => {
     const fileName = declaration.getSourceFile().fileName.replace(/\\/g, "/");
     return fileName.includes("/sugar/");
   });
@@ -222,46 +225,30 @@ function eventNameOf(checker: ts.TypeChecker, eventArg: ts.Expression): string |
 }
 
 /** The event and length of one `withTimeout(ms, { event })` call; undefined unless both are read. */
-function timeoutOf(
-  checker: ts.TypeChecker,
-  call: ts.CallExpression,
-): { event: string; ms: number } | undefined {
+function timeoutOf(checker: ts.TypeChecker, call: ts.CallExpression): ArmedTimeout | undefined {
   const [durationArg, options] = call.arguments;
   if (durationArg === undefined || options === undefined) {
     return undefined;
   }
-  if (!isSugarCallee(checker, call.expression) || !ts.isObjectLiteralExpression(options)) {
+  if (!ts.isObjectLiteralExpression(options) || !isSugarCallee(checker, call.expression)) {
     return undefined;
   }
   const duration = checker.getTypeAtLocation(durationArg);
   if (!duration.isNumberLiteral()) {
     return undefined;
   }
+  const length = duration.value;
   const eventArg = property(options, "event");
-  const isLength = duration.value >= 0;
+  const isLength = Number.isFinite(length) && length >= 0;
   if (!isLength || eventArg === undefined) {
     return undefined;
   }
   const event = eventNameOf(checker, eventArg);
-  return event === undefined ? undefined : { event, ms: duration.value };
-}
-
-/** The string literal type of an expression, or undefined when it is widened or not a string. */
-function stringLiteralAt(checker: ts.TypeChecker, expr: ts.Expression): string | undefined {
-  const type = checker.getTypeAtLocation(expr);
-  return type.isStringLiteral() ? type.value : undefined;
-}
-
-interface EffectTimeoutRecord {
-  checker: ts.TypeChecker;
-  call: ts.CallExpression;
-  effectTimeouts: Map<string, { event: string; ms: number }[]>;
+  return event === undefined ? undefined : { event, ms: length };
 }
 
 /** One entry per event, in first-seen order; an event armed with two different lengths is left out. */
-function sameLengthEvents(
-  calls: ReadonlyArray<{ event: string; ms: number }>,
-): { event: string; ms: number }[] {
+function sameLengthEvents(calls: ReadonlyArray<ArmedTimeout>): ArmedTimeout[] {
   const events = [...new Set(calls.map((call) => call.event))];
   return events.flatMap((event) => {
     const armed = calls.filter((call) => call.event === event);
@@ -270,8 +257,21 @@ function sameLengthEvents(
   });
 }
 
-function collectEffectTimeouts(options: EffectTimeoutRecord): void {
-  const { checker, call, effectTimeouts } = options;
+/** The string literal type of an expression; undefined when it is widened or not a string. */
+function stringLiteralAt(checker: ts.TypeChecker, expr: ts.Expression): string | undefined {
+  const type = checker.getTypeAtLocation(expr);
+  return type.isStringLiteral() ? type.value : undefined;
+}
+
+/** Records the `withTimeout` lengths one `m.effect(state, {...})` call arms; every such call is recorded, even with none. */
+interface EffectCall {
+  checker: ts.TypeChecker;
+  call: ts.CallExpression;
+  armed: Map<string, ArmedTimeout[][]>;
+}
+
+function collectEffectTimeouts(options: EffectCall): void {
+  const { checker, call, armed } = options;
   if (!ts.isPropertyAccessExpression(call.expression) || call.expression.name.text !== "effect") {
     return;
   }
@@ -283,12 +283,12 @@ function collectEffectTimeouts(options: EffectTimeoutRecord): void {
     return;
   }
   const state = literalProperty(checker, stateArg, "name");
-  const effectArg = property(effectOptions, "name");
-  const effect = effectArg === undefined ? undefined : stringLiteralAt(checker, effectArg);
+  const nameArg = property(effectOptions, "name");
+  const effect = nameArg === undefined ? undefined : stringLiteralAt(checker, nameArg);
   if (state === null || effect === undefined) {
     return;
   }
-  const calls: { event: string; ms: number }[] = [];
+  const calls: ArmedTimeout[] = [];
   function visit(node: ts.Node): void {
     const timeout = ts.isCallExpression(node) ? timeoutOf(checker, node) : undefined;
     if (timeout !== undefined) {
@@ -297,10 +297,27 @@ function collectEffectTimeouts(options: EffectTimeoutRecord): void {
     ts.forEachChild(node, visit);
   }
   visit(effectOptions);
-  const found = sameLengthEvents(calls);
-  if (found.length > 0) {
-    effectTimeouts.set(`${state}\u0000${effect}`, found);
+  const key = `${state}\u0000${effect}`;
+  armed.set(key, [...(armed.get(key) ?? []), sameLengthEvents(calls)]);
+}
+
+/**
+ * The lengths of each effect key that every effect with that key in the file agrees on. Two
+ * machines can share a state and effect name; one that arms no timer then leaves the key out.
+ */
+function agreedTimeouts(armed: ReadonlyMap<string, ArmedTimeout[][]>): Map<string, ArmedTimeout[]> {
+  const agreed = new Map<string, ArmedTimeout[]>();
+  for (const [key, readings] of armed) {
+    const [first] = readings;
+    const sameAsFirst = readings.every(
+      (reading) => JSON.stringify(reading) === JSON.stringify(first),
+    );
+    const isArmed = first !== undefined && first.length > 0;
+    if (isArmed && sameAsFirst) {
+      agreed.set(key, first);
+    }
   }
+  return agreed;
 }
 
 /** Compiler options of the tsconfig at `configPath`; strict defaults when there is none. */
@@ -448,7 +465,7 @@ function readFile(checker: ts.TypeChecker, sourceFile: ts.SourceFile): FileRead 
   const stateGroups = new Map<string, string>();
   const eventDocs = new Map<string, string>();
   const effectDocs = new Map<string, string[]>();
-  const effectTimeouts = new Map<string, { event: string; ms: number }[]>();
+  const armed = new Map<string, ArmedTimeout[][]>();
   const declarationDocs = { stateDocs, stateGroups, eventDocs };
   function visit(node: ts.Node): void {
     const found = ts.isCallExpression(node) ? toRegistration(checker, node) : null;
@@ -457,9 +474,10 @@ function readFile(checker: ts.TypeChecker, sourceFile: ts.SourceFile): FileRead 
     ts.forEachChild(node, visit);
     // After the children, so a chained `.effect` link follows the links before it.
     if (ts.isCallExpression(node)) collectEffectDoc(checker, node, effectDocs);
-    if (ts.isCallExpression(node)) collectEffectTimeouts({ checker, call: node, effectTimeouts });
+    if (ts.isCallExpression(node)) collectEffectTimeouts({ checker, call: node, armed });
   }
   visit(sourceFile);
+  const effectTimeouts = agreedTimeouts(armed);
   return { registrations, stateDocs, stateGroups, eventDocs, effectDocs, effectTimeouts };
 }
 

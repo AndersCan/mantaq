@@ -3,7 +3,8 @@
  * `const`, a computed length, two calls for one event, a local function of the same name.
  */
 import { Actor, event, machine, state } from "@mantaq/core";
-import type { EffectInput } from "@mantaq/core";
+import type { EffectInput, InternalEvent } from "@mantaq/core";
+import { armLater } from "./sugar/later.ts";
 import { withTimeout as sugarTimeout } from "@mantaq/sugar";
 
 const DEADLINE = 900_000;
@@ -17,6 +18,12 @@ const local = state("local")();
 const helper = state("helper")();
 const mixed = state("mixed")();
 const negative = state("negative")();
+const fromContext = state("fromContext")();
+const variable = state("variable")();
+const loose = state("loose")();
+const later = state("later")();
+const shared = state("shared")();
+const timing = state("timing")();
 const done = state("done")().final();
 
 const expired = event("expired")();
@@ -36,13 +43,45 @@ function arm(input: EffectInput<unknown, unknown, ReturnType<typeof expired.crea
 
 export const timeouts = machine("effect-timeouts", {
   create: ({ clock }) => {
+    // A region whose state arms a timer: its state id is dotted, so the reader keys it by local name.
+    const timer = Actor({
+      clock,
+      inputs: [start],
+      internal: [expired],
+      states: [timing],
+      initial: timing,
+      setup: (m) => {
+        m.effect(timing, {
+          name: "pause",
+          sends: [expired],
+          fn: (input) => sugarTimeout(800, { input, event: () => expired.create() }),
+        });
+      },
+    });
     const actor = Actor({
       inputs: [start],
       internal: [expired, tooSlow],
-      states: [literal, constant, computed, zero, twice, local, helper, mixed, negative, done],
+      states: [
+        literal,
+        constant,
+        computed,
+        zero,
+        twice,
+        local,
+        helper,
+        mixed,
+        negative,
+        fromContext,
+        variable,
+        loose,
+        later,
+        shared,
+        done,
+      ],
       initial: literal,
       clock,
-      context: {},
+      context: { ms: 800 },
+      regions: { timer },
       setup: (m) => {
         m.effect(literal, {
           name: "fixed",
@@ -95,6 +134,36 @@ export const timeouts = machine("effect-timeouts", {
           sends: [expired],
           fn: (input) => sugarTimeout(-1, { input, event: () => expired.create() }),
         });
+        m.effect(fromContext, {
+          name: "fromContext",
+          sends: [expired],
+          fn: (input) =>
+            sugarTimeout(input.context.get().ms, { input, event: () => expired.create() }),
+        });
+        m.effect(variable, {
+          name: "options",
+          sends: [expired],
+          fn: (input) => {
+            const options = { input, event: () => expired.create() };
+            sugarTimeout(800, options);
+          },
+        });
+        m.effect(loose, {
+          name: "widened",
+          fn: (input) => sugarTimeout(800, { input, event: (): InternalEvent => expired.create() }),
+        });
+        m.effect(later, {
+          name: "helperInSugar",
+          sends: [expired],
+          fn: () => armLater(800, { event: () => expired.create() }),
+        });
+        const sharedOptions = {
+          name: "shared",
+          sends: [expired],
+          fn: (input: EffectInput<{ ms: number }, unknown, { type: "expired" }>) =>
+            sugarTimeout(800, { input, event: () => expired.create() }),
+        };
+        m.effect(shared, sharedOptions);
         m.on(literal, { event: start, to: [done], handler: () => ({ state: done }) });
       },
     });
