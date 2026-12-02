@@ -37,7 +37,7 @@ Calls to a payment API or a timer do not belong in a transition handler. An effe
 `signal` fires when the actor leaves the state; `emit` after that does nothing. Examples: [checkout machine](https://github.com/anderscan/mantaq/blob/main/apps/docs/src/content/docs/checkout.ts).
 
 ```ts
-m.effect(submitting, {
+m.state(submitting).effect({
   name: "chargeCard",
   fn: ({ signal, emit, context }) => {
     const cardNumber = context.get().paymentInfo?.cardNumber ?? "";
@@ -51,7 +51,7 @@ m.effect(submitting, {
 ### `sends`
 
 ```ts
-m.effect(submitting, {
+m.state(submitting).effect({
   name: "chargeCard",
   sends: [paymentOk, paymentFail, paymentTimeout],
   fn: ({ signal, emit, context }) => {
@@ -70,28 +70,29 @@ m.effect(submitting, {
 Effects on one state run in order.
 
 ```ts
-m.effect(submitting, {
-  name: "chargeCard",
-  sends: [paymentOk, paymentFail],
-  fn: ({ signal, emit, context }) => {
-    const cardNumber = context.get().paymentInfo?.cardNumber ?? "";
-    chargeCard(cardNumber).then(
-      (id) => {
-        if (!signal.aborted) emit(paymentOk.create({ orderId: id }));
-      },
-      (err) => {
-        if (!signal.aborted) emit(paymentFail.create({ reason: String(err) }));
-      },
-    );
-  },
-});
-m.effect(submitting, {
-  name: "startSubmitTimeout",
-  sends: [paymentTimeout],
-  fn: ({ signal, emit, clock }) => {
-    clock.setTimeout(800, { signal, cb: () => emit(paymentTimeout.create()) });
-  },
-});
+m.state(submitting)
+  .effect({
+    name: "chargeCard",
+    sends: [paymentOk, paymentFail],
+    fn: ({ signal, emit, context }) => {
+      const cardNumber = context.get().paymentInfo?.cardNumber ?? "";
+      chargeCard(cardNumber).then(
+        (id) => {
+          if (!signal.aborted) emit(paymentOk.create({ orderId: id }));
+        },
+        (err) => {
+          if (!signal.aborted) emit(paymentFail.create({ reason: String(err) }));
+        },
+      );
+    },
+  })
+  .effect({
+    name: "startSubmitTimeout",
+    sends: [paymentTimeout],
+    fn: ({ signal, emit, clock }) => {
+      clock.setTimeout(800, { signal, cb: () => emit(paymentTimeout.create()) });
+    },
+  });
 ```
 
 ### Error handling

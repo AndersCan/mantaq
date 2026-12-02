@@ -169,7 +169,7 @@ function elsewhereSite(
   const state = localState(edge.from);
   return first
     ? `handlers for (${state}, ${edge.event}) found in more than one file: ${closest.map((entry) => entry.file).join(", ")}`
-    : `no m.on/m.onAny registration for (${state}, ${edge.event}) found in ${context.file}`;
+    : `no m.state(${state}).on(${edge.event}) or m.any().on(${edge.event}) found in ${context.file}`;
 }
 
 function explain(

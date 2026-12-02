@@ -15,8 +15,8 @@ test("two parts that each forward PING in one step are each named as the sender"
     id: "a",
     create: () => {
       const clock = VirtualClock();
-      const maker = () =>
-        Actor({
+      function maker() {
+        return Actor({
           inputs: [kick],
           outputs: [ping],
           states: [s1],
@@ -26,6 +26,7 @@ test("two parts that each forward PING in one step are each named as the sender"
             m.state(s1).on(kick, { handler: () => ({ emit: [ping.create()] }) });
           },
         });
+      }
       const a = maker();
       const b = maker();
       const c = Actor({

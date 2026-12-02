@@ -47,7 +47,19 @@ export function property(
 
 /** True when a `x.method(...)` call's receiver is an `ActorBuilder`, aliases included. */
 function receiverIsBuilder(node: ts.PropertyAccessExpression, checker: ts.TypeChecker): boolean {
-  const receiver = checker.getTypeAtLocation(node.expression);
+  /**
+   * In an old chain `m.on(…).on(…)` the earlier call's type is an error once core has no `on`,
+   * so the later link asks the builder that the chain starts from.
+   */
+  const earlier = node.expression;
+  if (ts.isCallExpression(earlier) && ts.isPropertyAccessExpression(earlier.expression)) {
+    const method = earlier.expression.name.text;
+    const returnsBuilder = method === "on" || method === "onAny" || method === "effect";
+    if (returnsBuilder) {
+      return receiverIsBuilder(earlier.expression, checker);
+    }
+  }
+  const receiver = checker.getTypeAtLocation(earlier);
   const names = [receiver.getSymbol(), receiver.aliasSymbol].map((symbol) => symbol?.getName());
   return names.includes("ActorBuilder");
 }

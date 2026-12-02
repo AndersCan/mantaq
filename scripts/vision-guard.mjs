@@ -50,7 +50,9 @@ const CLOCK_FILE = join(CORE_SRC, "real-clock.ts");
 // (+~30 lines, ceiling 1910).
 // Raised again 2026-11-17: an actor has a clock only when given one, so `Actor`, the effect
 // types and the builder carry a `Time` type parameter (+~15 lines, ceiling 1930).
-const BUDGET_TOTAL_LINES = 1930;
+// Raised again 2026-12-02: the builder is grouped by state (m.state(s).on / .effect,
+// m.any().on), so a state chain and the any-chain have their own types (+~35 lines, ceiling 1960).
+const BUDGET_TOTAL_LINES = 1960;
 const BUDGET_FILE_LINES = 650;
 const BUDGET_EXPORTS = 33;
 

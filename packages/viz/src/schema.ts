@@ -187,7 +187,7 @@ export interface VizEdge {
   contexts: string[];
   /** null = no handler behind this edge (initial, effect) or analysis not run. */
   explanation: VizExplanation | null;
-  /** Leading JSDoc of the `m.on` / `m.onAny` call. null = undocumented, no handler, or AST not run. */
+  /** Leading JSDoc of the `.on` link (`m.state(s).on` / `m.any().on`). null = undocumented, no handler, or AST not run. */
   doc: string | null;
   /** Times taken in the supplied run (history or fuzz corpus replay). null = no run. */
   coverage: VizCoverage | null;

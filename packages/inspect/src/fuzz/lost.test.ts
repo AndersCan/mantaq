@@ -47,11 +47,15 @@ function create(options: { receiver: "none" | "busy-only" | "any"; stray?: true 
     clock,
     setup: (m) => {
       m.state(ready).on(started, { to: [busy], handler: () => ({ state: busy }) });
-      if (options.receiver === "busy-only") {
-        m.state(busy).on(timedOut, { to: [ready], handler: () => ({ state: ready }) });
-      }
-      if (options.receiver === "any") {
-        m.any().on(timedOut, { to: [ready], handler: () => ({ state: ready }) });
+      switch (options.receiver) {
+        case "busy-only":
+          m.state(busy).on(timedOut, { to: [ready], handler: () => ({ state: ready }) });
+          break;
+        case "any":
+          m.any().on(timedOut, { to: [ready], handler: () => ({ state: ready }) });
+          break;
+        default:
+          break;
       }
     },
   });

@@ -13,9 +13,12 @@ export const tall = machine("tall", {
       initial: hub,
       clock,
       setup: (m) => {
-        leaves.forEach((leaf, i) => {
-          m.state(hub).on(goes[i]!, { to: [leaf], handler: () => ({ state: leaf }) });
-        });
+        for (const [index, leaf] of leaves.entries()) {
+          const exit = goes[index];
+          if (exit !== undefined) {
+            m.state(hub).on(exit, { to: [leaf], handler: () => ({ state: leaf }) });
+          }
+        }
       },
     });
   },

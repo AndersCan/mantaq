@@ -39,7 +39,7 @@ primitive set. The table maps each example to the Mantaq idioms it exercises.
 | Undo/redo system     | `undo-redo-editor.test.ts`              | Command pattern, context snapshot/restore, checkpoint history traversal                                                                  |
 | Game character       | `game-character.test.ts`                | Guard conditions, context-tracked combat state, regions for movement, effects                                                            |
 | Network connection   | `network-connection-manager.test.ts`    | Regions for health monitor, exponential backoff, guard conditions, reconnection                                                          |
-| WebSocket reconnect  | `websocket-connection.test.ts`          | Retry with exponential backoff, `onAny` handler for cross-state events, async effects                                                    |
+| WebSocket reconnect  | `websocket-connection.test.ts`          | Retry with exponential backoff, `m.any().on` handler for cross-state events, async effects                                               |
 | Event sourcing       | `event-sourcing.test.ts`                | Event log in context, fold for state derivation, snapshot + rebuild pattern                                                              |
 | Request/response     | `request-response.test.ts`              | `ActorMap` of partners coordinated with `withTimeout` + `onOutput` from `@mantaq/sugar`                                                  |
 | Saga orchestration   | `saga-orchestrator.test.ts`             | Long-running compensation flows as state effects with internal events                                                                    |

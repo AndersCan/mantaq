@@ -51,9 +51,9 @@ export const checkout = machine("checkout", {
           })
           .on(paymentOk, {
             to: [success],
-            handler: (event, { context }) => {
+            handler: (received, { context }) => {
               const current = context.get();
-              current.orderId = event.payload.orderId;
+              current.orderId = received.payload.orderId;
               context.set(current);
               return { state: success };
             },
@@ -75,9 +75,9 @@ export const checkout = machine("checkout", {
           })
           .on(submitPayment, {
             to: [submitting],
-            handler: (event, { context }) => {
+            handler: (received, { context }) => {
               const current = context.get();
-              current.paymentInfo = event.payload;
+              current.paymentInfo = received.payload;
               context.set(current);
               return { state: submitting };
             },

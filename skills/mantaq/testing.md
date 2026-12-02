@@ -26,21 +26,20 @@ const form = machine("form", {
       states: [fillingForm, submitting, submitted],
       initial: fillingForm,
       setup: (m) => {
-        m.on(fillingForm, {
-          event: submit,
+        m.state(fillingForm).on(submit, {
           to: [submitting],
           handler: () => ({ state: submitting }),
         });
-        m.on(submitting, {
-          event: submitDone,
-          to: [submitted],
-          handler: () => ({ state: submitted }),
-        });
-        m.effect(submitting, {
-          name: "submitDelay",
-          sends: [submitDone],
-          fn: (input) => withTimeout(800, { input, event: () => submitDone.create() }),
-        });
+        m.state(submitting)
+          .on(submitDone, {
+            to: [submitted],
+            handler: () => ({ state: submitted }),
+          })
+          .effect({
+            name: "submitDelay",
+            sends: [submitDone],
+            fn: (input) => withTimeout(800, { input, event: () => submitDone.create() }),
+          });
       },
     }),
 });
@@ -213,7 +212,7 @@ Bad data without a crash: export `<machine id>Expectations` beside the machine, 
 `mustSee` lists contexts some run must reach. Tests can pass the block as `expectations` on the target.
 Payloads come from `source` or `payloads: { event: [...] }`. If fuzzing sent an event with no payload and the machine read a field of it, all three checks stop and name the event and the fields: add `source` or real payloads, never reshape the design to get past it.
 
-With `@mantaq/test` 2.0 the `*` any-node (`m.onAny`) counts in coverage: it is one node, covered once its event fires from any state.
+With `@mantaq/test` 2.0 the `*` any-node (`m.any().on`) counts in coverage: it is one node, covered once its event fires from any state.
 
 ## Messages Between Machines
 

@@ -143,8 +143,9 @@ function listener(inputs: Array<typeof ping | typeof pong>, clock: VirtualClock)
     initial: idle,
     clock,
     setup: (m) => {
-      for (const input of inputs)
+      for (const input of inputs) {
         m.state(idle).on(input, { to: [done], handler: () => ({ state: done }) });
+      }
     },
   });
 }

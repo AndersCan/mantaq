@@ -217,8 +217,8 @@ function handlerFinding(edge: VizEdgeT, anyInGroup: boolean): VizFinding {
       state: null,
       event: edge.event,
       title: `${edge.event} from any state has no description`,
-      proof: `The m.onAny handler for ${edge.event} (${where}) has no /** */ comment, so the Step list shows nothing under ${edge.event}.`,
-      fix: "Add /** what happened and what the machine does next */ right before that m.onAny.",
+      proof: `The m.any().on(${edge.event}) handler (${where}) has no /** */ comment, so the Step list shows nothing under ${edge.event}.`,
+      fix: "Add /** what happened and what the machine does next */ on the line above that .on under m.any().",
       steps: null,
     });
   }
@@ -228,7 +228,7 @@ function handlerFinding(edge: VizEdgeT, anyInGroup: boolean): VizFinding {
     event: edge.event,
     title: `${edge.event} in ${edge.from} has no description`,
     proof: `The handler for ${edge.event} in ${edge.from} (${where}) has no /** */ comment, so the Step list shows nothing under ${edge.event}.`,
-    fix: "Add /** what happened and what the machine does next */ right before that m.on, or before its .on in a chain.",
+    fix: "Add /** what happened and what the machine does next */ on the line above that .on under m.state(...).",
     steps: null,
   });
 }
@@ -241,8 +241,8 @@ function effectsFinding(state: VizMachine["states"][number]): VizFinding {
     state: state.id,
     event: null,
     title: `${list} in ${state.id} ${state.effects.length === 1 ? "has" : "have"} no description`,
-    proof: `No m.effect(${local}, …) call has a /** */ comment, so the Step list shows nothing under "Entering ${state.id} runs:".`,
-    fix: `Add /** what happens while ${state.id} runs ${list} */ right before m.effect(${local}, …).`,
+    proof: `No .effect link under m.state(${local}) has a /** */ comment, so the Step list shows nothing under "Entering ${state.id} runs:".`,
+    fix: `Add /** what happens while ${state.id} runs ${list} */ on the line above .effect( under m.state(${local}).`,
     steps: null,
   });
 }

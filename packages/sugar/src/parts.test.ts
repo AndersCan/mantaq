@@ -545,7 +545,7 @@ describe("parts keep full types", () => {
 
   test("rejects handler registration on a machineless part at compile time", () => {
     type MachinelessBuilder = BuilderOf<never>;
-    expectTypeOf<Parameters<MachinelessBuilder["on"]>[0]>().toEqualTypeOf<never>();
+    expectTypeOf<Parameters<MachinelessBuilder["state"]>[0]>().toEqualTypeOf<never>();
     definePart((m) => {
       expectTypeOf(m).toEqualTypeOf<MachinelessBuilder>();
     });

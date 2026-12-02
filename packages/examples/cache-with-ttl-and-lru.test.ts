@@ -108,8 +108,8 @@ function createCacheActor(options: { capacity?: number; clock?: VirtualClock } =
         })
         .on(lifecycleEvents.PURGE_DONE, {
           to: [cacheStates.ready, cacheStates.full],
-          handler: (_event, { context }) => {
-            const snapshot = context.get();
+          handler: (_event, { context: handlerContext }) => {
+            const snapshot = handlerContext.get();
             if (snapshot.entries.size > snapshot.capacity) {
               return { state: cacheStates.full };
             }
@@ -137,8 +137,8 @@ function createCacheActor(options: { capacity?: number; clock?: VirtualClock } =
         })
         .on(lifecycleEvents.EVICTION_DONE, {
           to: [cacheStates.ready, cacheStates.full],
-          handler: (_event, { context }) => {
-            const snapshot = context.get();
+          handler: (_event, { context: handlerContext }) => {
+            const snapshot = handlerContext.get();
             if (snapshot.entries.size > snapshot.capacity) {
               return { state: cacheStates.full };
             }

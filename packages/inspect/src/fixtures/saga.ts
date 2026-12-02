@@ -245,9 +245,9 @@ export const saga = machine("saga", {
         });
         m.state(sagaStates.idle).on(START, {
           to: [sagaStates.reservingInventory],
-          handler: (event, { context }) => {
+          handler: (received, { context }) => {
             const current = context.get();
-            current.order = event.payload.order;
+            current.order = received.payload.order;
             context.set(current);
             return { state: sagaStates.reservingInventory };
           },

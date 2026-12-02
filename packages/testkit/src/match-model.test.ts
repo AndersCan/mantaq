@@ -194,8 +194,8 @@ describe("assertMatchesModel", () => {
     const go = event("go")();
     const a = state("a")();
     const b = state("b")();
-    const model = () =>
-      Actor({
+    function model() {
+      return Actor({
         inputs: [go],
         states: [a, b],
         initial: a,
@@ -208,6 +208,7 @@ describe("assertMatchesModel", () => {
           });
         },
       });
+    }
     const msg = await message(() =>
       assertMatchesModel({
         model,
@@ -225,8 +226,8 @@ describe("assertMatchesModel", () => {
     const put = event("put")<{ n: number }>();
     const empty = state("empty")();
     const some = state("some")();
-    const model = () =>
-      Actor({
+    function model() {
+      return Actor({
         inputs: [put],
         states: [empty, some],
         initial: empty,
@@ -237,6 +238,7 @@ describe("assertMatchesModel", () => {
           });
         },
       });
+    }
     const received: unknown[] = [];
     const run = (samples: number[]) =>
       assertMatchesModel({
@@ -376,8 +378,8 @@ describe("assertMatchesModel edge cases", () => {
   test("an empty payload list is rejected up front", async () => {
     const put = event("put")<{ n: number }>();
     const a = state("a")();
-    const model = () =>
-      Actor({
+    function model() {
+      return Actor({
         inputs: [put],
         states: [a],
         initial: a,
@@ -385,6 +387,7 @@ describe("assertMatchesModel edge cases", () => {
           m.state(a).on(put, { to: [a], handler: () => ({ state: a }) });
         },
       });
+    }
     const seen: unknown[] = [];
     const msg = await message(() =>
       assertMatchesModel({
@@ -408,8 +411,8 @@ describe("assertMatchesModel edge cases", () => {
     const go = event("go")();
     const a = state("a")();
     const b = state("b")();
-    const model = () =>
-      Actor({
+    function model() {
+      return Actor({
         inputs: [go],
         states: [a, b],
         initial: a,
@@ -418,6 +421,7 @@ describe("assertMatchesModel edge cases", () => {
           m.state(b).on(go, { to: [a], handler: () => ({ state: a }) });
         },
       });
+    }
     const msg = await message(() =>
       assertMatchesModel({
         model,
@@ -479,8 +483,8 @@ describe("assertMatchesModel edges that need no walk", () => {
         m.state(x).on(childGo, { to: [y], handler: () => ({ state: y }) });
       },
     });
-    const model = () =>
-      Actor({
+    function model() {
+      return Actor({
         inputs: [go],
         internal: [next],
         states: [a, b, c],
@@ -493,6 +497,7 @@ describe("assertMatchesModel edges that need no walk", () => {
           m.state(b).on(next, { to: [c], handler: () => ({ state: c }) });
         },
       });
+    }
     await expect(
       assertMatchesModel({
         model,
@@ -512,8 +517,8 @@ describe("assertMatchesModel failure tables and cleanup", () => {
   const go = event("go")();
   const a = state("a")();
   const b = state("b")();
-  const loop = () =>
-    Actor({
+  function loop() {
+    return Actor({
       inputs: [go],
       states: [a, b],
       initial: a,
@@ -521,6 +526,7 @@ describe("assertMatchesModel failure tables and cleanup", () => {
         m.state(a).on(go, { to: [a], handler: () => ({ state: a }) });
       },
     });
+  }
 
   test("row numbers are right-aligned past nine events", async () => {
     const msg = await message(() =>
@@ -589,8 +595,8 @@ describe("assertMatchesModel failure tables and cleanup", () => {
   });
 
   test("a model handler that throws shows an error row", async () => {
-    const boom = () =>
-      Actor({
+    function boom() {
+      return Actor({
         inputs: [go],
         states: [a, b],
         initial: a,
@@ -603,6 +609,7 @@ describe("assertMatchesModel failure tables and cleanup", () => {
           });
         },
       });
+    }
     const msg = await message(() =>
       assertMatchesModel({
         model: boom,
@@ -622,8 +629,8 @@ describe("assertMatchesModel failure tables and cleanup", () => {
     const x = state("x")();
     const y = state("y")();
     const z = state("z")();
-    const model = () =>
-      Actor({
+    function model() {
+      return Actor({
         inputs: [p, q],
         states: [x, y, z],
         initial: x,
@@ -634,6 +641,7 @@ describe("assertMatchesModel failure tables and cleanup", () => {
             .on(p, { to: [x, z, y], handler: () => ({ state: x }) });
         },
       });
+    }
     const msg = await message(() =>
       assertMatchesModel({
         model,
@@ -652,8 +660,8 @@ describe("assertMatchesModel failure tables and cleanup", () => {
 
   test("an onAny edge that no walk takes is reported", async () => {
     const stop = event("stop")<{ ok: boolean }>();
-    const model = () =>
-      Actor({
+    function model() {
+      return Actor({
         inputs: [go, stop],
         states: [a, b],
         initial: a,
@@ -662,6 +670,7 @@ describe("assertMatchesModel failure tables and cleanup", () => {
           m.any().on(stop, { to: [a, b], handler: (e) => ({ state: e.payload.ok ? b : a }) });
         },
       });
+    }
     const msg = await message(() =>
       assertMatchesModel({
         model,
@@ -676,8 +685,8 @@ describe("assertMatchesModel failure tables and cleanup", () => {
 
   test("every walk's model is disposed", async () => {
     const signals: AbortSignal[] = [];
-    const watched = () =>
-      Actor({
+    function watched() {
+      return Actor({
         inputs: [go],
         states: [a],
         initial: a,
@@ -692,6 +701,7 @@ describe("assertMatchesModel failure tables and cleanup", () => {
             });
         },
       });
+    }
     await assertMatchesModel({
       model: watched,
       start: () => ({}),

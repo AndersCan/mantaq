@@ -292,9 +292,9 @@ describe("design error details", () => {
 
 describe("handlers and effects with no description", () => {
   const expected = [
-    "finish from any state has no description. The m.onAny handler for finish (documented.ts:42) has no /** */ comment, so the Step list shows nothing under finish. Add /** what happened and what the machine does next */ right before that m.onAny.",
-    "last in done has no description. The handler for last in done (documented.ts:44) has no /** */ comment, so the Step list shows nothing under last. Add /** what happened and what the machine does next */ right before that m.on, or before its .on in a chain.",
-    'tidy in done has no description. No m.effect(done, …) call has a /** */ comment, so the Step list shows nothing under "Entering done runs:". Add /** what happens while done runs tidy */ right before m.effect(done, …).',
+    "finish from any state has no description. The m.any().on(finish) handler (documented.ts:53) has no /** */ comment, so the Step list shows nothing under finish. Add /** what happened and what the machine does next */ on the line above that .on under m.any().",
+    "last in done has no description. The handler for last in done (documented.ts:47) has no /** */ comment, so the Step list shows nothing under last. Add /** what happened and what the machine does next */ on the line above that .on under m.state(...).",
+    'tidy in done has no description. No .effect link under m.state(done) has a /** */ comment, so the Step list shows nothing under "Entering done runs:". Add /** what happens while done runs tidy */ on the line above .effect( under m.state(done).',
   ];
   const sorted = [expected[0], expected[2], expected[1]];
   const arrowLines = (fuzz: false | { iterations: number }) =>
@@ -346,12 +346,13 @@ function createCheckoutWithoutTimeoutHandler(
     setup: (m) => {
       m.state(ready).on(payStarted, { to: [charging], handler: () => ({ state: charging }) });
       m.state(charging).on(charged, { to: [ready], handler: () => ({ state: ready }) });
-      if (effectSendsTimeout)
+      if (effectSendsTimeout) {
         m.state(charging).effect({
           name: "chargeDeadline",
           sends: [timedOut],
           fn: () => undefined,
         });
+      }
     },
   });
   const checkout = Actor({

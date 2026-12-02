@@ -72,12 +72,11 @@ const checkout = Actor({
   states: [basicInfo, payment, success],
   initial: basicInfo,
   setup: (m) => {
-    m.on(basicInfo, {
-      event: submitBasicInfo,
+    m.state(basicInfo).on(submitBasicInfo, {
       to: [payment],
       handler: () => ({ state: payment }),
     });
-    m.on(payment, { event: submitPayment, to: [success], handler: () => ({ state: success }) });
+    m.state(payment).on(submitPayment, { to: [success], handler: () => ({ state: success }) });
   },
 });
 

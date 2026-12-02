@@ -25,6 +25,15 @@ function snippet(node: ts.Node): string {
   return node.getText().split("\n").slice(0, SNIPPET_LINES).join("\n");
 }
 
+/** The link from its `on` name on, at most SNIPPET_LINES lines: the snippet of a link with no plain handler. */
+function linkSnippet(registration: Registration): string {
+  const source = registration.call.getSourceFile().text;
+  const link = source.slice(registration.at.getStart(), registration.call.end);
+  const lines = link.split("\n");
+  const kept = lines.slice(0, SNIPPET_LINES);
+  return kept.join("\n");
+}
+
 function negate(condition: string): string {
   return `!(${condition})`;
 }
@@ -218,7 +227,7 @@ function analyzeFunction(
     payloadAliases: new Map(),
     contextAliases: new Set(),
   };
-  const location = locationOf(at.registration.call, at.root);
+  const location = locationOf(at.registration.at, at.root);
   const walk: Walk = { checker: at.checker, branches: [], returnsSeen: 0, conditions: [] };
   collectAliases(fn.body, scope);
   if (ts.isBlock(fn.body)) {
@@ -253,13 +262,13 @@ export function explainRegistration(
   context: { checker: ts.TypeChecker; root: string },
 ): VizExplanation {
   const handler = registration.handler;
-  const location = locationOf(registration.call, context.root);
+  const location = locationOf(registration.at, context.root);
   if (handler === undefined) {
     return {
       status: "not_analyzed",
       location,
       reason: "handler is not a plain property",
-      snippet: snippet(registration.call),
+      snippet: linkSnippet(registration),
     };
   }
   if (ts.isArrowFunction(handler) || ts.isFunctionExpression(handler)) {

@@ -6,7 +6,7 @@ import ts from "typescript";
 import type { ProgramStore } from "./programs/program-store.ts";
 
 export interface AnalysisSource {
-  /** Path of the file that registers the handlers (`m.on` / `m.onAny`): absolute, or relative to the folder the tests run in. */
+  /** Path of the file that registers the handlers (`m.state(s).on` / `m.any().on`): absolute, or relative to the folder the tests run in. */
   file: string;
   /** Locations are reported relative to this directory. */
   root: string;
@@ -14,7 +14,7 @@ export interface AnalysisSource {
   tsconfig?: string;
 }
 
-/** One `m.on(state, { event, handler })` or `m.onAny({ event, handler })` call. */
+/** One `m.state(s).on(event, { handler })` or `m.any().on(event, { handler })` link. */
 export interface Registration {
   kind: "on" | "onAny";
   /** Resolved state name; null for onAny or when the type has no literal name. */
@@ -24,10 +24,13 @@ export interface Registration {
   eventPattern: string | null;
   /** JSDoc of the symbol the `event:` expression names. null = none. */
   eventDoc: string | null;
-  /** The `event:` expression: an EventRef, whose type carries the payload type. */
+  /** The event argument: an EventRef, whose type carries the payload type. */
   eventRef: ts.Expression;
   handler: ts.Expression | undefined;
+  /** The `.on(...)` link call. */
   call: ts.CallExpression;
+  /** The `on` name of that link: where the explanation's location points. */
+  at: ts.MemberName;
   /** Leading JSDoc of the statement holding the call. null = none. */
   doc: string | null;
 }
@@ -41,9 +44,9 @@ export interface FileRead {
   stateGroups: Map<string, string>;
   /** Leading JSDoc by event type, from `const x = event("X")()` declarations. */
   eventDocs: Map<string, string>;
-  /** JSDoc above each `m.effect(state, ...)` call by state name, in registration order. */
+  /** JSDoc above each `.effect(...)` link by state name, in registration order. */
   effectDocs: Map<string, string[]>;
-  /** `withTimeout` lengths read by `m.effect(state, ...)`, keyed `state\u0000effect`. */
+  /** `withTimeout` lengths read by `.effect(...)` links, keyed `state\u0000effect`. */
   effectTimeouts: Map<string, { event: string; ms: number }[]>;
 }
 
@@ -168,15 +171,51 @@ function docOf(node: ts.Node): string | null {
   return docAt(node.getSourceFile(), node.getFullStart());
 }
 
-/**
- * Doc of one `m.on(...)` link. The first link of a chain owns the comment above
- * the statement; later links own the comment just before their `.on`.
- */
-function callDoc(call: ts.CallExpression): string | null {
-  const callee = call.expression;
-  if (ts.isPropertyAccessExpression(callee) && ts.isCallExpression(callee.expression)) {
-    return docAt(call.getSourceFile(), callee.expression.end);
+/** `x.on(...)` or `x.effect(...)`: a link of a builder chain. */
+function linkMethod(node: ts.Node): "on" | "effect" | undefined {
+  if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) {
+    return undefined;
   }
+  const { text } = node.expression.name;
+  return text === "on" || text === "effect" ? text : undefined;
+}
+
+/** The first expression under a chain of links that is not itself a link. */
+function chainRoot(call: ts.CallExpression): ts.Expression {
+  let node: ts.Expression = call;
+  while (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+    if (linkMethod(node) === undefined) break;
+    node = node.expression.expression;
+  }
+  return node;
+}
+
+/** `m.state(s)` is an "on" chain for state s; `m.any()` is an "onAny" chain; anything else is not a registration. */
+function rootOf(
+  checker: ts.TypeChecker,
+  call: ts.CallExpression,
+): { kind: "on" | "onAny"; state: string | undefined } | undefined {
+  const root = chainRoot(call);
+  if (!ts.isCallExpression(root) || !ts.isPropertyAccessExpression(root.expression)) {
+    return undefined;
+  }
+  const [stateArg] = root.arguments;
+  const builder = root.expression.name.text;
+  if (builder === "state" && stateArg !== undefined) {
+    return { kind: "on", state: literalProperty(checker, stateArg, "name") ?? undefined };
+  }
+  return builder === "any" ? { kind: "onAny", state: undefined } : undefined;
+}
+
+/**
+ * Doc of one link. The first link of a chain owns the comment above the statement;
+ * later links own the comment just before their `.on` or `.effect`.
+ */
+function callDoc(call: ts.CallExpression): ReturnType<typeof docAt> {
+  if (!ts.isPropertyAccessExpression(call.expression)) return null;
+  const previous = call.expression.expression;
+  const before = docAt(call.getSourceFile(), previous.end);
+  if (before !== null || linkMethod(previous) !== undefined) return before;
   let top: ts.Node = call;
   while (ts.isPropertyAccessExpression(top.parent) || ts.isCallExpression(top.parent)) {
     top = top.parent;
@@ -189,14 +228,12 @@ function collectEffectDoc(
   call: ts.CallExpression,
   effectDocs: Map<string, string[]>,
 ): void {
-  if (!ts.isPropertyAccessExpression(call.expression) || call.expression.name.text !== "effect")
-    return;
-  const [stateArg] = call.arguments;
-  if (stateArg === undefined) return;
-  const state = literalProperty(checker, stateArg, "name");
+  if (linkMethod(call) !== "effect") return;
+  const root = rootOf(checker, call);
+  if (root?.kind !== "on" || root.state === undefined) return;
   const doc = callDoc(call);
-  if (state === null || doc === null) return;
-  effectDocs.set(state, [...(effectDocs.get(state) ?? []), doc]);
+  if (doc === null) return;
+  effectDocs.set(root.state, [...(effectDocs.get(root.state) ?? []), doc]);
 }
 
 type ArmedTimeout = { event: string; ms: number };
@@ -263,7 +300,7 @@ function stringLiteralAt(checker: ts.TypeChecker, expr: ts.Expression): string |
   return type.isStringLiteral() ? type.value : undefined;
 }
 
-/** Records the `withTimeout` lengths one `m.effect(state, {...})` call arms; every such call is recorded, even with none. */
+/** Records the `withTimeout` lengths one `.effect({...})` link arms; every such call is recorded, even with none. */
 interface EffectCall {
   checker: ts.TypeChecker;
   call: ts.CallExpression;
@@ -272,20 +309,21 @@ interface EffectCall {
 
 function collectEffectTimeouts(options: EffectCall): void {
   const { checker, call, armed } = options;
-  if (!ts.isPropertyAccessExpression(call.expression) || call.expression.name.text !== "effect") {
+  if (linkMethod(call) !== "effect") {
     return;
   }
-  const [stateArg, effectOptions] = call.arguments;
-  if (stateArg === undefined || effectOptions === undefined) {
+  const root = rootOf(checker, call);
+  const [effectOptions] = call.arguments;
+  if (root?.kind !== "on" || root.state === undefined) {
     return;
   }
-  if (!ts.isObjectLiteralExpression(effectOptions)) {
+  if (effectOptions === undefined || !ts.isObjectLiteralExpression(effectOptions)) {
     return;
   }
-  const state = literalProperty(checker, stateArg, "name");
+  const state = root.state;
   const nameArg = property(effectOptions, "name");
   const effect = nameArg === undefined ? undefined : stringLiteralAt(checker, nameArg);
-  if (state === null || effect === undefined) {
+  if (effect === undefined) {
     return;
   }
   const calls: ArmedTimeout[] = [];
@@ -377,23 +415,24 @@ function eventDocOf(checker: ts.TypeChecker, eventRef: ts.Expression): string | 
 }
 
 function toRegistration(checker: ts.TypeChecker, call: ts.CallExpression): Registration | null {
-  if (!ts.isPropertyAccessExpression(call.expression)) return null;
-  const method = call.expression.name.text;
-  if (method !== "on" && method !== "onAny") return null;
-  const options = call.arguments[method === "on" ? 1 : 0];
-  if (options === undefined || !ts.isObjectLiteralExpression(options)) return null;
-  const eventRef = property(options, "event");
-  if (eventRef === undefined) return null;
-  const stateArg = method === "on" ? call.arguments[0] : undefined;
+  if (linkMethod(call) !== "on") return null;
+  const root = rootOf(checker, call);
+  const [eventRef, options] = call.arguments;
+  if (root === undefined || eventRef === undefined || options === undefined) return null;
+  if (!ts.isObjectLiteralExpression(options) || !ts.isPropertyAccessExpression(call.expression)) {
+    return null;
+  }
+  const { name: at } = call.expression;
   return {
-    kind: method,
-    state: stateArg === undefined ? null : literalProperty(checker, stateArg, "name"),
+    kind: root.kind,
+    state: root.state ?? null,
     event: literalProperty(checker, eventRef, "type"),
     eventPattern: templatePattern(checker, eventRef),
     eventDoc: eventDocOf(checker, eventRef),
     eventRef,
     handler: property(options, "handler"),
     call,
+    at,
     doc: callDoc(call),
   };
 }
@@ -468,13 +507,14 @@ function readFile(checker: ts.TypeChecker, sourceFile: ts.SourceFile): FileRead 
   const armed = new Map<string, ArmedTimeout[][]>();
   const declarationDocs = { stateDocs, stateGroups, eventDocs };
   function visit(node: ts.Node): void {
-    const found = ts.isCallExpression(node) ? toRegistration(checker, node) : null;
-    if (found) registrations.push(found);
     if (ts.isVariableStatement(node)) collectDeclarationDocs(node, declarationDocs);
     ts.forEachChild(node, visit);
-    // After the children, so a chained `.effect` link follows the links before it.
-    if (ts.isCallExpression(node)) collectEffectDoc(checker, node, effectDocs);
-    if (ts.isCallExpression(node)) collectEffectTimeouts({ checker, call: node, armed });
+    // After the children, so a chain's links are read in source order: a later link of the same event wins.
+    if (!ts.isCallExpression(node)) return;
+    const found = toRegistration(checker, node);
+    if (found) registrations.push(found);
+    collectEffectDoc(checker, node, effectDocs);
+    collectEffectTimeouts({ checker, call: node, armed });
   }
   visit(sourceFile);
   const effectTimeouts = agreedTimeouts(armed);

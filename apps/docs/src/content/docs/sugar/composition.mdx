@@ -62,8 +62,7 @@ import type { checkout } from "../checkout-spec";
 import { basicInfo, payment, submitBasicInfo } from "../checkout-spec";
 
 export const basicInfoPart = definePart<typeof checkout>((m) => {
-  m.on(basicInfo, {
-    event: submitBasicInfo,
+  m.state(basicInfo).on(submitBasicInfo, {
     to: [payment],
     handler: (event, opts) => {
       const cur = opts.context.get();
@@ -92,25 +91,26 @@ import {
 } from "../checkout-spec";
 
 export const submittingPart = definePart<typeof checkout>((m) => {
-  m.effect(submitting, {
-    name: "chargeCard",
-    fn: (input) => {
-      const s = input.context.get();
-      withPromise({
-        promise: chargeCard(s.paymentInfo!.cardNumber),
-        signal: input.signal,
-        emit: input.emit,
-        events: {
-          success: (orderId) => paymentOk.create({ orderId }),
-          error: (reason) => paymentFail.create({ reason: String(reason) }),
-        },
-      });
-      withTimeout(800, { input, event: () => paymentTimeout.create() });
-    },
-  });
-  m.on(submitting, { event: paymentOk, to: [success], handler: () => ({ state: success }) });
-  m.on(submitting, { event: paymentFail, to: [error], handler: () => ({ state: error }) });
-  m.on(submitting, { event: paymentTimeout, to: [error], handler: () => ({ state: error }) });
+  m.state(submitting)
+    .effect({
+      name: "chargeCard",
+      fn: (input) => {
+        const s = input.context.get();
+        withPromise({
+          promise: chargeCard(s.paymentInfo!.cardNumber),
+          signal: input.signal,
+          emit: input.emit,
+          events: {
+            success: (orderId) => paymentOk.create({ orderId }),
+            error: (reason) => paymentFail.create({ reason: String(reason) }),
+          },
+        });
+        withTimeout(800, { input, event: () => paymentTimeout.create() });
+      },
+    })
+    .on(paymentOk, { to: [success], handler: () => ({ state: success }) })
+    .on(paymentFail, { to: [error], handler: () => ({ state: error }) })
+    .on(paymentTimeout, { to: [error], handler: () => ({ state: error }) });
 });
 ```
 
@@ -150,7 +150,7 @@ const actor = Actor({
   setup: (m) => {
     use(m, basicInfoPart);
     use(m, submittingPart);
-    m.effect(basicInfo, {
+    m.state(basicInfo).effect({
       name: "trackBasicInfoVisit",
       fn: (input) => {
         // an extra inline effect; parts and inline code share the same builder
@@ -165,5 +165,5 @@ const actor = Actor({
 - All parts share one `typeof <spec>` anchor. Wrong anchor = compile error.
 - Last handler wins for (state, event) pairs, regardless of registration source.
 - Effects append. Multiple effects run on state entry.
-- `onAny` handlers run alongside specific state handlers, not replacing them.
+- `m.any().on` handlers run alongside specific state handlers, not replacing them.
 - No runtime indirection. Parts write to the same transition/effect maps.

@@ -10,7 +10,7 @@ const cart = state("cart")();
 const payment = state("payment")();
 const pay = event("pay")();
 
-m.on(cart, { event: pay, to: [payment], handler: () => ({ state: payment }) });`;
+m.state(cart).on(pay, { to: [payment], handler: () => ({ state: payment }) });`;
 
 const headings = [
   { depth: 2, slug: "headings-and-text", text: "Headings and text" },

@@ -22,10 +22,12 @@ function makeActor(effects?: {
     setup: (machine) => {
       machine.state(stateA).on(goEvent, { to: [stateB], handler: () => ({ state: stateB }) });
       machine.state(stateB).on(stopEvent, { to: [stateA], handler: () => ({ state: stateA }) });
-      if (effects?.a !== undefined)
+      if (effects?.a !== undefined) {
         machine.state(stateA).effect({ name: "aEffect", fn: effects.a });
-      if (effects?.b !== undefined)
+      }
+      if (effects?.b !== undefined) {
         machine.state(stateB).effect({ name: "bEffect", fn: effects.b });
+      }
     },
   });
 }

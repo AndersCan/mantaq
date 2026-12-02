@@ -37,7 +37,7 @@ Sugar equivalent:
 
 ```ts
 setup: (m) => {
-  m.effect(submitting, {
+  m.state(submitting).effect({
     name: "chargeCard",
     fn: (input) => {
       const s = input.context.get();
@@ -64,7 +64,7 @@ type PaymentEvent =
   | { type: "paymentOk"; payload: { orderId: string } }
   | { type: "paymentFail"; payload: { reason: string } };
 
-m.effect(submitting, {
+m.state(submitting).effect({
   name: "chargeCard",
   fn: (input) => {
     const s = input.context.get();
@@ -101,7 +101,7 @@ withTimeout(800, { input, event: () => paymentTimeout.create() });
 Equivalent without sugar:
 
 ```ts
-m.effect(submitting, {
+m.state(submitting).effect({
   name: "startSubmitTimeout",
   fn: ({ clock, signal, emit }) => {
     clock.setTimeout(800, { signal, cb: () => emit(paymentTimeout.create()) });

@@ -159,9 +159,9 @@ function createConnectionManager(clock?: VirtualClock) {
         })
         .on(connectionFailed, {
           to: [connectionStates.reconnecting, connectionStates.failed],
-          handler: (event, { context }) => {
+          handler: (received, { context }) => {
             const current = context.get();
-            current.lastError = event.payload.error;
+            current.lastError = received.payload.error;
             current.retryCount += 1;
             context.set(current);
             if (current.retryCount >= current.maxRetries) {
@@ -209,9 +209,9 @@ function createConnectionManager(clock?: VirtualClock) {
         .on(managerEvents.RETRY, { handler: () => ({}) });
       m.state(connectionStates.disconnected).on(connectEvent, {
         to: [connectionStates.connecting],
-        handler: (event, { context }) => {
+        handler: (received, { context }) => {
           const current = context.get();
-          current.url = event.payload.url;
+          current.url = received.payload.url;
           current.retryCount = 0;
           current.lastError = undefined;
           context.set(current);

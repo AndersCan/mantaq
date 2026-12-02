@@ -128,9 +128,9 @@ export const auth = machine("auth", {
         m.any().on(authEvents.MONITOR_TICK, { handler: () => ({}) });
         m.state(authStates.loggedOut).on(signInEvent, {
           to: [authStates.signingIn],
-          handler: (event, { context }) => {
+          handler: (received, { context }) => {
             const current = context.get();
-            current.phoneNumber = event.payload.phoneNumber;
+            current.phoneNumber = received.payload.phoneNumber;
             context.set(current);
             return { state: authStates.signingIn };
           },

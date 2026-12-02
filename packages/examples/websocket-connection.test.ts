@@ -92,10 +92,10 @@ function createWsActor(clock?: VirtualClock, options?: { maxRetries?: number }) 
         })
         .on(connectionFailed, {
           to: [reconnectingState],
-          handler: (event, { context }) => {
+          handler: (received, { context }) => {
             const current = context.get();
             current.retryCount += 1;
-            current.error = event.payload.error;
+            current.error = received.payload.error;
             context.set(current);
             return { state: reconnectingState };
           },

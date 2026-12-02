@@ -13,7 +13,7 @@ const timedOut = state("timedOut")();
 const start = event("start")();
 const expired = event("expired")();
 
-const create = () => {
+function create() {
   const clock = VirtualClock();
   const actor = Actor({
     inputs: [start],
@@ -33,7 +33,7 @@ const create = () => {
     },
   });
   return { actor, clock };
-};
+}
 const machine = toViz([{ id: "timed", ...create() }]).machines[0]!;
 const current = (root: HTMLElement) => root.querySelector(".explore")?.getAttribute("data-current");
 const arrow = (root: HTMLElement, id: string) =>

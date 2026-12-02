@@ -25,7 +25,7 @@ const meal = new Actor({
   states: [s.hungry, s.full],
   initial: s.hungry,
   setup: (m) => {
-    m.on(s.hungry, { event: e.eat, to: [s.full], handler: () => ({ state: s.full }) });
+    m.state(s.hungry).on(e.eat, { to: [s.full], handler: () => ({ state: s.full }) });
   },
 });
 
@@ -218,12 +218,11 @@ const checkout = actorSpec({
 function definePart<S extends ActorSpec = never>(fn: (m: BuilderOf<S>) => void): Fragment<S>;
 ```
 
-Wrap a slice of setup (`m.on`, `m.onAny`, `m.effect`) for its own file. Generic required: omit spec anchor and `S` defaults to `never`, so registering anything is a compile error.
+Wrap a slice of setup (`m.state(s).on`, `m.any().on`, `m.state(s).effect`) for its own file. Generic required: omit spec anchor and `S` defaults to `never`, so registering anything is a compile error.
 
 ```ts
 const basicInfoPart = definePart<typeof checkout>((m) => {
-  m.on(basicInfo, {
-    event: submitBasicInfo,
+  m.state(basicInfo).on(submitBasicInfo, {
     to: [shippingAddress],
     handler: (event, opts) => {
       const cur = opts.context.get();

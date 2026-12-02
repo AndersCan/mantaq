@@ -122,12 +122,14 @@ function createSagaActor(clock?: VirtualClock) {
           fn: (input) => {
             withTimeout(100, {
               input: input,
-              event: () =>
-                INVENTORY_RESERVED.create({
+              event: () => {
+                const orderId = input.context.get().order?.orderId ?? "unknown";
+                return INVENTORY_RESERVED.create({
                   result: {
-                    reservationId: `RES-${input.context.get().order?.orderId ?? "unknown"}`,
+                    reservationId: `RES-${orderId}`,
                   },
-                }),
+                });
+              },
             });
           },
         })
@@ -156,12 +158,14 @@ function createSagaActor(clock?: VirtualClock) {
           fn: (input) => {
             withTimeout(200, {
               input: input,
-              event: () =>
-                PAYMENT_PROCESSED.create({
+              event: () => {
+                const orderId = input.context.get().order?.orderId ?? "unknown";
+                return PAYMENT_PROCESSED.create({
                   result: {
-                    transactionId: `TXN-${input.context.get().order?.orderId ?? "unknown"}`,
+                    transactionId: `TXN-${orderId}`,
                   },
-                }),
+                });
+              },
             });
           },
         })
@@ -191,12 +195,14 @@ function createSagaActor(clock?: VirtualClock) {
           fn: (input) => {
             withTimeout(150, {
               input: input,
-              event: () =>
-                SHIPMENT_CREATED.create({
+              event: () => {
+                const orderId = input.context.get().order?.orderId ?? "unknown";
+                return SHIPMENT_CREATED.create({
                   result: {
-                    trackingNumber: `TRK-${input.context.get().order?.orderId ?? "unknown"}`,
+                    trackingNumber: `TRK-${orderId}`,
                   },
-                }),
+                });
+              },
             });
           },
         })
@@ -306,9 +312,9 @@ function createSagaActor(clock?: VirtualClock) {
       });
       m.state(sagaStates.idle).on(START, {
         to: [sagaStates.reservingInventory],
-        handler: (event, { context }) => {
+        handler: (received, { context }) => {
           const current = context.get();
-          current.order = event.payload.order;
+          current.order = received.payload.order;
           context.set(current);
           return { state: sagaStates.reservingInventory };
         },

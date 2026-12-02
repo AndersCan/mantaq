@@ -469,7 +469,7 @@ describe("transition contract — type = behavior", () => {
       setup: (m) => {
         m.state(idle).on(clicked, { to: [active], handler: () => ({ state: active }) });
         // @ts-expect-error transition target must be a declared state
-        // suppressed: m.on(idle, { event: other, to: [alien], handler: () => ({ state: alien }) }); — transition target must be a declared state
+        // suppressed: m.state(idle).on(other, { to: [alien], handler: () => ({ state: alien }) }); — transition target must be a declared state
         m.state(idle).on(other, { to: [alien], handler: () => ({ state: alien }) });
       },
     });
@@ -480,7 +480,7 @@ describe("transition contract — type = behavior", () => {
       initial: idle,
       setup: (m) => {
         // @ts-expect-error emit id must be a declared output
-        // suppressed: m.on(idle, { event: clicked, handler: () => ({ emit: [{ type: "UNDE — emit id must be a declared output
+        // suppressed: m.state(idle).on(clicked, { handler: () => ({ emit: [{ type: "UNDE — emit id must be a declared output
         m.state(idle).on(clicked, { handler: () => ({ emit: [{ type: "UNDECLARED_OUT" }] }) });
       },
     });
@@ -511,8 +511,8 @@ describe("transition contract — type = behavior", () => {
             handler: () => ({ state: done }),
           });
         // @ts-expect-error without `to` the handler can only stay
-        // suppressed: m.onAny({ event: other, handler: () => ({ state: idle }) }) — without `to` the handler can only stay
-        m.any().on(other, { to: [idle], handler: () => ({ state: idle }) });
+        // suppressed: m.any().on(other, { handler: () => ({ state: idle }) }) — without `to` the handler can only stay
+        m.any().on(other, { handler: () => ({ state: idle }) });
       },
     });
     expect(actor.options.targets).toEqual({
@@ -927,5 +927,45 @@ describe("time only when given", () => {
     });
     expect(keys).not.toContain("clock");
     expect(keys).toContain("signal");
+  });
+
+  test("the chain rejects the old forms and the misuses the probe lists at compile time", () => {
+    // Never called: the old calls would throw at run time, so this only checks the types.
+    function build() {
+      const parked = state("parked")();
+      const working = state("working")<{ n: number }>();
+      const advance = event("advance")<{ k: string }>();
+      const halt = event("halt")();
+      const finished = event("finished")();
+      return Actor({
+        states: [parked, working],
+        inputs: [advance, halt],
+        internal: [finished],
+        initial: parked,
+        setup: (m) => {
+          m.state(parked).on(halt, {
+            to: [parked],
+            // @ts-expect-error state not in to
+            handler: () => ({ state: working.create({ n: 1 }) }),
+          });
+          // @ts-expect-error no effect on any
+          m.any().effect({ name: "x", fn: () => {} });
+          m.state(working).effect({
+            name: "y",
+            sends: [finished],
+            fn: ({ emit }) => {
+              // @ts-expect-error emit limited by sends
+              emit(advance.create({ k: "" }));
+            },
+          });
+          // @ts-expect-error unknown event
+          m.state(parked).on(event("zz")(), { handler: () => {} });
+          expectTypeOf(m).not.toHaveProperty("on");
+          expectTypeOf(m).not.toHaveProperty("onAny");
+          expectTypeOf(m).not.toHaveProperty("effect");
+        },
+      });
+    }
+    expectTypeOf(build).toBeFunction();
   });
 });

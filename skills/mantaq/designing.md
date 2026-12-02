@@ -54,8 +54,7 @@ Skip what is already there: `@mantaq/core` in package.json, `mantaqViz` in the v
          initial: waitingForAnswer,
          setup: (m) => {
            /** The invitee follows the link. */
-           m.on(waitingForAnswer, {
-             event: accept,
+           m.state(waitingForAnswer).on(accept, {
              to: [accepted],
              handler: () => {
                log("accepted");
@@ -89,18 +88,18 @@ Skip what is already there: `@mantaq/core` in package.json, `mantaqViz` in the v
          states: [waitingForAnswer, expired],
          initial: waitingForAnswer,
          setup: (m) => {
-           /** Nobody answered: the invite expires. */
-           m.on(waitingForAnswer, {
-             event: waitedTooLong,
-             to: [expired],
-             handler: () => ({ state: expired }),
-           });
-           /** Gives the invitee 15 minutes. */
-           m.effect(waitingForAnswer, {
-             name: "answerDeadline",
-             sends: [waitedTooLong],
-             fn: (input) => withTimeout(900_000, { input, event: () => waitedTooLong.create() }),
-           });
+           m.state(waitingForAnswer)
+             /** Nobody answered: the invite expires. */
+             .on(waitedTooLong, {
+               to: [expired],
+               handler: () => ({ state: expired }),
+             })
+             /** Gives the invitee 15 minutes. */
+             .effect({
+               name: "answerDeadline",
+               sends: [waitedTooLong],
+               fn: (input) => withTimeout(900_000, { input, event: () => waitedTooLong.create() }),
+             });
          },
        }),
    });
@@ -133,9 +132,9 @@ No live page in the repo: add `mantaqViz({ machines })` per the `@mantaq/inspect
 
 ## 4. Make the page readable without code
 
-- Every state, event, `m.on` / `m.onAny` and `m.effect` gets a one-sentence JSDoc in domain words.
+- Every state, event, `m.state(s).on`, `m.any().on` and `.effect` gets a one-sentence JSDoc in domain words.
 - Every handler declares `to`. Every effect declares `sends`.
-- One `m.on` per state, not an `onAny` that branches on state: the diagram cannot draw it.
+- One `m.state(s).on` per state, not an `m.any().on` that branches on state: the diagram cannot draw it.
 
 <!-- docs-check: skip -->
 
@@ -144,7 +143,7 @@ No live page in the repo: add `mantaqViz({ machines })` per the `@mantaq/inspect
 const waitingForAnswer = state("waitingForAnswer")();
 
 /** The invitee follows the link. */
-m.on(waitingForAnswer, { event: accept, to: [accepted], handler: () => ({ state: accepted }) });
+m.state(waitingForAnswer).on(accept, { to: [accepted], handler: () => ({ state: accepted }) });
 ```
 
 ## 5. Supported order, not a rule

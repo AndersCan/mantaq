@@ -413,24 +413,30 @@ const hop1 = event("HOP1")();
 const hop2 = event("HOP2")();
 
 test("a chain of three parts names each sender by the event it sent", () => {
-  const link = (input: typeof hop1 | typeof hop2, output: typeof hop2 | null) =>
-    Actor({
+  interface LinkOptions {
+    input: typeof hop1 | typeof hop2;
+    output?: typeof hop2;
+  }
+  function link(options: LinkOptions) {
+    const { input, output } = options;
+    return Actor({
       inputs: [input],
-      outputs: output === null ? [] : [output],
+      outputs: output === undefined ? [] : [output],
       states: [step1],
       initial: step1,
       setup: (m) => {
         m.state(step1).on(input, {
-          handler: () => (output === null ? {} : { emit: [output.create()] }),
+          handler: () => (output === undefined ? {} : { emit: [output.create()] }),
         });
       },
     });
+  }
   const driver = createDriver({
     id: "a",
     create: () => {
       const clock = VirtualClock();
-      const middle = link(hop1, hop2);
-      const last = link(hop2, null);
+      const middle = link({ input: hop1, output: hop2 });
+      const last = link({ input: hop2 });
       const root = Actor({
         inputs: [go],
         outputs: [hop1],
@@ -683,8 +689,13 @@ test("a part whose change makes app code send names that part", () => {
 /** Parts a (handles KICK: moves), b and c (handle PING), and a root that handles GO. */
 function trio(options: { onGo?: (parts: { b: AnyActor<unknown> }) => void } = {}) {
   const clock = VirtualClock();
-  const listener = (input: typeof ping | typeof kick, handler: () => object) =>
-    Actor({
+  interface ListenerOptions {
+    input: typeof ping | typeof kick;
+    handler: () => object;
+  }
+  function listener(settings: ListenerOptions) {
+    const { input, handler } = settings;
+    return Actor({
       inputs: [input],
       outputs: [],
       states: [idle, second],
@@ -694,9 +705,10 @@ function trio(options: { onGo?: (parts: { b: AnyActor<unknown> }) => void } = {}
         m.state(idle).on(input, { to: [second], handler });
       },
     });
-  const b = listener(ping, () => ({}));
-  const c = listener(ping, () => ({}));
-  const a = listener(kick, () => ({ state: second }));
+  }
+  const b = listener({ input: ping, handler: () => ({}) });
+  const c = listener({ input: ping, handler: () => ({}) });
+  const a = listener({ input: kick, handler: () => ({ state: second }) });
   const root = Actor({
     inputs: [go],
     outputs: [],

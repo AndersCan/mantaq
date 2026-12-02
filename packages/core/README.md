@@ -32,20 +32,20 @@ Run `npx vite` and open `http://localhost:5173/__mantaq/?machine=<id>`. The id i
 
 ## Quick Reference
 
-| Pattern         | Correct                                            | Anti-pattern                          |
-| --------------- | -------------------------------------------------- | ------------------------------------- |
-| Type context    | `const c: MyContext = {...}`, `context: c`         | `as` cast on the context value        |
-| Write context   | `const s = context.get(); s.x = y; context.set(s)` | mutate without `set()`                |
-| Type events     | `event("ID")<Payload>()`                           | untyped payloads                      |
-| Send events     | `actor.send(signInEvent.create(data))`             | raw `{ type: "ID", payload }` objects |
-| Transitions     | `m.on(state, { event, to: [next], handler })`      | returning a state not listed in `to`  |
-| Effect data     | Use state payload                                  | Depend on `event` in effect           |
-| Error handling  | Emit internal event                                | Throw in effect or transition         |
-| Internal events | Declare in `internal: [...]`                       | Put user events in internal           |
-| Timers          | `clock.setTimeout(ms, { cb, signal })`             | global `setTimeout`                   |
-| Regions         | Child outputs in parent `internal`                 | Forget to declare child outputs       |
-| Snapshot        | `snapshot()` carries path + context + payload      | Re-serialize context by hand          |
-| Any handler     | Universal events only (CANCEL)                     | State-specific logic in `onAny`       |
+| Pattern         | Correct                                             | Anti-pattern                          |
+| --------------- | --------------------------------------------------- | ------------------------------------- |
+| Type context    | `const c: MyContext = {...}`, `context: c`          | `as` cast on the context value        |
+| Write context   | `const s = context.get(); s.x = y; context.set(s)`  | mutate without `set()`                |
+| Type events     | `event("ID")<Payload>()`                            | untyped payloads                      |
+| Send events     | `actor.send(signInEvent.create(data))`              | raw `{ type: "ID", payload }` objects |
+| Transitions     | `m.state(state).on(event, { to: [next], handler })` | returning a state not listed in `to`  |
+| Effect data     | Use state payload                                   | Depend on `event` in effect           |
+| Error handling  | Emit internal event                                 | Throw in effect or transition         |
+| Internal events | Declare in `internal: [...]`                        | Put user events in internal           |
+| Timers          | `clock.setTimeout(ms, { cb, signal })`              | global `setTimeout`                   |
+| Regions         | Child outputs in parent `internal`                  | Forget to declare child outputs       |
+| Snapshot        | `snapshot()` carries path + context + payload       | Re-serialize context by hand          |
+| Any handler     | Universal events only (CANCEL)                      | State-specific logic in `m.any().on`  |
 
 ## Contents
 
@@ -88,13 +88,11 @@ const actor = Actor({
   states: [idle, active],
   initial: idle,
   setup: (m) => {
-    m.on(idle, {
-      event: toggle,
+    m.state(idle).on(toggle, {
       to: [active],
       handler: () => ({ state: active }),
     });
-    m.on(active, {
-      event: toggle,
+    m.state(active).on(toggle, {
       to: [idle],
       handler: () => ({ state: idle }),
     });
@@ -135,8 +133,7 @@ const actor = Actor({
   initial: idleState,
   context: initialContext,
   setup: (m) => {
-    m.on(idleState, {
-      event: signInEvent,
+    m.state(idleState).on(signInEvent, {
       to: [signingInState],
       handler: (event, { context }) => {
         // ✅ typed: context.get()/set() carry AuthContext
@@ -179,7 +176,7 @@ signOutEvent.create({ phoneNumber: "+1234567890" });
 signInEvent.create({ phone: 1 });
 ```
 
-Handlers receive the payload type: in `m.on(idleState, { event: signInEvent, handler: (event) => ... })`, `event.payload.phoneNumber` is a `string`.
+Handlers receive the payload type: in `m.state(idleState).on(signInEvent, { handler: (event) => ... })`, `event.payload.phoneNumber` is a `string`.
 
 **Anti-pattern. Sending raw objects instead of `.create()`.** `actor.send({ type: "SIGN_IN", payload })` has the right shape, but `signInEvent.is()` rejects it: `.create()` brands the event. Always send `ref.create(...)`.
 
@@ -205,26 +202,25 @@ const actor = Actor({
   initial: idleState,
   clock: VirtualClock(),
   setup: (m) => {
-    m.effect(loadingState, {
-      name: "fetchUrl",
-      sends: [doneEvent],
-      fn: ({ state, emit, clock, signal }) => {
-        // state.payload is typed to the state's declared payload: { url: string }
-        console.log("loading", state.payload.url);
-        clock.setTimeout(1000, { signal, cb: () => emit(doneEvent.create()) });
-      },
-    });
-    m.on(idleState, {
-      event: fetchEvent,
+    m.state(loadingState)
+      .effect({
+        name: "fetchUrl",
+        sends: [doneEvent],
+        fn: ({ state, emit, clock, signal }) => {
+          // state.payload is typed to the state's declared payload: { url: string }
+          console.log("loading", state.payload.url);
+          clock.setTimeout(1000, { signal, cb: () => emit(doneEvent.create()) });
+        },
+      })
+      .on(doneEvent, {
+        to: [loadedState],
+        handler: () => ({ state: loadedState }),
+      });
+    m.state(idleState).on(fetchEvent, {
       to: [loadingState],
       handler: (event) => ({
         state: loadingState.create({ url: event.payload.url }),
       }),
-    });
-    m.on(loadingState, {
-      event: doneEvent,
-      to: [loadedState],
-      handler: () => ({ state: loadedState }),
     });
   },
 });
@@ -257,19 +253,19 @@ const actor = Actor({
   initial: idleState,
   clock: VirtualClock(),
   setup: (m) => {
-    m.effect(idleState, {
-      name: "scheduleTick",
-      sends: [tickEvent],
-      fn: ({ emit, clock, signal }) => {
-        clock.setTimeout(1000, { signal, cb: () => emit(tickEvent.create()) }); // internal queue
-      },
-    });
-    m.on(idleState, {
-      event: connectEvent,
-      to: [connectedState],
-      handler: () => ({ state: connectedState }),
-    });
-    m.on(idleState, { event: tickEvent, handler: () => ({}) }); // stays in idle
+    m.state(idleState)
+      .effect({
+        name: "scheduleTick",
+        sends: [tickEvent],
+        fn: ({ emit, clock, signal }) => {
+          clock.setTimeout(1000, { signal, cb: () => emit(tickEvent.create()) }); // internal queue
+        },
+      })
+      .on(connectEvent, {
+        to: [connectedState],
+        handler: () => ({ state: connectedState }),
+      })
+      .on(tickEvent, { handler: () => ({}) }); // stays in idle
   },
 });
 
@@ -309,42 +305,40 @@ export const worker = machine("worker", {
       context: initialContext,
       clock,
       setup: (m) => {
-        m.effect(workingState, {
-          name: "attemptWork",
-          sends: [doneEvent, failedEvent],
-          fn: ({ signal, context, emit, clock }) => {
-            const { retryCount, maxRetries } = context.get();
-            if (retryCount >= maxRetries) {
-              emit(failedEvent.create({ error: "Max retries exceeded" }));
-              return;
-            }
-            // ✅ signal clears the timer when the state exits
-            clock.setTimeout(2000, {
-              signal,
-              cb: () => emit(doneEvent.create()),
-            });
-          },
-        });
-        m.on(idleState, {
-          event: startEvent,
+        m.state(idleState).on(startEvent, {
           to: [workingState],
           handler: () => ({ state: workingState }),
         });
-        m.on(workingState, {
-          event: doneEvent,
-          to: [doneState],
-          handler: () => ({ state: doneState }),
-        });
-        m.on(workingState, {
-          event: failedEvent,
-          to: [errorState],
-          handler: (_event, { context }) => {
-            const s = context.get();
-            s.retryCount += 1;
-            context.set(s);
-            return { state: errorState };
-          },
-        });
+        m.state(workingState)
+          .effect({
+            name: "attemptWork",
+            sends: [doneEvent, failedEvent],
+            fn: ({ signal, context, emit, clock }) => {
+              const { retryCount, maxRetries } = context.get();
+              if (retryCount >= maxRetries) {
+                emit(failedEvent.create({ error: "Max retries exceeded" }));
+                return;
+              }
+              // ✅ signal clears the timer when the state exits
+              clock.setTimeout(2000, {
+                signal,
+                cb: () => emit(doneEvent.create()),
+              });
+            },
+          })
+          .on(doneEvent, {
+            to: [doneState],
+            handler: () => ({ state: doneState }),
+          })
+          .on(failedEvent, {
+            to: [errorState],
+            handler: (_event, { context }) => {
+              const s = context.get();
+              s.retryCount += 1;
+              context.set(s);
+              return { state: errorState };
+            },
+          });
       },
     });
   },
@@ -400,8 +394,7 @@ const healthMonitor = Actor({
   states: [unknownState, healthyState, degradedState],
   initial: unknownState,
   setup: (m) => {
-    m.on(unknownState, {
-      event: healthCheck,
+    m.state(unknownState).on(healthCheck, {
       to: [healthyState, degradedState],
       handler: (event) =>
         event.payload.healthy
@@ -421,13 +414,11 @@ const manager = Actor({
   initial: disconnectedState,
   regions: { health: healthMonitor }, // child named "health"
   setup: (m) => {
-    m.on(disconnectedState, {
-      event: connectEvent,
+    m.state(disconnectedState).on(connectEvent, {
       to: [connectedState],
       handler: () => ({ state: connectedState }),
     });
-    m.on(connectedState, {
-      event: degraded,
+    m.state(connectedState).on(degraded, {
       to: [disconnectedState],
       handler: () => ({ state: disconnectedState }),
     });
@@ -483,36 +474,35 @@ Actor({
   initial: workingState,
   clock: VirtualClock(),
   setup: (m) => {
-    m.effect(workingState, {
-      name: "runRiskyOperation",
-      sends: [doneEvent, failedEvent],
-      fn: ({ signal, emit, clock }) => {
-        clock.setTimeout(100, {
-          signal,
-          cb: () => {
-            try {
-              riskyOperation();
-              emit(doneEvent.create());
-            } catch (err) {
-              // ✅ emit the error as an internal event; a transition handles it
-              emit(failedEvent.create({ error: String(err) }));
-            }
-          },
-        });
-      },
-    });
-    m.on(workingState, {
-      event: doneEvent,
-      to: [doneState],
-      handler: () => ({ state: doneState }),
-    });
-    m.on(workingState, {
-      event: failedEvent,
-      to: [errorState],
-      handler: (event) => ({
-        state: errorState.create({ error: event.payload.error }),
-      }),
-    });
+    m.state(workingState)
+      .effect({
+        name: "runRiskyOperation",
+        sends: [doneEvent, failedEvent],
+        fn: ({ signal, emit, clock }) => {
+          clock.setTimeout(100, {
+            signal,
+            cb: () => {
+              try {
+                riskyOperation();
+                emit(doneEvent.create());
+              } catch (err) {
+                // ✅ emit the error as an internal event; a transition handles it
+                emit(failedEvent.create({ error: String(err) }));
+              }
+            },
+          });
+        },
+      })
+      .on(doneEvent, {
+        to: [doneState],
+        handler: () => ({ state: doneState }),
+      })
+      .on(failedEvent, {
+        to: [errorState],
+        handler: (event) => ({
+          state: errorState.create({ error: event.payload.error }),
+        }),
+      });
   },
 });
 ```
@@ -569,7 +559,7 @@ export function bind<
 
 ### Any Handler
 
-Use `onAny` to intercept an event in every state. Useful for universal cancel, cleanup, or logging. A state's own `m.on` for the same event runs first; `onAny` then runs too, and may move the actor only if the state's handler stayed.
+Use `m.any().on` to intercept an event in every state. Useful for universal cancel, cleanup, or logging. A state's own `m.state(s).on` for the same event runs first; `m.any().on` then runs too, and may move the actor only if the state's handler stayed.
 
 ```ts
 import { Actor, state, event } from "@mantaq/core";
@@ -589,8 +579,7 @@ Actor({
   context: initialContext,
   setup: (m) => {
     // CANCEL works from any state
-    m.onAny({
-      event: cancelEvent,
+    m.any().on(cancelEvent, {
       to: [cancelledState],
       handler: (_event, { context }) => {
         const s = context.get();
@@ -599,8 +588,7 @@ Actor({
         return { state: cancelledState };
       },
     });
-    m.on(idleState, {
-      event: startEvent,
+    m.state(idleState).on(startEvent, {
       to: [runningState],
       handler: () => ({ state: runningState }),
     });
@@ -608,7 +596,7 @@ Actor({
 });
 ```
 
-**Anti-pattern. Using `onAny` for everything.** State-specific logic (submitting a form step) belongs in `m.on(thatState, ...)`. In `onAny` it runs in states where it makes no sense, and the diagram can only draw it as "from any state".
+**Anti-pattern. Using `m.any()` for everything.** State-specific logic (submitting a form step) belongs in `m.state(thatState).on(...)`. In `m.any().on` it runs in states where it makes no sense, and the diagram can only draw it as "from any state".
 
 ### Testing with VirtualClock
 
@@ -633,18 +621,18 @@ const actor = Actor({
   initial: idle,
   clock,
   setup: (m) => {
-    m.effect(idle, {
-      name: "armIdleTimeout",
-      sends: [timer],
-      fn: ({ emit, clock, signal }) => {
-        clock.setTimeout(5000, { signal, cb: () => emit(timer.create()) });
-      },
-    });
-    m.on(idle, {
-      event: timer,
-      to: [timedOut],
-      handler: () => ({ state: timedOut }),
-    });
+    m.state(idle)
+      .effect({
+        name: "armIdleTimeout",
+        sends: [timer],
+        fn: ({ emit, clock, signal }) => {
+          clock.setTimeout(5000, { signal, cb: () => emit(timer.create()) });
+        },
+      })
+      .on(timer, {
+        to: [timedOut],
+        handler: () => ({ state: timedOut }),
+      });
   },
 });
 
@@ -678,23 +666,22 @@ const actor = Actor({
   initial: loading,
   clock,
   setup: (m) => {
-    m.effect(loading, {
-      name: "scheduleWork",
-      sends: [done],
-      fn: ({ signal, clock, emit }) => {
-        clock.setTimeout(5000, { signal, cb: () => emit(done.create()) });
-      },
-    });
-    m.on(loading, {
-      event: cancel,
-      to: [success],
-      handler: () => ({ state: success }),
-    });
-    m.on(loading, {
-      event: done,
-      to: [success],
-      handler: () => ({ state: success }),
-    });
+    m.state(loading)
+      .effect({
+        name: "scheduleWork",
+        sends: [done],
+        fn: ({ signal, clock, emit }) => {
+          clock.setTimeout(5000, { signal, cb: () => emit(done.create()) });
+        },
+      })
+      .on(cancel, {
+        to: [success],
+        handler: () => ({ state: success }),
+      })
+      .on(done, {
+        to: [success],
+        handler: () => ({ state: success }),
+      });
   },
 });
 
@@ -724,20 +711,20 @@ Actor({
   initial: active,
   clock,
   setup: (m) => {
-    m.effect(active, {
-      name: "startTicker",
-      sends: [tick],
-      fn: ({ emit, clock, signal }) => {
-        clock.setInterval(1000, { signal, cb: () => emit(tick.create()) });
-      },
-    });
-    m.on(active, {
-      event: tick,
-      handler: () => {
-        count++;
-        return {};
-      },
-    });
+    m.state(active)
+      .effect({
+        name: "startTicker",
+        sends: [tick],
+        fn: ({ emit, clock, signal }) => {
+          clock.setInterval(1000, { signal, cb: () => emit(tick.create()) });
+        },
+      })
+      .on(tick, {
+        handler: () => {
+          count++;
+          return {};
+        },
+      });
   },
 });
 

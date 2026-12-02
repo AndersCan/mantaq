@@ -25,7 +25,7 @@ const meal = new Actor({
   states: [hungry, full],
   initial: hungry,
   setup: (m) => {
-    m.on(hungry, { event: eat, to: [full], handler: () => ({ state: full }) });
+    m.state(hungry).on(eat, { to: [full], handler: () => ({ state: full }) });
   },
 });
 
@@ -184,29 +184,27 @@ Type-safe registrar passed to `setup`. Targets validate against declared states,
 
 ```ts
 setup: (m) => {
-  m.on(basicInfo, {
-    event: submitBasicInfo,
+  m.state(basicInfo).on(submitBasicInfo, {
     to: [payment],
     handler: () => ({ state: payment }),
   });
-  m.onAny({
-    event: back,
+  m.any().on(back, {
     to: [basicInfo],
     handler: () => ({ state: basicInfo }),
   });
-  m.effect(payment, { name: "chargePayment", fn: ({ signal, emit }) => {} });
+  m.state(payment).effect({ name: "chargePayment", fn: ({ signal, emit }) => {} });
 };
 ```
 
-| Method                              | Signature                                     | What                    |
-| ----------------------------------- | --------------------------------------------- | ----------------------- |
-| `on(state, { event, to, handler })` | `(stateRef, { event, to?, handler }) => this` | Transition for one pair |
-| `onAny({ event, to, handler })`     | `({ event, to?, handler }) => this`           | Handler in every state  |
-| `effect(state, { name, fn })`       | `(stateRef, { name, fn }) => this`            | Run `fn` on state entry |
+| Method                                | Signature                                                                | What                    |
+| ------------------------------------- | ------------------------------------------------------------------------ | ----------------------- |
+| `state(s).on(event, { to, handler })` | `(stateRef) => StateBuilder`, then `on(event, { to?, handler }) => this` | Transition for one pair |
+| `any().on(event, { to, handler })`    | `() => AnyStateBuilder`, then `on(event, { to?, handler }) => this`      | Handler in every state  |
+| `state(s).effect({ name, fn })`       | `(stateRef) => StateBuilder`, then `effect({ name, fn }) => this`        | Run `fn` on state entry |
 
 Handler return: `{ state?; payload?; emit? }` or `{}` to stay in place. `state` must be listed in `to`; omit `to` when the handler only stays. `to` is what the builder records, so diagrams show every transition without running handlers.
 
-Handlers are called as `(event, { context, actor, state })`. `state` is `{ name, payload }` for the current state: in `on(s, ...)` the payload is typed from `s`; in `onAny` it is a union you narrow on `state.name`. Inside handlers `state.payload` is the typed read; `actor.snapshot()` is for readers outside the machine.
+Handlers are called as `(event, { context, actor, state })`. `state` is `{ name, payload }` for the current state: in `state(s).on(...)` the payload is typed from `s`; in `any().on(...)` it is a union you narrow on `state.name`. Inside handlers `state.payload` is the typed read; `actor.snapshot()` is for readers outside the machine.
 
 Effects run on every state entry. Each takes a required camelCase `name`;
 executed effects are recorded in history as `{ stateName, effectName }`, and

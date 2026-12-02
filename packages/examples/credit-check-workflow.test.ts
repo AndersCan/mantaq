@@ -187,9 +187,9 @@ function createCreditCheckActor(options: { clock?: VirtualClock; random?: () => 
       m.any().on(cancelEvent, { to: [idleState], handler: () => ({ state: idleState }) });
       m.state(idleState).on(startOrderEvent, {
         to: [checkingCreditState],
-        handler: (event, { context }) => {
+        handler: (received, { context }) => {
           const current = context.get();
-          current.order = event.payload.order;
+          current.order = received.payload.order;
           context.set(current);
           return { state: checkingCreditState };
         },
