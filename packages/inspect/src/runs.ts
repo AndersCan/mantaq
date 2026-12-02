@@ -2,11 +2,8 @@ import type { VizJson, VizRun, VizStep } from "@mantaq/viz";
 import { Either } from "@mantaq/utils";
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { actorMapsOf } from "./maps.ts";
-import type { ActorMapLike } from "./maps.ts";
-import { applyStep, eventCatalog, otherActorsOf, targetOf } from "./fuzz/run.ts";
+import { replaySteps } from "./replay.ts";
 import type { FuzzTarget } from "./fuzz/run.ts";
-import type { AnyActor } from "@mantaq/core";
 
 /** Between the run name and the reason in a drop warning. */
 export const RUN_DROPPED = " dropped: ";
@@ -22,70 +19,6 @@ export type RecordedRuns = Record<string, RecordedRun[]>;
 /** Name of the folder, next to the test files, that holds recorded runs. */
 const RUNS_DIR = "__runs__";
 
-function dropOne(list: string[], item: string): boolean {
-  const at = list.indexOf(item);
-  if (at < 0) return false;
-  list.splice(at, 1);
-  return true;
-}
-
-/** Why a step cannot be replayed (unknown region or event), or null. */
-function stepProblem(
-  root: AnyActor<unknown>,
-  step: VizStep,
-  parts: {
-    maps: Readonly<Record<string, ActorMapLike>>;
-    actors: Readonly<Record<string, AnyActor<unknown>>>;
-  },
-): string | null {
-  const { maps, actors } = parts;
-  if (step.kind !== "event") return null;
-  const ref = step.actor;
-  if (ref !== undefined && "map" in ref && maps[ref.map] === undefined) {
-    return `unknown actor map "${ref.map}"`;
-  }
-  // A map child may not exist yet while the steps are only being checked.
-  if (ref !== undefined && "map" in ref) return null;
-  const target = targetOf(root, ref, maps, actors);
-  if (target === undefined) return `unknown region "${ref?.region}"`;
-  const catalog = eventCatalog(target);
-  if (catalog.inputs.includes(step.event) || catalog.internal.includes(step.event)) return null;
-  return ref === undefined
-    ? `unknown event "${step.event}"`
-    : `unknown event "${step.event}" in region ${ref.region}`;
-}
-
-function release(
-  actor: AnyActor<unknown>,
-  parts: {
-    maps: Readonly<Record<string, ActorMapLike>>;
-    actors: Readonly<Record<string, AnyActor<unknown>>>;
-  },
-): void {
-  for (const map of Object.values(parts.maps)) map.dispose();
-  for (const part of Object.values(parts.actors)) part.dispose();
-  actor.dispose();
-}
-
-/** Every event type the root handles, and `<name>\0<type>` for each other machine, as it happens. */
-function producedBy(
-  actor: AnyActor<unknown>,
-  actors: Readonly<Record<string, AnyActor<unknown>>>,
-): string[] {
-  const produced: string[] = [];
-  actor.on("transition", { fn: ({ event }) => void produced.push(event.type) });
-  for (const [name, part] of Object.entries(actors)) {
-    part.on("transition", { fn: ({ event }) => void produced.push(`${name}\u0000${event.type}`) });
-  }
-  return produced;
-}
-
-/** The `produced` key of a step on another machine the factory returned, or "" (never produced). */
-function partKey(step: VizStep): string {
-  if (step.kind !== "event" || step.actor === undefined || !("region" in step.actor)) return "";
-  return `${step.actor.region}\u0000${step.event}`;
-}
-
 /**
  * Replay a raw recording on a fresh actor and keep only the steps that cannot
  * be reproduced: an internal event the replay already produced (a timer after
@@ -94,37 +27,32 @@ function partKey(step: VizStep): string {
  * test did.
  */
 export function normalizeRun(target: FuzzTarget, run: RecordedRun): Either<string, VizStep[]> {
-  const { actor, clock, made } = target.create();
-  const maps = actorMapsOf(made).maps;
-  const actors = otherActorsOf(made, actor);
-  const internal = new Set(eventCatalog(actor).internal);
-  const produced = producedBy(actor, actors);
-  for (const step of run.steps) {
-    const problem = stepProblem(actor, step, { maps, actors });
-    if (problem !== null) {
-      release(actor, { maps, actors });
-      return Either.left(problem);
-    }
-  }
-  const kept: VizStep[] = [];
-  for (const step of run.steps) {
-    const root = step.kind === "event" && step.actor === undefined;
-    if (root && internal.has(step.event) && dropOne(produced, step.event)) continue;
-    const part = partKey(step);
-    if (dropOne(produced, part)) continue;
-    produced.length = 0;
-    applyStep(actor, { step, clock, internal, maps, actors });
-    if (root && internal.has(step.event)) dropOne(produced, step.event);
-    dropOne(produced, part);
-    kept.push(step);
-  }
-  const ended = actor.state.name;
-  release(actor, { maps, actors });
-  return ended === run.end
-    ? Either.right(kept)
+  const replayed = replaySteps(target, { steps: run.steps, effectMode: "real" });
+  if (Either.isLeft(replayed)) return replayed;
+  const { steps, end } = replayed[1];
+  return end === run.end
+    ? Either.right(steps)
     : Either.left(
-        `replays to ${ended}, the test ended in ${run.end}. The page builds the actor with only a VirtualClock; a test that passes other options can end elsewhere. Build this test's actor with only the clock, or give the factory defaults that act like those options.`,
+        `replays to ${end}, the test ended in ${run.end}. The page builds the actor with only a VirtualClock; a test that passes other options can end elsewhere. Build this test's actor with only the clock, or give the factory defaults that act like those options.`,
       );
+}
+
+/** A recording and the steps `normalizeRun` kept of it. */
+interface HeldInput {
+  run: RecordedRun;
+  ran: VizStep[];
+}
+
+/**
+ * The steps a page that holds effects plays: `ran` (the list `normalizeRun`
+ * made) unless it dropped something and a held replay of the recording still
+ * ends where the test did.
+ */
+export function heldSteps(target: FuzzTarget, input: HeldInput): VizStep[] {
+  const { run, ran } = input;
+  if (ran.length === run.steps.length) return ran;
+  const held = replaySteps(target, { steps: run.steps, effectMode: "held" });
+  return Either.isRight(held) && held[1].end === run.end ? held[1].steps : ran;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

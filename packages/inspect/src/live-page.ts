@@ -7,6 +7,7 @@
 import { mountViewer, showIssues } from "@mantaq/viz/viewer";
 import type { VizDocument, VizDriver, VizOutputRoutes } from "@mantaq/viz";
 import { createDriver } from "./drive.ts";
+import { replaySteps } from "./replay.ts";
 import { Either } from "@mantaq/utils";
 import type { FuzzTarget } from "./fuzz/run.ts";
 import { linkOptions } from "@mantaq/viz/page";
@@ -26,6 +27,32 @@ export type LiveTargets = Readonly<Record<string, FuzzTarget["create"]>>;
 function only(viz: VizDocument, machine: string | null): VizDocument {
   const chosen = viz.machines.find((each) => each.id === machine) ?? viz.machines[0];
   return { ...viz, machines: chosen === undefined ? [] : [chosen] };
+}
+
+/** Settings for `runWithEffects`. */
+interface RealRun {
+  create: FuzzTarget["create"] | undefined;
+  effectMode: "held" | "real" | undefined;
+  /** Name of the run the viewer opens. */
+  run: string | undefined;
+}
+
+/** `viz` with the opened run cleaned the way a page that runs effects plays it: what a running effect sends is not played twice. */
+function runWithEffects(viz: VizDocument, options: RealRun): VizDocument {
+  const machine = viz.machines[0];
+  const { create } = options;
+  if (create === undefined || options.effectMode !== "real") return viz;
+  const found = machine?.runs?.find((each) => each.name === options.run);
+  if (machine === undefined || found === undefined) return viz;
+  const replayed = replaySteps(
+    { id: machine.id, create },
+    { steps: found.steps, effectMode: "real" },
+  );
+  if (Either.isLeft(replayed)) return viz;
+  const runs = (machine.runs ?? []).map((each) =>
+    each === found ? { ...each, steps: replayed[1].steps } : each,
+  );
+  return { ...viz, machines: [{ ...machine, runs }] };
 }
 
 /**
@@ -172,9 +199,11 @@ export function mountDriven(
   }
   const viz = parsed[1];
   const options = ownWalk(root, viz);
-  const shown = only(viz, options.machine ?? null);
-  const id = shown.machines[0]?.id ?? "";
+  const chosen = only(viz, options.machine ?? null);
+  const id = chosen.machines[0]?.id ?? "";
   const create = liveCreate(context.targets, id);
+  const opened = options.run ?? pageRun(context.run, options).run;
+  const shown = runWithEffects(chosen, { create, effectMode: context.effectMode, run: opened });
   function select(machine: string): void {
     walked.set(root, { machine, steps: [], payloads: [], focus: [] });
     mountDriven(root, context);

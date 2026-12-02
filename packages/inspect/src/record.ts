@@ -7,7 +7,7 @@ import { basename, dirname, join } from "node:path";
 import { afterEach, expect } from "vite-plus/test";
 import { isActor, messageOf, otherActorsOf } from "./fuzz/run.ts";
 import type { FuzzTarget } from "./fuzz/run.ts";
-import { RUN_DROPPED, normalizeRun } from "./runs.ts";
+import { heldSteps, normalizeRun, RUN_DROPPED } from "./runs.ts";
 
 interface Recorded {
   name: string;
@@ -139,13 +139,15 @@ function boardLine(each: Pending): string {
       each.steps,
     ),
   };
-  const replayed =
-    each.problem === "" ? Either.from(() => normalizeRun(pageTarget(each), run)) : undefined;
+  const target = pageTarget(each);
+  const replayed = each.problem === "" ? Either.from(() => normalizeRun(target, run)) : undefined;
   if (replayed === undefined || Either.isLeft(replayed) || Either.isLeft(replayed[1])) {
     return "on the board: not shown";
   }
   const query = new URLSearchParams({ machine: each.id });
-  for (const step of replayed[1][1]) query.append("step", stepText(step));
+  for (const step of heldSteps(target, { run, ran: replayed[1][1] })) {
+    query.append("step", stepText(step));
+  }
   return `on the board: ?${query}`;
 }
 
