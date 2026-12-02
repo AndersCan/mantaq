@@ -385,13 +385,18 @@ describe("recordRuns plays the page's walk with effects held", () => {
       factory: "rememberedAsk",
     });
     const result = run(dir, { GITHUB_ACTIONS: "" });
-    expect(result.ok).toBe(false);
     const line = result.output.split("\n").find((each) => each.includes("recordRuns: run"));
-    expect(line?.slice(line.indexOf("recordRuns:"))).toBe(
-      'recordRuns: run "declines" plays to sending on its board page, the test ended in declined. The page never runs an effect body: keep what a later step reads in context or a state payload, written by a handler, never in a variable an effect fills.',
-    );
     const text = readFileSync(file, "utf8");
-    expect(text.includes('"closes"') && !text.includes('"declines"')).toBe(true);
+    expect({
+      ok: result.ok,
+      message: line?.slice(line.indexOf("recordRuns:")),
+      recordsOnlyCloses: text.includes('"closes"') && !text.includes('"declines"'),
+    }).toEqual({
+      ok: false,
+      message:
+        'recordRuns: run "declines" plays to sending on its board page, the test ended in declined. The page never runs an effect body: keep what a later step reads in context or a state payload, written by a handler, never in a variable an effect fills.',
+      recordsOnlyCloses: true,
+    });
   });
 
   test("the same walk with the code in context is recorded", () => {
