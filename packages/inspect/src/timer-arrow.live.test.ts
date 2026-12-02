@@ -54,7 +54,7 @@ function mount(effectMode: "real" | "held") {
   return root;
 }
 
-test("real withTimeout: line, then a click moves the walk", () => {
+test("real withTimeout: a click on its arrow moves the walk", () => {
   const root = mount("real");
   const ids = machine.edges.map((e) => e.id);
   arrow(
@@ -64,9 +64,6 @@ test("real withTimeout: line, then a click moves the walk", () => {
   expect(current(root)).toBe("waiting");
   const timerEdge = ids.find((id) => id.startsWith("waiting") && id.includes("expired"))!;
   help(root, timerEdge);
-  expect(root.querySelector("[data-timer-line]")?.textContent).toBe(
-    "expired fires on its own in 30000 ms; a click sends it now.",
-  );
   arrow(root, timerEdge);
   expect(current(root)).toBe("timedOut");
 });

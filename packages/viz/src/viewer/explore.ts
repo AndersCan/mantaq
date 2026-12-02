@@ -71,7 +71,7 @@ export function childWhoText(machine: VizMachine, ref: ChildRef): string {
 }
 
 /** The clock starts at 0 and only `advance` steps move it. */
-export function elapsed(steps: ReadonlyArray<VizStep>): number {
+function elapsed(steps: ReadonlyArray<VizStep>): number {
   return steps.reduce((sum, step) => sum + (step.kind === "advance" ? step.ms : 0), 0);
 }
 
@@ -230,11 +230,28 @@ function outputRows(
   });
 }
 
-function notRunLine(doc: Document, step: VizLiveStep): HTMLElement {
-  return html(doc, "p", { "data-live-not-run": "" }, [
-    "Not run here: ",
-    ...step.effects.flatMap((name, index) => [index === 0 ? "" : "; ", code(doc, name)]),
-  ]);
+/** The held effects still waiting in the current state, each with the arrows that answer it: "A", "A or B", "A, B or C", each with its length when the source gives one. */
+function waitingSection(doc: Document, options: LivePartsOptions): HTMLElement[] {
+  const { machine, live } = options;
+  const { state } = live;
+  if (state.waiting.length === 0) return [];
+  const current = machine.states.find((each) => each.id === state.state);
+  const moves = movesFrom(machine, state.state);
+  const rows = [...new Set(state.waiting)].map((name) => {
+    const effect = current?.effects.find((each) => each.name === name);
+    const timeouts = effect?.timeouts ?? [];
+    const events = [...new Set([...(effect?.sends ?? []), ...timeouts.map((each) => each.event)])];
+    const answers = events.filter((event) => moves.some((move) => move.edge.event === event));
+    const first = [code(doc, name), " waits, not run on this page."];
+    const listed = answers.flatMap((event, index) => {
+      const ms = timeouts.find((each) => each.event === event)?.ms;
+      const separator = index === 0 ? "" : index === answers.length - 1 ? " or " : ", ";
+      return [separator, code(doc, event), ms === undefined ? "" : ` (after ${ms} ms)`];
+    });
+    const text = answers.length === 0 ? first : [...first, " Click its answer: ", ...listed, "."];
+    return html(doc, "li", { "data-waiting": name }, text);
+  });
+  return [html(doc, "ul", { "data-group": "waiting" }, rows)];
 }
 
 /** "kitchen sent " when a part is known to have sent it; "" is the machine itself. */
@@ -278,18 +295,15 @@ function stepItem(
     step: VizStep;
     own: VizLiveStep | null;
     rows: ReadonlyArray<VizLiveStep>;
-    held: boolean;
     routes: VizOutputRoutes | undefined;
   },
 ): HTMLElement {
   const { machine, step, own, rows, routes } = context;
   const newest = context.index === context.total - 1;
   const taken = new Set(rows.filter((entry) => entry.message).map((entry) => entry.event));
-  const notRun = newest && context.held;
   const extras = (entry: VizLiveStep) => [
     errorLine(doc, entry),
     ...outputRows(doc, { machine, step: entry, taken, routes }),
-    notRun && entry.effects.length > 0 ? notRunLine(doc, entry) : null,
   ];
   const ignored = own?.outcome === "ignored";
   const head = step.kind === "advance" ? null : own;
@@ -321,13 +335,12 @@ function runList(
 ): HTMLElement {
   const { state, routes, lasts } = live;
   const total = state.steps.length;
-  const held = state.effectMode === "held";
   const items = state.steps.map((step, index) => {
     const own = lasts[index] ?? null;
     const after = index === total - 1 ? state.after : (live.afters?.[index] ?? []);
     // An advance's own entry is the first move its timer caused: it reads as a row.
     const rows = step.kind === "advance" && own !== null ? [own, ...after] : after;
-    return stepItem(doc, { machine, index, total, step, own, rows, held, routes });
+    return stepItem(doc, { machine, index, total, step, own, rows, routes });
   });
   // A driver that threw reports an entry that no step of the walk owns.
   return html(doc, "div", { class: "explore-live" }, [
@@ -366,6 +379,7 @@ function liveParts(doc: Document, options: LivePartsOptions): Array<HTMLElement 
   return [
     runList(doc, machine, live),
     ...childrenSections(doc, machine, moves),
+    ...(final ? [] : waitingSection(doc, { machine, live, final })),
     final ? null : timersSection(doc, { state, send: live.send }),
   ];
 }

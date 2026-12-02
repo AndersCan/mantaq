@@ -102,7 +102,7 @@ export function holdEffects(actor: AnyActor<unknown>, held: HeldEffect[]): void 
 }
 
 export interface DriverOptions {
-  /** `held` (default): effect bodies do not run and the viewer asks what they report; first-state effects still run, because core runs them while the actor is built. `real`: they run. */
+  /** `held` (default): effect bodies do not run and the Step tab names each waiting effect and the arrows that answer it; first-state effects still run, because core runs them while the actor is built. `real`: they run. */
   effectMode?: "held" | "real";
 }
 

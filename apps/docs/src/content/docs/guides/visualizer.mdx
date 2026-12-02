@@ -27,7 +27,7 @@ In an actor map the diagram shows the child machine once. Live, each child is a 
 
 The selected arrow's Details has a send form when the arrow leaves the state the walk is in, also when a guard blocks it: one box per payload field and a **Send** button. The boxes hold the values that a click sends: the values last sent, else the examples. A change stays for every later send of that event. The lock on a blocked arrow is worked out with the same values. If the arrow can't be sent, one line says why. After a send, Details say what was sent, with its values, and where it went. A link with `?payload=` opens with the changed values, and old `?value=` links still open with their values. An arrow responds wherever its line is clicked, dashed and dotted ones included.
 
-Effects do not run on the live page: the answers of `submitting` (`paymentOk`, `paymentFail`, `paymentTimeout`) are the arrows out of it. The initial state's effects run while the machine is built.
+Effects do not run on the live page. The Step tab names each effect that waits and the arrows that answer it: in `submitting`, `paymentOk`, `paymentFail` or `paymentTimeout` (after 800 ms). The initial state's effects run while the machine is built.
 
 A final state ends the walk. **Back** and **Reset** undo steps. `?machine=checkout&run=<name>` opens a recorded run by name; use it for links in docs and issues. The viewer does not write the walk to the address, so a reload opens the page as its link says: a plain link opens the walk at its start.
 
