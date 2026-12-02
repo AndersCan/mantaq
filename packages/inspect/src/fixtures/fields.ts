@@ -38,9 +38,10 @@ export const fields = machine("fields", {
       clock,
       context: initialContext,
       setup: (m) => {
-        m.on(idle, { event: choose, handler: () => ({}) });
-        m.on(idle, { event: submit, to: [done], handler: () => ({ state: done }) });
-        m.on(idle, { event: touch, handler: () => ({}) });
+        m.state(idle)
+          .on(choose, { handler: () => ({}) })
+          .on(submit, { to: [done], handler: () => ({ state: done }) })
+          .on(touch, { handler: () => ({}) });
       },
     });
   },

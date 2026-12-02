@@ -41,7 +41,7 @@ const actor = Actor({
   states: [idle, running],
   initial: idle,
   setup: (m) => {
-    m.on(idle, { event: start, to: [running], handler: () => ({ state: running }) });
+    m.state(idle).on(start, { to: [running], handler: () => ({ state: running }) });
   },
 });
 

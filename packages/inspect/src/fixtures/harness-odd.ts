@@ -13,25 +13,24 @@ export const odd = machine("odd", {
       initial: idle,
       clock,
       setup: (m) => {
-        m.on(idle, {
-          event: noisy,
-          handler: () => {
-            console.error("harness-noise");
-            return {};
-          },
-        });
-        m.on(idle, {
-          event: crash,
-          handler: () => {
-            if (typeof document === "undefined") {
+        m.state(idle)
+          .on(noisy, {
+            handler: () => {
+              console.error("harness-noise");
               return {};
-            }
-            setTimeout(() => {
-              throw new Error("harness-crash");
-            }, 0);
-            return {};
-          },
-        });
+            },
+          })
+          .on(crash, {
+            handler: () => {
+              if (typeof document === "undefined") {
+                return {};
+              }
+              setTimeout(() => {
+                throw new Error("harness-crash");
+              }, 0);
+              return {};
+            },
+          });
       },
     });
   },

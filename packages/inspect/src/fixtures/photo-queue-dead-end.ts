@@ -20,8 +20,7 @@ function createPhoto(clock: Clock) {
     states: [sendingPhoto, pausedPhoto],
     initial: sendingPhoto,
     setup: (m) => {
-      m.on(sendingPhoto, {
-        event: uploadPaused,
+      m.state(sendingPhoto).on(uploadPaused, {
         to: [pausedPhoto],
         handler: () => ({ state: pausedPhoto }),
       });
@@ -39,8 +38,7 @@ export const photoQueueDeadEnd = machine("photoQueueDeadEnd", {
       states: [open],
       initial: open,
       setup: (m) => {
-        m.on(open, {
-          event: photoAdded,
+        m.state(open).on(photoAdded, {
           handler: (added) => {
             photos.ensure(added.payload.photoId);
             return {};

@@ -101,103 +101,101 @@ export const checkoutMachine = machine("checkout", {
       clock,
       context: initialContext,
       setup: (m) => {
-        /** Charges the card; the answer comes back as paymentOk, paymentFail or paymentTimeout. */
-        m.effect(submitting, {
-          name: "chargeCard",
-          sends: [paymentOk, paymentFail, paymentTimeout],
-          fn: (input) => {
-            const snapshot = input.context.get();
-            if (!snapshot.paymentInfo) {
-              return;
-            }
-            withTimeout(800, { input: input, event: () => paymentTimeout.create() });
-            return withPromise({
-              promise: chargeCardImpl(snapshot.paymentInfo.cardNumber),
-              signal: input.signal,
-              emit: input.emit,
-              events: {
-                success: (orderId) => paymentOk.create({ orderId }),
-                error: (reason) => paymentFail.create({ reason: String(reason) }),
-              },
-            });
-          },
-        });
-        /** The visitor went back from payment, so the card details are cleared. */
-        m.on(payment, {
-          event: back,
-          to: [shippingAddress],
-          handler: (_event, { context }) => {
-            const current = context.get();
-            current.paymentInfo = undefined;
-            context.set(current);
-            return { state: shippingAddress };
-          },
-        });
-        /** The visitor went back from shipping, so the address is cleared. */
-        m.on(shippingAddress, {
-          event: back,
-          to: [basicInfo],
-          handler: (_event, { context }) => {
-            const current = context.get();
-            current.shippingAddress = undefined;
-            context.set(current);
-            return { state: basicInfo };
-          },
-        });
-        /** The visitor went back from the error to try another card. */
-        m.on(error, { event: back, to: [payment], handler: () => ({ state: payment }) });
-        /** The name and email are saved, and the shipping form opens. */
-        m.on(basicInfo, {
-          event: submitBasicInfo,
-          to: [shippingAddress],
-          handler: (event, { context }) => {
-            const current = context.get();
-            current.basicInfo = event.payload;
-            context.set(current);
-            return { state: shippingAddress };
-          },
-        });
-        /** The address is saved, and the card form opens. */
-        m.on(shippingAddress, {
-          event: submitShipping,
-          to: [payment],
-          handler: (event, { context }) => {
-            const current = context.get();
-            current.shippingAddress = event.payload;
-            context.set(current);
-            return { state: payment };
-          },
-        });
-        /** The card details are saved, and the charge starts. */
-        m.on(payment, {
-          event: submitPayment,
-          to: [submitting],
-          handler: (event, { context }) => {
-            const current = context.get();
-            current.paymentInfo = event.payload;
-            context.set(current);
-            return { state: submitting };
-          },
-        });
-        /** The order id is saved, and the order is done. */
-        m.on(submitting, {
-          event: paymentOk,
-          to: [success],
-          handler: (event, { context }) => {
-            const current = context.get();
-            current.orderId = event.payload.orderId;
-            context.set(current);
-            return { state: success };
-          },
-        });
-        /** The card was declined, so the visitor sees why. */
-        m.on(submitting, { event: paymentFail, to: [error], handler: () => ({ state: error }) });
-        /** The charge took too long, so the visitor sees an error. */
-        m.on(submitting, {
-          event: paymentTimeout,
-          to: [error],
-          handler: () => ({ state: error }),
-        });
+        m.state(submitting)
+          /** Charges the card; the answer comes back as paymentOk, paymentFail or paymentTimeout. */
+          .effect({
+            name: "chargeCard",
+            sends: [paymentOk, paymentFail, paymentTimeout],
+            fn: (input) => {
+              const snapshot = input.context.get();
+              if (!snapshot.paymentInfo) {
+                return;
+              }
+              withTimeout(800, { input: input, event: () => paymentTimeout.create() });
+              return withPromise({
+                promise: chargeCardImpl(snapshot.paymentInfo.cardNumber),
+                signal: input.signal,
+                emit: input.emit,
+                events: {
+                  success: (orderId) => paymentOk.create({ orderId }),
+                  error: (reason) => paymentFail.create({ reason: String(reason) }),
+                },
+              });
+            },
+          })
+          /** The order id is saved, and the order is done. */
+          .on(paymentOk, {
+            to: [success],
+            handler: (received, { context }) => {
+              const current = context.get();
+              current.orderId = received.payload.orderId;
+              context.set(current);
+              return { state: success };
+            },
+          })
+          /** The card was declined, so the visitor sees why. */
+          .on(paymentFail, { to: [error], handler: () => ({ state: error }) })
+          /** The charge took too long, so the visitor sees an error. */
+          .on(paymentTimeout, {
+            to: [error],
+            handler: () => ({ state: error }),
+          });
+        m.state(payment)
+          /** The visitor went back from payment, so the card details are cleared. */
+          .on(back, {
+            to: [shippingAddress],
+            handler: (_event, { context }) => {
+              const current = context.get();
+              current.paymentInfo = undefined;
+              context.set(current);
+              return { state: shippingAddress };
+            },
+          })
+          /** The card details are saved, and the charge starts. */
+          .on(submitPayment, {
+            to: [submitting],
+            handler: (received, { context }) => {
+              const current = context.get();
+              current.paymentInfo = received.payload;
+              context.set(current);
+              return { state: submitting };
+            },
+          });
+        m.state(shippingAddress)
+          /** The visitor went back from shipping, so the address is cleared. */
+          .on(back, {
+            to: [basicInfo],
+            handler: (_event, { context }) => {
+              const current = context.get();
+              current.shippingAddress = undefined;
+              context.set(current);
+              return { state: basicInfo };
+            },
+          })
+          /** The address is saved, and the card form opens. */
+          .on(submitShipping, {
+            to: [payment],
+            handler: (event, { context }) => {
+              const current = context.get();
+              current.shippingAddress = event.payload;
+              context.set(current);
+              return { state: payment };
+            },
+          });
+        m.state(error)
+          /** The visitor went back from the error to try another card. */
+          .on(back, { to: [payment], handler: () => ({ state: payment }) });
+        m.state(basicInfo)
+          /** The name and email are saved, and the shipping form opens. */
+          .on(submitBasicInfo, {
+            to: [shippingAddress],
+            handler: (event, { context }) => {
+              const current = context.get();
+              current.basicInfo = event.payload;
+              context.set(current);
+              return { state: shippingAddress };
+            },
+          });
       },
     });
     return { actor };

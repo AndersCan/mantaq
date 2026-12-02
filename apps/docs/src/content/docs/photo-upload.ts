@@ -44,18 +44,18 @@ export const photoUploadMachine = machine("photoUpload", {
       states: [waitingForPhoto, sendingPhoto, photoSent],
       initial: waitingForPhoto,
       setup: (m) => {
-        /** A photo was picked, so the visitor confirms the upload. */
-        m.on(waitingForPhoto, {
-          event: photoPicked,
-          to: [sendingPhoto],
-          handler: () => ({ state: sendingPhoto }),
-        });
-        /** The upload was confirmed, so the photo is sent. */
-        m.on(sendingPhoto, {
-          event: uploadConfirmed,
-          to: [photoSent],
-          handler: () => ({ state: photoSent, emit: [photoUploaded.create()] }),
-        });
+        m.state(waitingForPhoto)
+          /** A photo was picked, so the visitor confirms the upload. */
+          .on(photoPicked, {
+            to: [sendingPhoto],
+            handler: () => ({ state: sendingPhoto }),
+          });
+        m.state(sendingPhoto)
+          /** The upload was confirmed, so the photo is sent. */
+          .on(uploadConfirmed, {
+            to: [photoSent],
+            handler: () => ({ state: photoSent, emit: [photoUploaded.create()] }),
+          });
       },
     });
     const network = Actor({
@@ -63,18 +63,18 @@ export const photoUploadMachine = machine("photoUpload", {
       states: [online, offline],
       initial: online,
       setup: (m) => {
-        /** The connection was lost. */
-        m.on(online, {
-          event: connectionLost,
-          to: [offline],
-          handler: () => ({ state: offline }),
-        });
-        /** The connection is back. */
-        m.on(offline, {
-          event: connectionRestored,
-          to: [online],
-          handler: () => ({ state: online }),
-        });
+        m.state(online)
+          /** The connection was lost. */
+          .on(connectionLost, {
+            to: [offline],
+            handler: () => ({ state: offline }),
+          });
+        m.state(offline)
+          /** The connection is back. */
+          .on(connectionRestored, {
+            to: [online],
+            handler: () => ({ state: online }),
+          });
       },
     });
     return Actor({
@@ -84,12 +84,12 @@ export const photoUploadMachine = machine("photoUpload", {
       initial: showingUploadScreen,
       regions: { upload, network },
       setup: (m) => {
-        /** The photo was uploaded, so the upload screen shows. */
-        m.on(showingUploadScreen, {
-          event: photoUploaded,
-          to: [showingUploadedPhoto],
-          handler: () => ({ state: showingUploadedPhoto }),
-        });
+        m.state(showingUploadScreen)
+          /** The photo was uploaded, so the upload screen shows. */
+          .on(photoUploaded, {
+            to: [showingUploadedPhoto],
+            handler: () => ({ state: showingUploadedPhoto }),
+          });
       },
     });
   },

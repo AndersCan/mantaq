@@ -17,9 +17,10 @@ export const receiverMachine = machine("receiver", {
       initial: waiting,
       clock,
       setup: (m) => {
-        m.on(waiting, { event: take, to: [received], handler: () => ({ state: received }) });
-        m.on(waiting, { event: poke, to: [checking], handler: () => ({ state: checking }) });
-        m.on(checking, { event: checked, to: [received], handler: () => ({ state: received }) });
+        m.state(waiting)
+          .on(take, { to: [received], handler: () => ({ state: received }) })
+          .on(poke, { to: [checking], handler: () => ({ state: checking }) });
+        m.state(checking).on(checked, { to: [received], handler: () => ({ state: received }) });
       },
     });
   },

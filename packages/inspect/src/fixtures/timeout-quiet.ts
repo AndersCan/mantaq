@@ -19,12 +19,13 @@ export const armed = machine("armed", {
       initial: waiting,
       clock,
       setup: (m) => {
-        m.effect(waiting, {
-          name: "deadline",
-          sends: [expired],
-          fn: (input) => withTimeout(800, { input, event: () => expired.create() }),
-        });
-        m.on(waiting, { event: expired, to: [stopped], handler: () => ({ state: stopped }) });
+        m.state(waiting)
+          .effect({
+            name: "deadline",
+            sends: [expired],
+            fn: (input) => withTimeout(800, { input, event: () => expired.create() }),
+          })
+          .on(expired, { to: [stopped], handler: () => ({ state: stopped }) });
       },
     }),
 });
@@ -38,12 +39,13 @@ export const quiet = machine("quiet", {
       initial: waiting,
       clock,
       setup: (m) => {
-        m.effect(waiting, {
-          name: "deadline",
-          sends: [expired],
-          fn: () => undefined,
-        });
-        m.on(waiting, { event: expired, to: [stopped], handler: () => ({ state: stopped }) });
+        m.state(waiting)
+          .effect({
+            name: "deadline",
+            sends: [expired],
+            fn: () => undefined,
+          })
+          .on(expired, { to: [stopped], handler: () => ({ state: stopped }) });
       },
     }),
 });

@@ -43,16 +43,17 @@ export const checkoutMachine = machine("checkout", {
       states: [free, holding, sold],
       initial: free,
       setup: (m) => {
-        /** Holds the item and says so. */
-        m.on(free, {
-          event: holdItem,
-          to: [holding],
-          handler: () => ({ state: holding, emit: [itemHeld.create()] }),
-        });
-        /** The checkout gave up: the item goes back on the shelf. */
-        m.on(holding, { event: releaseItem, to: [free], handler: () => ({ state: free }) });
-        /** The checkout was paid: the item is gone. */
-        m.on(holding, { event: itemSold, to: [sold], handler: () => ({ state: sold }) });
+        m.state(free)
+          /** Holds the item and says so. */
+          .on(holdItem, {
+            to: [holding],
+            handler: () => ({ state: holding, emit: [itemHeld.create()] }),
+          });
+        m.state(holding)
+          /** The checkout gave up: the item goes back on the shelf. */
+          .on(releaseItem, { to: [free], handler: () => ({ state: free }) })
+          /** The checkout was paid: the item is gone. */
+          .on(itemSold, { to: [sold], handler: () => ({ state: sold }) });
       },
     });
     const checkout = Actor({
@@ -63,36 +64,35 @@ export const checkoutMachine = machine("checkout", {
       initial: browsing,
       clock,
       setup: (m) => {
-        /** The person starts: ask stock to hold the item. */
-        m.on(browsing, {
-          event: checkoutStarted,
-          to: [waitingForStock],
-          handler: () => ({ state: waitingForStock, emit: [holdItem.create()] }),
-        });
-        /** Stock holds the item: the 30 seconds begin. */
-        m.on(waitingForStock, {
-          event: itemHeld,
-          to: [waitingForPayment],
-          handler: () => ({ state: waitingForPayment }),
-        });
-        /** Paid in time: tell stock the item is sold. */
-        m.on(waitingForPayment, {
-          event: paymentReceived,
-          to: [paid],
-          handler: () => ({ state: paid, emit: [itemSold.create()] }),
-        });
-        /** Too slow: tell stock to let the item go. */
-        m.on(waitingForPayment, {
-          event: waitedTooLong,
-          to: [expired],
-          handler: () => ({ state: expired, emit: [releaseItem.create()] }),
-        });
-        /** Gives the person 30 seconds to pay. */
-        m.effect(waitingForPayment, {
-          name: "paymentDeadline",
-          sends: [waitedTooLong],
-          fn: (input) => withTimeout(30_000, { input, event: () => waitedTooLong.create() }),
-        });
+        m.state(browsing)
+          /** The person starts: ask stock to hold the item. */
+          .on(checkoutStarted, {
+            to: [waitingForStock],
+            handler: () => ({ state: waitingForStock, emit: [holdItem.create()] }),
+          });
+        m.state(waitingForStock)
+          /** Stock holds the item: the 30 seconds begin. */
+          .on(itemHeld, {
+            to: [waitingForPayment],
+            handler: () => ({ state: waitingForPayment }),
+          });
+        m.state(waitingForPayment)
+          /** Paid in time: tell stock the item is sold. */
+          .on(paymentReceived, {
+            to: [paid],
+            handler: () => ({ state: paid, emit: [itemSold.create()] }),
+          })
+          /** Too slow: tell stock to let the item go. */
+          .on(waitedTooLong, {
+            to: [expired],
+            handler: () => ({ state: expired, emit: [releaseItem.create()] }),
+          })
+          /** Gives the person 30 seconds to pay. */
+          .effect({
+            name: "paymentDeadline",
+            sends: [waitedTooLong],
+            fn: (input) => withTimeout(30_000, { input, event: () => waitedTooLong.create() }),
+          });
       },
     });
     onOutput(checkout, (out) => {

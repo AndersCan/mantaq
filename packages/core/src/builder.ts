@@ -58,9 +58,40 @@ interface HandlerOptions<
   ActorContext,
   E extends AnyEventRef,
 > {
-  event: E;
   to?: To;
   handler: HandlerFn<Current, NoInfer<To[number]>, Outputs, ActorContext, E>;
+}
+
+/** What `m.any()` returns (handlers for every state; no effects), and the `.on` of `m.state(s)`. Same event twice on one state: the later handler wins. */
+interface AnyStateBuilder<
+  Current extends AnyStateRef,
+  States extends readonly AnyStateRef[],
+  Events extends AnyEventRef,
+  Outputs extends readonly AnyEventRef[],
+  ActorContext,
+> {
+  on<E extends Events, const To extends readonly States[number][] = readonly []>(
+    event: E,
+    options: HandlerOptions<Current, To, Outputs, ActorContext, E>,
+  ): this;
+}
+
+/** What `m.state(s)` returns. Effects append in link order. */
+interface StateBuilder<
+  S extends AnyStateRef,
+  States extends readonly AnyStateRef[],
+  Internal extends readonly AnyEventRef[],
+  Events extends AnyEventRef,
+  Outputs extends readonly AnyEventRef[],
+  ActorContext,
+  Time extends Clock | undefined,
+> extends AnyStateBuilder<S, States, Events, Outputs, ActorContext> {
+  /** `sends`: internal events `fn` may emit; `emit` only accepts those. Omit for untyped `emit`. */
+  effect<const E extends SendList<Internal> = undefined>(definition: {
+    name: string;
+    sends?: E;
+    fn: EffectFn<ActorContext, PayloadOf<S>, EmitOf<E>, Time>;
+  }): this;
 }
 
 export interface ActorBuilder<
@@ -71,32 +102,31 @@ export interface ActorBuilder<
   ActorContext,
   Time extends Clock | undefined = Clock,
 > {
-  on<
-    S extends States[number],
-    E extends Inputs[number] | Internal[number],
-    const To extends readonly States[number][] = readonly [],
-  >(
+  /** One state's handlers and effects: `m.state(s).on(event, { to, handler }).effect({ name, fn })`. */
+  state<S extends States[number]>(
     stateRef: S,
-    options: HandlerOptions<S, To, Outputs, ActorContext, E>,
-  ): ActorBuilder<States, Inputs, Internal, Outputs, ActorContext, Time>;
-  onAny<
-    E extends Inputs[number] | Internal[number],
-    const To extends readonly States[number][] = readonly [],
-  >(
-    options: HandlerOptions<States[number], To, Outputs, ActorContext, E>,
-  ): ActorBuilder<States, Inputs, Internal, Outputs, ActorContext, Time>;
-  /** `sends`: internal events `fn` may emit; `emit` only accepts those. Omit for untyped `emit`. */
-  effect<S extends States[number], const E extends SendList<Internal> = undefined>(
-    stateRef: S,
-    definition: {
-      name: string;
-      sends?: E;
-      fn: EffectFn<ActorContext, PayloadOf<S>, EmitOf<E>, Time>;
-    },
-  ): ActorBuilder<States, Inputs, Internal, Outputs, ActorContext, Time>;
+  ): StateBuilder<
+    S,
+    States,
+    Internal,
+    Inputs[number] | Internal[number],
+    Outputs,
+    ActorContext,
+    Time
+  >;
+  /** Handlers for every state; they run after the current state's own: `m.any().on(event, { to, handler })`. */
+  any(): AnyStateBuilder<
+    States[number],
+    States,
+    Inputs[number] | Internal[number],
+    Outputs,
+    ActorContext
+  >;
   /** @internal */
   build(): BuiltMaps<States, ActorContext>;
 }
+
+type RegisterOptions = { event: AnyEventRef; to?: readonly AnyStateRef[]; handler: unknown };
 
 export function ActorBuilder<
   States extends readonly AnyStateRef[],
@@ -110,33 +140,37 @@ export function ActorBuilder<
   const targets: BuiltMaps<States, ActorContext>["targets"] = {};
   const effects: BuiltMaps<States, ActorContext>["effects"] = {};
 
-  function register(
-    stateName: string,
-    options: { event: AnyEventRef; to?: readonly AnyStateRef[]; handler: unknown },
-  ): void {
+  function register(stateName: string, options: RegisterOptions): void {
     const eventType = options.event.type;
     (transitions[stateName] ??= {})[eventType] = parseTransitionHandler(options.handler);
     (targets[stateName] ??= {})[eventType] = (options.to ?? []).map((target) => target.name);
   }
 
   const self: ActorBuilder<States, Inputs, Internal, Outputs, ActorContext, Time> = {
-    on(stateRef, options): ActorBuilder<States, Inputs, Internal, Outputs, ActorContext, Time> {
-      register(stateRef.name, options);
-      return self;
+    state(stateRef) {
+      return {
+        on(event: AnyEventRef, options: Omit<RegisterOptions, "event">) {
+          register(stateRef.name, { event, ...options });
+          return this;
+        },
+        effect(definition) {
+          (effects[stateRef.name] ??= []).push({
+            name: definition.name,
+            ...(definition.sends && { sends: definition.sends.map((sent) => sent.type) }),
+            fn: parseEffectFn(definition.fn),
+          });
+          return this;
+        },
+      };
     },
 
-    onAny(options): ActorBuilder<States, Inputs, Internal, Outputs, ActorContext, Time> {
-      register("Any", options);
-      return self;
-    },
-
-    effect(stateRef, { name, sends, fn }) {
-      (effects[stateRef.name] ??= []).push({
-        name,
-        ...(sends && { sends: sends.map((sent) => sent.type) }),
-        fn: parseEffectFn(fn),
-      });
-      return self;
+    any() {
+      return {
+        on(event: AnyEventRef, options: Omit<RegisterOptions, "event">) {
+          register("Any", { event, ...options });
+          return this;
+        },
+      };
     },
 
     build(): BuiltMaps<States, ActorContext> {

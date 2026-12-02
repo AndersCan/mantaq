@@ -28,8 +28,7 @@ const todos = Actor({
   initial: editing,
   context: initialContext,
   setup: (m) => {
-    m.on(editing, {
-      event: add,
+    m.state(editing).on(add, {
       handler: (event, { context }) => {
         const s = context.get();
         s.items.push(event.payload);

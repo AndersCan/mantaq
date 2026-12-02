@@ -49,18 +49,20 @@ export const renamedCheckout = machine("renamedCheckout", {
       initial: ready,
       clock,
       setup: (m) => {
-        /** Checkout asked for the charge, so payment starts charging the card. */
-        m.on(ready, { event: start, to: [charging], handler: () => ({ state: charging }) });
-        /** The card was charged, so payment confirms and is idle again. */
-        m.on(charging, {
-          event: cardCharged,
-          to: [ready],
-          handler: () => ({ state: ready, emit: [paymentConfirmed.create()] }),
-        });
-        /** Payment timed out, so it drops the charge. */
-        m.on(charging, { event: paymentTimedOut, to: [ready], handler: () => ({ state: ready }) });
-        /** The order closed, so payment stays where it is. */
-        m.onAny({ event: orderClosed, handler: () => ({}) });
+        m.state(ready)
+          /** Checkout asked for the charge, so payment starts charging the card. */
+          .on(start, { to: [charging], handler: () => ({ state: charging }) });
+        m.state(charging)
+          /** The card was charged, so payment confirms and is idle again. */
+          .on(cardCharged, {
+            to: [ready],
+            handler: () => ({ state: ready, emit: [paymentConfirmed.create()] }),
+          })
+          /** Payment timed out, so it drops the charge. */
+          .on(paymentTimedOut, { to: [ready], handler: () => ({ state: ready }) });
+        m.any()
+          /** The order closed, so payment stays where it is. */
+          .on(orderClosed, { handler: () => ({}) });
       },
     });
     const checkout = Actor({
@@ -71,30 +73,29 @@ export const renamedCheckout = machine("renamedCheckout", {
       initial: browsing,
       clock,
       setup: (m) => {
-        /** The shopper clicked pay, so checkout waits and announces the start. */
-        m.on(browsing, {
-          event: payClicked,
-          to: [waitingForPayment],
-          handler: () => ({ state: waitingForPayment, emit: [paymentStarted.create()] }),
-        });
-        /** Waiting for payment starts a 30 second deadline. */
-        m.effect(waitingForPayment, {
-          name: "paymentDeadline",
-          sends: [waitedTooLong],
-          fn: (input) => withTimeout(30_000, { input, event: () => waitedTooLong.create() }),
-        });
-        /** Payment confirmed the charge, so the order is paid and closed. */
-        m.on(waitingForPayment, {
-          event: paymentConfirmed,
-          to: [paid],
-          handler: () => ({ state: paid, emit: [orderClosed.create()] }),
-        });
-        /** The deadline passed, so checkout gives up and announces it. */
-        m.on(waitingForPayment, {
-          event: waitedTooLong,
-          to: [gaveUp],
-          handler: () => ({ state: gaveUp, emit: [paymentTimedOut.create()] }),
-        });
+        m.state(browsing)
+          /** The shopper clicked pay, so checkout waits and announces the start. */
+          .on(payClicked, {
+            to: [waitingForPayment],
+            handler: () => ({ state: waitingForPayment, emit: [paymentStarted.create()] }),
+          });
+        m.state(waitingForPayment)
+          /** Waiting for payment starts a 30 second deadline. */
+          .effect({
+            name: "paymentDeadline",
+            sends: [waitedTooLong],
+            fn: (input) => withTimeout(30_000, { input, event: () => waitedTooLong.create() }),
+          })
+          /** Payment confirmed the charge, so the order is paid and closed. */
+          .on(paymentConfirmed, {
+            to: [paid],
+            handler: () => ({ state: paid, emit: [orderClosed.create()] }),
+          })
+          /** The deadline passed, so checkout gives up and announces it. */
+          .on(waitedTooLong, {
+            to: [gaveUp],
+            handler: () => ({ state: gaveUp, emit: [paymentTimedOut.create()] }),
+          });
       },
     });
     onOutput(checkout, (out) => {

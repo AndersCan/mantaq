@@ -14,9 +14,10 @@ export function childActor() {
     states: [idle, loading],
     initial: idle,
     setup: (m) => {
-      m.on(idle, { event: go, to: [loading], handler: () => ({ state: loading }) });
-      /** Child: uploads the file to the server. */
-      m.effect(loading, { name: "upload", sends: [done], fn: () => undefined });
+      m.state(idle).on(go, { to: [loading], handler: () => ({ state: loading }) });
+      m.state(loading)
+        /** Child: uploads the file to the server. */
+        .effect({ name: "upload", sends: [done], fn: () => undefined });
     },
   });
 }

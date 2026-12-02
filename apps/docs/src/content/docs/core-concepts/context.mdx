@@ -38,8 +38,7 @@ const checkout = Actor({
   initial: basicInfo,
   context: initialContext,
   setup: (m) => {
-    m.on(basicInfo, {
-      event: submitBasicInfo,
+    m.state(basicInfo).on(submitBasicInfo, {
       to: [shippingAddress],
       handler: (event, { context }) => {
         const s = context.get();

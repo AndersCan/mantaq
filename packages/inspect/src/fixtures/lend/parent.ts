@@ -17,9 +17,10 @@ export const parent = machine("parent", {
           states: [idle, loading],
           initial: idle,
           setup: (m) => {
-            m.on(idle, { event: fetch, to: [loading], handler: () => ({ state: loading }) });
-            m.effect(loading, { name: "fetch", sends: [loaded], fn: () => undefined });
-            m.on(loading, { event: loaded, to: [idle], handler: () => ({ state: idle }) });
+            m.state(idle).on(fetch, { to: [loading], handler: () => ({ state: loading }) });
+            m.state(loading)
+              .effect({ name: "fetch", sends: [loaded], fn: () => undefined })
+              .on(loaded, { to: [idle], handler: () => ({ state: idle }) });
           },
         }),
 });

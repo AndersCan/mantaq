@@ -45,14 +45,14 @@ describe("Actor error paths", () => {
       initial: idle,
       internalBudget: 2,
       setup: (m) => {
-        m.on(idle, { event: start, handler: () => ({ emit: [loop.create()] }) });
-        m.on(idle, {
-          event: loop,
-          handler: () => {
-            handlerCalls++;
-            return { emit: [loop.create()] };
-          },
-        });
+        m.state(idle)
+          .on(start, { handler: () => ({ emit: [loop.create()] }) })
+          .on(loop, {
+            handler: () => {
+              handlerCalls++;
+              return { emit: [loop.create()] };
+            },
+          });
       },
     });
     actor.send(start.create());
@@ -76,14 +76,15 @@ describe("Actor error paths", () => {
       initial: idle,
       internalBudget: 2,
       setup: (m) => {
-        m.on(idle, { event: start, to: [running], handler: () => ({ state: running }) });
-        m.effect(running, {
-          name: "captureSignal",
-          fn: ({ signal }) => {
-            effectSignal = signal;
-          },
-        });
-        m.on(running, { event: loop, handler: () => ({ emit: [loop.create()] }) });
+        m.state(idle).on(start, { to: [running], handler: () => ({ state: running }) });
+        m.state(running)
+          .effect({
+            name: "captureSignal",
+            fn: ({ signal }) => {
+              effectSignal = signal;
+            },
+          })
+          .on(loop, { handler: () => ({ emit: [loop.create()] }) });
       },
     });
     actor.send(start.create());
@@ -107,19 +108,19 @@ describe("Actor error paths", () => {
       states: [idle, loading, done],
       initial: idle,
       setup: (m) => {
-        m.on(idle, {
-          event: start,
+        m.state(idle).on(start, {
           to: [loading],
           handler: () => ({ state: loading, emit: [finish.create(), finish.create()] }),
         });
-        m.effect(loading, {
-          name: "throwEffectBug",
-          fn: () => {
-            effectRuns++;
-            return isErrorBomb("effect bug");
-          },
-        });
-        m.on(loading, { event: finish, to: [done], handler: () => ({ state: done }) });
+        m.state(loading)
+          .effect({
+            name: "throwEffectBug",
+            fn: () => {
+              effectRuns++;
+              return isErrorBomb("effect bug");
+            },
+          })
+          .on(finish, { to: [done], handler: () => ({ state: done }) });
       },
     });
     expect(() => actor.send(start.create())).not.toThrow();
@@ -145,8 +146,8 @@ describe("Actor error paths", () => {
       states: [idle, loading],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [loading], handler: () => ({ state: loading }) });
-        m.effect(loading, {
+        m.state(idle).on(trigger, { to: [loading], handler: () => ({ state: loading }) });
+        m.state(loading).effect({
           name: "throwOnEnter",
           fn: () => isErrorBomb("effect boom"),
         });
@@ -169,8 +170,7 @@ describe("Actor error paths", () => {
       initial: idle,
       context: { n: 0 },
       setup: (m) => {
-        m.on(idle, {
-          event: trigger,
+        m.state(idle).on(trigger, {
           handler: (_e, { context }) => {
             context.set({ n: 99 });
             return isErrorBomb("boom");
@@ -192,7 +192,7 @@ describe("Actor error paths", () => {
       states: [idle, active],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [active], handler: () => ({ state: active }) });
+        m.state(idle).on(trigger, { to: [active], handler: () => ({ state: active }) });
       },
     });
     actor.on("change", { fn: () => isErrorBomb("sub boom") });
@@ -215,8 +215,8 @@ describe("Actor error paths", () => {
       states: [idle, loading],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [loading], handler: () => ({ state: loading }) });
-        m.effect(loading, {
+        m.state(idle).on(trigger, { to: [loading], handler: () => ({ state: loading }) });
+        m.state(loading).effect({
           name: "rejectAsync",
           fn: async () => isErrorBomb("late boom"),
         });
@@ -246,8 +246,8 @@ describe("Actor error paths", () => {
         states: [idle, active],
         initial: idle,
         setup: (m) => {
-          m.on(idle, { event: trigger, to: [active], handler: () => ({ state: active }) });
-          m.on(active, { event: bad, handler: () => isErrorBomb("boom") });
+          m.state(idle).on(trigger, { to: [active], handler: () => ({ state: active }) });
+          m.state(active).on(bad, { handler: () => isErrorBomb("boom") });
         },
       });
     }
@@ -296,19 +296,19 @@ describe("Actor error paths", () => {
       initial: idle,
       context: { n: 0 },
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [loading], handler: () => ({ state: loading }) });
-        m.effect(loading, {
-          name: "throwOnEnter",
-          fn: () => isErrorBomb("effect boom"),
-        });
-        m.on(loading, {
-          event: tick,
-          to: [idle],
-          handler: () => {
-            ticks++;
-            return { state: idle };
-          },
-        });
+        m.state(idle).on(trigger, { to: [loading], handler: () => ({ state: loading }) });
+        m.state(loading)
+          .effect({
+            name: "throwOnEnter",
+            fn: () => isErrorBomb("effect boom"),
+          })
+          .on(tick, {
+            to: [idle],
+            handler: () => {
+              ticks++;
+              return { state: idle };
+            },
+          });
       },
     });
     actor.send(trigger.create());
@@ -350,7 +350,7 @@ describe("Actor error paths", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.effect(idle, {
+        m.state(idle).effect({
           name: "emitProbe",
           fn: ({ emit }) => {
             emit(probe.create());
@@ -379,7 +379,7 @@ describe("Actor error paths", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.effect(idle, {
+        m.state(idle).effect({
           name: "throwOnInit",
           fn: () => isErrorBomb("init boom"),
         });
@@ -406,8 +406,8 @@ describe("Actor error paths", () => {
       states: [idle, active],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, to: [active], handler: () => ({ state: active }) });
-        m.effect(active, {
+        m.state(idle).on(trigger, { to: [active], handler: () => ({ state: active }) });
+        m.state(active).effect({
           name: "throwOnEnter",
           fn: () => isErrorBomb("boom"),
         });
@@ -429,14 +429,14 @@ describe("Actor error paths", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, handler: () => isErrorBomb("boom") });
-        m.on(idle, {
-          event: tick,
-          handler: () => {
-            ticks++;
-            return {};
-          },
-        });
+        m.state(idle)
+          .on(trigger, { handler: () => isErrorBomb("boom") })
+          .on(tick, {
+            handler: () => {
+              ticks++;
+              return {};
+            },
+          });
       },
     });
     actor.send(trigger.create());
@@ -463,7 +463,7 @@ describe("Actor error paths", () => {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: trigger, handler: () => isErrorBomb("boom") });
+        m.state(idle).on(trigger, { handler: () => isErrorBomb("boom") });
       },
     });
     const seen: ErrorInfo[] = [];

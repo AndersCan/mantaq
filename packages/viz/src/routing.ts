@@ -8,8 +8,8 @@ export interface RoutingWarning {
 }
 
 /**
- * `onAny` handlers that pick their target from the current state. Drawn from
- * `*`, they claim every declared target from every state; per-state `m.on`
+ * `m.any().on` handlers that pick their target from the current state. Drawn from
+ * `*`, they claim every declared target from every state; per-state `m.state(s).on`
  * registrations would draw the exact source/target pairs.
  */
 export function routingWarnings(machine: VizMachine): RoutingWarning[] {
@@ -23,9 +23,10 @@ export function routingWarnings(machine: VizMachine): RoutingWarning[] {
       )
       .map((edge) => edge.event),
   );
-  return [...events].sort().map((event) => ({
+  const sorted = [...events].sort();
+  return sorted.map((event) => ({
     machine: machine.id,
     event,
-    message: `onAny(${event}) reads actor state to pick its target, so the diagram cannot tell which state leads where. Register m.on per state instead.`,
+    message: `m.any().on(${event}) reads actor state to pick its target, so the diagram cannot tell which state leads where. Register it per state with m.state(s).on instead.`,
   }));
 }

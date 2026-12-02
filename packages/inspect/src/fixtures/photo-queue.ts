@@ -24,8 +24,7 @@ function createPhoto(clock: Clock) {
     states: [sendingPhoto, photoSent],
     initial: sendingPhoto,
     setup: (m) => {
-      m.on(sendingPhoto, {
-        event: uploadConfirmed,
+      m.state(sendingPhoto).on(uploadConfirmed, {
         to: [photoSent],
         handler: () => ({ state: photoSent }),
       });
@@ -43,20 +42,19 @@ export const photoQueue = machine("photoQueue", {
       states: [open],
       initial: open,
       setup: (m) => {
-        m.on(open, {
-          event: photoAdded,
-          handler: (added) => {
-            photos.ensure(added.payload.photoId);
-            return {};
-          },
-        });
-        m.on(open, {
-          event: queueCleared,
-          handler: () => {
-            for (const key of photos.keys()) photos.kill(key);
-            return {};
-          },
-        });
+        m.state(open)
+          .on(photoAdded, {
+            handler: (added) => {
+              photos.ensure(added.payload.photoId);
+              return {};
+            },
+          })
+          .on(queueCleared, {
+            handler: () => {
+              for (const key of photos.keys()) photos.kill(key);
+              return {};
+            },
+          });
       },
     });
     return { actor, photos };

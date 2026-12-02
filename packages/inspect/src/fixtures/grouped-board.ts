@@ -31,13 +31,12 @@ export const groupedBoard = machine("groupedBoard", {
       states: [open, chargingCard, confirming, paid],
       initial: open,
       setup: (m) => {
-        m.on(open, { event: pay, to: [chargingCard], handler: () => ({ state: chargingCard }) });
-        m.on(chargingCard, {
-          event: charged,
+        m.state(open).on(pay, { to: [chargingCard], handler: () => ({ state: chargingCard }) });
+        m.state(chargingCard).on(charged, {
           to: [confirming],
           handler: () => ({ state: confirming }),
         });
-        m.on(confirming, { event: confirmed, to: [paid], handler: () => ({ state: paid }) });
+        m.state(confirming).on(confirmed, { to: [paid], handler: () => ({ state: paid }) });
       },
     });
     const stock = Actor({
@@ -46,7 +45,7 @@ export const groupedBoard = machine("groupedBoard", {
       states: [counting],
       initial: counting,
       setup: (m) => {
-        m.on(counting, { event: counted, to: [counting], handler: () => ({ state: counting }) });
+        m.state(counting).on(counted, { to: [counting], handler: () => ({ state: counting }) });
       },
     });
     const shop = Actor({ clock, inputs: [], states: [trading], initial: trading, setup: () => {} });

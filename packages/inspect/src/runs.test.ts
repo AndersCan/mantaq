@@ -258,10 +258,11 @@ function chainActor(options: Chain, clock: VirtualClock) {
     initial: a,
     clock,
     setup: (m) => {
-      m.on(a, { event: goEvent, to: [b], handler: () => ({ state: b }) });
-      m.on(a, { event: nextEvent, to: [c], handler: () => ({ state: c }) });
-      m.on(b, { event: nextEvent, to: [c], handler: () => ({ state: c }) });
-      m.effect(options.timerIn === "a" ? a : b, {
+      m.state(a)
+        .on(goEvent, { to: [b], handler: () => ({ state: b }) })
+        .on(nextEvent, { to: [c], handler: () => ({ state: c }) });
+      m.state(b).on(nextEvent, { to: [c], handler: () => ({ state: c }) });
+      m.state(options.timerIn === "a" ? a : b).effect({
         name: "timer",
         sends: [nextEvent],
         fn: (input) => withTimeout(500, { input, event: () => nextEvent.create() }),
@@ -311,12 +312,11 @@ function emitter(): FuzzTarget {
         initial: a,
         clock,
         setup: (m) => {
-          m.on(a, {
-            event: goEvent,
+          m.state(a).on(goEvent, {
             to: [b],
             handler: () => ({ state: b, emit: [nextEvent.create()] }),
           });
-          m.on(b, { event: nextEvent, to: [c], handler: () => ({ state: c }) });
+          m.state(b).on(nextEvent, { to: [c], handler: () => ({ state: c }) });
         },
       });
       return { actor, clock };
@@ -439,13 +439,14 @@ describe("foundSteps", () => {
           initial: a,
           clock,
           setup: (m) => {
-            m.on(a, { event: goEvent, to: [b], handler: () => ({ state: b }) });
-            m.on(b, { event: stamped, to: [c], handler: () => ({ state: c }) });
-            m.effect(b, {
-              name: "timer",
-              sends: [stamped],
-              fn: (input) => withTimeout(500, { input, event: () => stamped.create({ at: 1n }) }),
-            });
+            m.state(a).on(goEvent, { to: [b], handler: () => ({ state: b }) });
+            m.state(b)
+              .on(stamped, { to: [c], handler: () => ({ state: c }) })
+              .effect({
+                name: "timer",
+                sends: [stamped],
+                fn: (input) => withTimeout(500, { input, event: () => stamped.create({ at: 1n }) }),
+              });
           },
         });
         return { actor, clock };
@@ -477,8 +478,7 @@ describe("foundSteps", () => {
           initial: listening,
           clock,
           setup: (m) => {
-            m.on(listening, {
-              event: ping,
+            m.state(listening).on(ping, {
               to: [listening],
               handler: () => ({ state: listening, emit: [pong.create()] }),
             });
@@ -491,12 +491,11 @@ describe("foundSteps", () => {
           initial: idle,
           clock,
           setup: (m) => {
-            m.on(idle, {
-              event: kickoff,
+            m.state(idle).on(kickoff, {
               to: [asked],
               handler: () => ({ state: asked, emit: [ping.create()] }),
             });
-            m.on(asked, { event: pong, to: [asked], handler: () => ({ state: asked }) });
+            m.state(asked).on(pong, { to: [asked], handler: () => ({ state: asked }) });
           },
         });
         onOutput(actor, () => other.send(ping.create()));
@@ -525,14 +524,15 @@ describe("foundSteps", () => {
           initial: waiting,
           clock,
           setup: (m) => {
-            m.on(waiting, { event: kickoff, to: [busy], handler: () => ({ state: busy }) });
-            m.on(busy, { event: retried, to: [done], handler: () => ({ state: done }) });
-            m.effect(busy, {
-              name: "retry",
-              sends: [retried],
-              fn: (input) =>
-                withTimeout(500, { input, event: () => retried.create({ attempt: 2 }) }),
-            });
+            m.state(waiting).on(kickoff, { to: [busy], handler: () => ({ state: busy }) });
+            m.state(busy)
+              .on(retried, { to: [done], handler: () => ({ state: done }) })
+              .effect({
+                name: "retry",
+                sends: [retried],
+                fn: (input) =>
+                  withTimeout(500, { input, event: () => retried.create({ attempt: 2 }) }),
+              });
           },
         });
         return { actor, clock };
@@ -566,19 +566,21 @@ describe("foundSteps", () => {
           initial: waiting,
           clock,
           setup: (m) => {
-            m.on(waiting, { event: kickoff, to: [busy], handler: () => ({ state: busy }) });
-            m.on(busy, { event: retried, to: [done], handler: () => ({ state: done }) });
-            m.on(done, { event: stamped, to: [done], handler: () => ({ state: done }) });
-            m.effect(busy, {
-              name: "retry",
-              sends: [retried],
-              fn: (input) => withTimeout(500, { input, event: () => retried.create() }),
-            });
-            m.effect(done, {
-              name: "stamp",
-              sends: [stamped],
-              fn: (input) => withTimeout(100, { input, event: () => stamped.create({ at: 1n }) }),
-            });
+            m.state(waiting).on(kickoff, { to: [busy], handler: () => ({ state: busy }) });
+            m.state(busy)
+              .on(retried, { to: [done], handler: () => ({ state: done }) })
+              .effect({
+                name: "retry",
+                sends: [retried],
+                fn: (input) => withTimeout(500, { input, event: () => retried.create() }),
+              });
+            m.state(done)
+              .on(stamped, { to: [done], handler: () => ({ state: done }) })
+              .effect({
+                name: "stamp",
+                sends: [stamped],
+                fn: (input) => withTimeout(100, { input, event: () => stamped.create({ at: 1n }) }),
+              });
           },
         });
         return { actor, clock };
@@ -606,7 +608,7 @@ test("a replay disposes the actor it built, whether or not it could play the ste
         initial: idle,
         clock,
         setup: (m) => {
-          m.effect(idle, {
+          m.state(idle).effect({
             name: "watch",
             fn: ({ signal }) => {
               live += 1;

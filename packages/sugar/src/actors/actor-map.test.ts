@@ -56,12 +56,11 @@ describe("ActorMap", () => {
       states: [off, onState],
       initial: off,
       setup: (m) => {
-        m.on(off, {
-          event: toggle,
+        m.state(off).on(toggle, {
           to: [onState],
           handler: () => ({ state: onState, emit: [output.create({ from: actorKey })] }),
         });
-        m.on(onState, { event: toggle, to: [off], handler: () => ({ state: off }) });
+        m.state(onState).on(toggle, { to: [off], handler: () => ({ state: off }) });
       },
     });
     return { actor, toggle, output, off, on: onState };
@@ -226,8 +225,8 @@ describe("ActorMap", () => {
         states: [off, onState],
         initial: off,
         setup: (m) => {
-          m.on(off, { event: toggle, to: [onState], handler: () => ({ state: onState }) });
-          m.effect(onState, {
+          m.state(off).on(toggle, { to: [onState], handler: () => ({ state: onState }) });
+          m.state(onState).effect({
             name: "markEffectRan",
             fn: () => {
               effectRan = true;
@@ -308,7 +307,7 @@ describe("ActorMap", () => {
         states: [off, onState],
         initial: off,
         setup: (m) =>
-          m.on(off, { event: toggle, to: [onState], handler: () => ({ state: onState }) }),
+          m.state(off).on(toggle, { to: [onState], handler: () => ({ state: onState }) }),
       }),
     );
     map.spawn("a");
@@ -328,7 +327,7 @@ describe("ActorMap", () => {
           states: [off, onState],
           initial: off,
           setup: (m) =>
-            m.on(off, { event: toggle, to: [onState], handler: () => ({ state: onState }) }),
+            m.state(off).on(toggle, { to: [onState], handler: () => ({ state: onState }) }),
         }),
       { autoReap: true },
     );
@@ -350,7 +349,7 @@ describe("ActorMap", () => {
           states: [off, onState],
           initial: off,
           setup: (m) =>
-            m.on(off, { event: toggle, to: [onState], handler: () => ({ state: onState }) }),
+            m.state(off).on(toggle, { to: [onState], handler: () => ({ state: onState }) }),
         }),
       { autoReap: true },
     );
@@ -427,8 +426,7 @@ describe("ActorMap", () => {
       states: [parentOff, parentDone],
       initial: parentOff,
       setup: (m) => {
-        m.on(parentOff, {
-          event: childOutput,
+        m.state(parentOff).on(childOutput, {
           to: [parentDone],
           handler: () => ({ state: parentDone }),
         });
@@ -444,8 +442,7 @@ describe("ActorMap", () => {
         states: [childOff, childOn],
         initial: childOff,
         setup: (m) => {
-          m.on(childOff, {
-            event: goEvent,
+          m.state(childOff).on(goEvent, {
             to: [childOn],
             handler: () => ({
               state: childOn,

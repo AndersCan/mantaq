@@ -26,14 +26,15 @@ const machine = Actor({
   initial: s.idle,
   clock,
   setup: (m) => {
-    m.on(s.idle, { event: e.fetch, to: [s.loading], handler: () => ({ state: s.loading }) });
-    m.effect(s.loading, {
-      name: "startFetchTimeout",
-      sends: [e.resolve],
-      fn: (input) => withTimeout(2000, { input, event: () => e.resolve.create() }),
-    });
-    m.on(s.loading, { event: e.resolve, to: [s.success], handler: () => ({ state: s.success }) });
-    m.on(s.loading, { event: e.fail, to: [s.error], handler: () => ({ state: s.error }) });
+    m.state(s.idle).on(e.fetch, { to: [s.loading], handler: () => ({ state: s.loading }) });
+    m.state(s.loading)
+      .effect({
+        name: "startFetchTimeout",
+        sends: [e.resolve],
+        fn: (input) => withTimeout(2000, { input, event: () => e.resolve.create() }),
+      })
+      .on(e.resolve, { to: [s.success], handler: () => ({ state: s.success }) })
+      .on(e.fail, { to: [s.error], handler: () => ({ state: s.error }) });
   },
 });
 
@@ -102,7 +103,7 @@ const actor = Actor({
   initial: on,
   regions: { player },
   setup: (m) => {
-    m.on(on, { event: flip, to: [off], handler: () => ({ state: off }) });
+    m.state(on).on(flip, { to: [off], handler: () => ({ state: off }) });
   },
 });
 
@@ -160,7 +161,7 @@ function createChild(id: string) {
     initial: idle,
     context: { id },
     setup: (m) => {
-      m.on(idle, { event: activate, to: [active], handler: () => ({ state: active }) });
+      m.state(idle).on(activate, { to: [active], handler: () => ({ state: active }) });
     },
   });
 }
@@ -207,22 +208,23 @@ Actor({
   states: [loading, loaded, failed],
   initial: loading,
   setup: (m) => {
-    m.effect(loading, {
-      name: "fetchData",
-      sends: [loadedEvent, failedEvent],
-      fn: (input) =>
-        withPromise({
-          promise: fetchData(),
-          signal: input.signal,
-          emit: input.emit,
-          events: {
-            success: (items) => loadedEvent.create({ items }),
-            error: (err) => failedEvent.create({ message: String(err) }),
-          },
-        }),
-    });
-    m.on(loading, { event: loadedEvent, to: [loaded], handler: () => ({ state: loaded }) });
-    m.on(loading, { event: failedEvent, to: [failed], handler: () => ({ state: failed }) });
+    m.state(loading)
+      .effect({
+        name: "fetchData",
+        sends: [loadedEvent, failedEvent],
+        fn: (input) =>
+          withPromise({
+            promise: fetchData(),
+            signal: input.signal,
+            emit: input.emit,
+            events: {
+              success: (items) => loadedEvent.create({ items }),
+              error: (err) => failedEvent.create({ message: String(err) }),
+            },
+          }),
+      })
+      .on(loadedEvent, { to: [loaded], handler: () => ({ state: loaded }) })
+      .on(failedEvent, { to: [failed], handler: () => ({ state: failed }) });
   },
 });
 ```
@@ -309,7 +311,7 @@ const parent = Actor({
   states: [collecting],
   initial: collecting,
   setup: (m) => {
-    m.on(collecting, { event: result, handler: () => ({}) });
+    m.state(collecting).on(result, { handler: () => ({}) });
   },
 });
 
@@ -320,8 +322,7 @@ function createHandler(id: string) {
     states: [working, done],
     initial: working,
     setup: (m) => {
-      m.on(working, {
-        event: finish,
+      m.state(working).on(finish, {
         to: [done],
         handler: () => ({ state: done, emit: [result.create({ id })] }),
       });
@@ -385,27 +386,28 @@ Actor({
   states: [loading, ready],
   initial: loading,
   setup: (m) => {
-    m.effect(loading, {
-      name: "load",
-      sends: [loaded, failed, loadRejected],
-      fn: (input) =>
-        withPromise({
-          promise: port.load(),
-          signal: input.signal,
-          emit: input.emit,
-          events: {
-            success: (result) =>
-              Either.match(result, {
-                onLeft: (e): LoadEvent => failed.create(e), // e: PortError
-                onRight: (v): LoadEvent => loaded.create(v), // v: Loaded
-              }),
-            error: (err) => loadRejected.create({ message: String(err) }),
-          },
-        }),
-    });
-    m.on(loading, { event: loaded, to: [ready], handler: () => ({ state: ready }) });
-    m.on(loading, { event: failed, handler: () => ({}) });
-    m.on(loading, { event: loadRejected, handler: () => ({}) });
+    m.state(loading)
+      .effect({
+        name: "load",
+        sends: [loaded, failed, loadRejected],
+        fn: (input) =>
+          withPromise({
+            promise: port.load(),
+            signal: input.signal,
+            emit: input.emit,
+            events: {
+              success: (result) =>
+                Either.match(result, {
+                  onLeft: (e): LoadEvent => failed.create(e), // e: PortError
+                  onRight: (v): LoadEvent => loaded.create(v), // v: Loaded
+                }),
+              error: (err) => loadRejected.create({ message: String(err) }),
+            },
+          }),
+      })
+      .on(loaded, { to: [ready], handler: () => ({ state: ready }) })
+      .on(failed, { handler: () => ({}) })
+      .on(loadRejected, { handler: () => ({}) });
   },
 });
 ```
@@ -431,13 +433,14 @@ Actor({
   initial: waiting,
   clock: VirtualClock(),
   setup: (m) => {
-    m.effect(waiting, {
-      name: "expireAfter5s",
-      sends: [timeout],
-      fn: (input) =>
-        withTimeout(5000, { input, event: () => timeout.create({ reason: "exceeded" }) }),
-    });
-    m.on(waiting, { event: timeout, to: [expired], handler: () => ({ state: expired }) });
+    m.state(waiting)
+      .effect({
+        name: "expireAfter5s",
+        sends: [timeout],
+        fn: (input) =>
+          withTimeout(5000, { input, event: () => timeout.create({ reason: "exceeded" }) }),
+      })
+      .on(timeout, { to: [expired], handler: () => ({ state: expired }) });
   },
 });
 ```

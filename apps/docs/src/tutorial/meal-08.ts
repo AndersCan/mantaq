@@ -41,57 +41,56 @@ export const meal8 = machine("meal8", {
       clock,
       context: initialContext,
       setup: (m) => {
-        /** One more plate is counted, and the person stays hungry. */
-        m.on(hungry, {
-          event: serve,
-          to: [],
-          handler: (_event, { context }) => {
-            context.set({ plates: context.get().plates + 1 });
-            return {};
-          },
-        });
-        /** Food makes a hungry person full, once a plate is on the table. */
-        m.on(hungry, {
-          event: eat,
-          to: [full],
-          handler: (event, { context }) => {
-            const hasFood = event.payload.food !== "";
-            const hasPlate = context.get().plates > 0;
-            if (!hasFood) return {};
-            if (!hasPlate) return {};
-            return { state: full };
-          },
-        });
-        /** The food goes on the stove. */
-        m.on(hungry, { event: cook, to: [cooking], handler: () => ({ state: cooking }) });
-        /** Cooks the food and says when it is ready. */
-        m.effect(cooking, {
-          name: "cookMeal",
-          sends: [cooked],
-          fn: ({ signal, emit }) => {
-            cookMeal().then(() => {
-              if (signal.aborted) return;
-              emit(cooked.create());
-            });
-          },
-        });
-        /** Gives the food 10 seconds on the stove. */
-        m.effect(cooking, {
-          name: "cookTimer",
-          sends: [overcooked],
-          fn: (input) => withTimeout(10_000, { input, event: () => overcooked.create() }),
-        });
-        /** The food is ready: one more plate on the table. */
-        m.on(cooking, {
-          event: cooked,
-          to: [hungry],
-          handler: (_event, { context }) => {
-            context.set({ plates: context.get().plates + 1 });
-            return { state: hungry };
-          },
-        });
-        /** Burnt food goes in the bin, so no plate. */
-        m.on(cooking, { event: overcooked, to: [hungry], handler: () => ({ state: hungry }) });
+        m.state(hungry)
+          /** One more plate is counted, and the person stays hungry. */
+          .on(serve, {
+            to: [],
+            handler: (_event, { context }) => {
+              context.set({ plates: context.get().plates + 1 });
+              return {};
+            },
+          })
+          /** Food makes a hungry person full, once a plate is on the table. */
+          .on(eat, {
+            to: [full],
+            handler: (event, { context }) => {
+              const hasFood = event.payload.food !== "";
+              const hasPlate = context.get().plates > 0;
+              if (!hasFood) return {};
+              if (!hasPlate) return {};
+              return { state: full };
+            },
+          })
+          /** The food goes on the stove. */
+          .on(cook, { to: [cooking], handler: () => ({ state: cooking }) });
+        m.state(cooking)
+          /** Cooks the food and says when it is ready. */
+          .effect({
+            name: "cookMeal",
+            sends: [cooked],
+            fn: ({ signal, emit }) => {
+              cookMeal().then(() => {
+                if (signal.aborted) return;
+                emit(cooked.create());
+              });
+            },
+          })
+          /** Gives the food 10 seconds on the stove. */
+          .effect({
+            name: "cookTimer",
+            sends: [overcooked],
+            fn: (input) => withTimeout(10_000, { input, event: () => overcooked.create() }),
+          })
+          /** The food is ready: one more plate on the table. */
+          .on(cooked, {
+            to: [hungry],
+            handler: (_event, { context }) => {
+              context.set({ plates: context.get().plates + 1 });
+              return { state: hungry };
+            },
+          })
+          /** Burnt food goes in the bin, so no plate. */
+          .on(overcooked, { to: [hungry], handler: () => ({ state: hungry }) });
       },
     });
   },

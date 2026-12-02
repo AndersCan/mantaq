@@ -58,7 +58,7 @@ describe("AST never fails the run", () => {
       status: "not_analyzed",
       location: null,
       reason:
-        "no m.on/m.onAny registration for (idle, apply) found in packages/inspect/src/fixtures/switchy.ts",
+        "no m.state(idle).on(apply) or m.any().on(apply) found in packages/inspect/src/fixtures/switchy.ts",
       snippet: null,
     });
   });

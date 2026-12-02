@@ -52,7 +52,7 @@ describe("broadcast", () => {
         states: [off, onState],
         initial: off,
         setup: (m) => {
-          m.on(off, { event: toggle, to: [onState], handler: () => ({ state: onState }) });
+          m.state(off).on(toggle, { to: [onState], handler: () => ({ state: onState }) });
         },
       }),
       toggle,
@@ -87,8 +87,8 @@ describe("broadcast", () => {
         states: [off, onState],
         initial: off,
         setup: (m) => {
-          m.on(off, { event: toggle, to: [onState], handler: () => ({ state: onState }) });
-          m.on(onState, { event: reset, to: [off], handler: () => ({ state: off }) });
+          m.state(off).on(toggle, { to: [onState], handler: () => ({ state: onState }) });
+          m.state(onState).on(reset, { to: [off], handler: () => ({ state: off }) });
         },
       }),
     );
@@ -139,7 +139,7 @@ describe("broadcast", () => {
         states: [childOff, childOn],
         initial: childOff,
         setup: (m) => {
-          m.on(childOff, { event: pong, to: [childOn], handler: () => ({ state: childOn }) });
+          m.state(childOff).on(pong, { to: [childOn], handler: () => ({ state: childOn }) });
         },
       }),
     );
@@ -151,8 +151,7 @@ describe("broadcast", () => {
       states: [idle, done],
       initial: idle,
       setup: (m) => {
-        m.on(idle, {
-          event: ping,
+        m.state(idle).on(ping, {
           to: [done],
           handler: () => {
             broadcast(map, pong.create());

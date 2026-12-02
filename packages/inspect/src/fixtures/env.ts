@@ -16,7 +16,7 @@ export const env = machine("env", {
       states: [idle],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: ping, handler: () => ({}) });
+        m.state(idle).on(ping, { handler: () => ({}) });
       },
     });
   },

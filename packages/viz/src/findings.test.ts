@@ -623,11 +623,12 @@ describe("arrow descriptions", () => {
 
   test("an undocumented handler gives the exact message", () => {
     const [note] = arrowNotes(build({ ...base, edges: [edge("a", "b", "go")] }));
-    expect(note?.message).toBe(
-      "go in a has no description. The handler for go in a (m.ts:3) has no /** */ comment, so the Step list shows nothing under go. Add /** what happened and what the machine does next */ right before that m.on, or before its .on in a chain.",
-    );
-    expect(note?.note).toBe(true);
-    expect(note?.state).toBe("a");
+    expect({ message: note?.message, note: note?.note, state: note?.state }).toEqual({
+      message:
+        "go in a has no description. The handler for go in a (m.ts:3) has no /** */ comment, so the Step list shows nothing under go. Add /** what happened and what the machine does next */ on the line above that .on under m.state(...).",
+      note: true,
+      state: "a",
+    });
   });
 
   test("one handler with two targets and a stay edge gives one note", () => {
@@ -655,7 +656,7 @@ describe("arrow descriptions", () => {
     expect(notes).toHaveLength(1);
     expect(notes[0]?.state).toBeNull();
     expect(notes[0]?.message).toBe(
-      "end from any state has no description. The m.onAny handler for end (m.ts:3) has no /** */ comment, so the Step list shows nothing under end. Add /** what happened and what the machine does next */ right before that m.onAny.",
+      "end from any state has no description. The m.any().on(end) handler (m.ts:3) has no /** */ comment, so the Step list shows nothing under end. Add /** what happened and what the machine does next */ on the line above that .on under m.any().",
     );
   });
 
@@ -689,16 +690,17 @@ describe("arrow descriptions", () => {
       edges: [effectEdge],
     });
     const [note] = arrowNotes(one);
-    expect(note?.message).toBe(
-      'tidy in a has no description. No m.effect(a, …) call has a /** */ comment, so the Step list shows nothing under "Entering a runs:". Add /** what happens while a runs tidy */ right before m.effect(a, …).',
-    );
     const two = build({
       states: [
         vizState("a", { initial: true, doc: "A.", effects: [{ name: "tidy" }, { name: "sweep" }] }),
       ],
       edges: [effectEdge],
     });
-    expect(arrowNotes(two)[0]?.title).toBe("tidy and sweep in a have no description");
+    expect({ message: note?.message, title: arrowNotes(two)[0]?.title }).toEqual({
+      message:
+        'tidy in a has no description. No .effect link under m.state(a) has a /** */ comment, so the Step list shows nothing under "Entering a runs:". Add /** what happens while a runs tidy */ on the line above .effect( under m.state(a).',
+      title: "tidy and sweep in a have no description",
+    });
   });
 
   test("a stay-only handler gives one note", () => {

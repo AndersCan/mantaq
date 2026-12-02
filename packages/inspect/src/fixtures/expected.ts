@@ -32,28 +32,28 @@ export const expected = machine("expected", {
       clock,
       context: initialContext,
       setup: (m) => {
-        /** Counting begins. */
-        m.on(idle, { event: begin, to: [counting], handler: () => ({ state: counting }) });
-        /** The count goes up. */
-        m.on(counting, {
-          event: bump,
-          to: [counting],
-          handler: (_event, { context }) => {
-            context.set({ count: context.get().count + 1 });
-            return { state: counting };
-          },
-        });
-        /** A tag is added. */
-        m.on(counting, {
-          event: tag,
-          to: [counting],
-          handler: (received, { context }) => {
-            context.set({ ...context.get(), note: received.payload.note });
-            return { state: counting };
-          },
-        });
-        /** The count is finished. */
-        m.on(counting, { event: finish, to: [done], handler: () => ({ state: done }) });
+        m.state(idle)
+          /** Counting begins. */
+          .on(begin, { to: [counting], handler: () => ({ state: counting }) });
+        m.state(counting)
+          /** The count goes up. */
+          .on(bump, {
+            to: [counting],
+            handler: (_event, { context }) => {
+              context.set({ count: context.get().count + 1 });
+              return { state: counting };
+            },
+          })
+          /** A tag is added. */
+          .on(tag, {
+            to: [counting],
+            handler: (received, { context }) => {
+              context.set({ ...context.get(), note: received.payload.note });
+              return { state: counting };
+            },
+          })
+          /** The count is finished. */
+          .on(finish, { to: [done], handler: () => ({ state: done }) });
       },
     });
   },

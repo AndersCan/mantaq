@@ -22,32 +22,30 @@ export function makeActor() {
       label: "x",
     } as Ctx,
     setup: (m) => {
-      m.on(ready, {
-        event: rename,
-        handler: (e, { context }) => {
-          const c = context.get();
-          const todo = c.items.find((item) => item.id === e.payload.id);
-          if (todo) todo.text = e.payload.text;
-          context.set(c);
-          return {};
-        },
-      });
-      m.on(ready, {
-        event: relabel,
-        handler: (e, { context }) => {
-          context.set({ ...context.get(), label: e.payload.label });
-          return {};
-        },
-      });
-      m.on(ready, {
-        event: reverse,
-        handler: (_e, { context }) => {
-          const c = context.get();
-          c.items.reverse();
-          context.set(c);
-          return {};
-        },
-      });
+      m.state(ready)
+        .on(rename, {
+          handler: (e, { context }) => {
+            const c = context.get();
+            const todo = c.items.find((item) => item.id === e.payload.id);
+            if (todo) todo.text = e.payload.text;
+            context.set(c);
+            return {};
+          },
+        })
+        .on(relabel, {
+          handler: (e, { context }) => {
+            context.set({ ...context.get(), label: e.payload.label });
+            return {};
+          },
+        })
+        .on(reverse, {
+          handler: (_e, { context }) => {
+            const c = context.get();
+            c.items.reverse();
+            context.set(c);
+            return {};
+          },
+        });
     },
   });
 }

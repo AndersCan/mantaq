@@ -17,7 +17,7 @@ export const unhandled = machine("unhandled", {
       states: [idle, finished],
       initial: idle,
       setup: (m) => {
-        m.on(idle, { event: start, to: [finished], handler: () => ({ state: finished }) });
+        m.state(idle).on(start, { to: [finished], handler: () => ({ state: finished }) });
       },
     });
   },

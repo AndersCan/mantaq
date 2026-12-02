@@ -24,30 +24,33 @@ export const documented = machine("documented", {
       initial: waiting,
       clock,
       setup: (m) => {
-        /**
-         * Starting moves on.
-         *
-         * Nothing is saved yet.
-         */
-        m.on(waiting, { event: start, to: [done], handler: () => ({ state: done }) });
-        /** Greets the visitor. */
-        m.effect(waiting, { name: "greet", fn: () => undefined });
-        /** Plays a chime. */
-        m.effect(waiting, { name: "chime", fn: () => undefined });
-        m.effect(done, { name: "tidy", fn: () => undefined });
-        /** Counts the hours. */
-        m.effect(idle, { name: "tick", fn: () => undefined })
-          /** Rings the bell. */
-          .effect(idle, { name: "bell", fn: () => undefined });
-        m.onAny({ event: finish, to: [done], handler: () => ({ state: done }) });
-        /** First of the chain, see {@link waiting}. */
-        m.on(done, { event: again, to: [waiting], handler: () => ({ state: waiting }) })
+        m.state(waiting)
+          /**
+           * Starting moves on.
+           *
+           * Nothing is saved yet.
+           */
+          .on(start, { to: [done], handler: () => ({ state: done }) })
+          /** Greets the visitor. */
+          .effect({ name: "greet", fn: () => undefined })
+          /** Plays a chime. */
+          .effect({ name: "chime", fn: () => undefined });
+        m.state(done)
+          .effect({ name: "tidy", fn: () => undefined })
+          /** First of the chain, see {@link waiting}. */
+          .on(again, { to: [waiting], handler: () => ({ state: waiting }) })
           /**
            * Second of the chain.
            * @param event ignored
            */
-          .on(done, { event: more, to: [waiting], handler: () => ({ state: waiting }) })
-          .on(done, { event: last, to: [waiting], handler: () => ({ state: waiting }) });
+          .on(more, { to: [waiting], handler: () => ({ state: waiting }) })
+          .on(last, { to: [waiting], handler: () => ({ state: waiting }) });
+        m.state(idle)
+          /** Counts the hours. */
+          .effect({ name: "tick", fn: () => undefined })
+          /** Rings the bell. */
+          .effect({ name: "bell", fn: () => undefined });
+        m.any().on(finish, { to: [done], handler: () => ({ state: done }) });
       },
     });
   },

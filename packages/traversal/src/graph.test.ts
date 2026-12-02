@@ -14,8 +14,7 @@ function createFlatActor() {
     states: [idleState, activeState],
     initial: idleState,
     setup: (machine) => {
-      machine.on(idleState, {
-        event: goEvent,
+      machine.state(idleState).on(goEvent, {
         to: [activeState],
         handler: () => ({ state: activeState }),
       });
@@ -35,7 +34,7 @@ function createAnyWildcardActor() {
     states: [idleState, activeState],
     initial: idleState,
     setup: (machine) => {
-      machine.onAny({ event: goEvent, to: [activeState], handler: () => ({ state: activeState }) });
+      machine.any().on(goEvent, { to: [activeState], handler: () => ({ state: activeState }) });
     },
   });
 }
@@ -53,16 +52,16 @@ function createInternalEventActor() {
     states: [idleState, activeState],
     initial: idleState,
     setup: (machine) => {
-      machine.on(idleState, {
-        event: goEvent,
-        to: [activeState],
-        handler: () => ({ state: activeState }),
-      });
-      machine.on(idleState, {
-        event: pingEvent,
-        to: [idleState],
-        handler: () => ({ state: idleState }),
-      });
+      machine
+        .state(idleState)
+        .on(goEvent, {
+          to: [activeState],
+          handler: () => ({ state: activeState }),
+        })
+        .on(pingEvent, {
+          to: [idleState],
+          handler: () => ({ state: idleState }),
+        });
     },
   });
 }
@@ -79,8 +78,7 @@ function createFinalStateActor() {
     states: [idleState, doneState],
     initial: idleState,
     setup: (machine) => {
-      machine.on(idleState, {
-        event: finishEvent,
+      machine.state(idleState).on(finishEvent, {
         to: [doneState],
         handler: () => ({ state: doneState }),
       });
@@ -100,8 +98,7 @@ function createRegionActor() {
     states: [childStateA, childStateB],
     initial: childStateA,
     setup: (machine) => {
-      machine.on(childStateA, {
-        event: toggleEvent,
+      machine.state(childStateA).on(toggleEvent, {
         to: [childStateB],
         handler: () => ({ state: childStateB }),
       });
@@ -119,8 +116,7 @@ function createRegionActor() {
     initial: parentState,
     regions: { region1: child },
     setup: (machine) => {
-      machine.on(parentState, {
-        event: startEvent,
+      machine.state(parentState).on(startEvent, {
         to: [parentState],
         handler: () => ({ state: parentState }),
       });
@@ -284,7 +280,7 @@ describe("buildGraph", () => {
       states: [idleState, doneState],
       initial: idleState,
       setup: (machine) => {
-        machine.onAny({ event: goEvent, to: [doneState], handler: () => ({ state: doneState }) });
+        machine.any().on(goEvent, { to: [doneState], handler: () => ({ state: doneState }) });
       },
     });
 
@@ -305,8 +301,10 @@ describe("buildGraph", () => {
       states: [idleState],
       initial: idleState,
       setup: (machine) => {
-        machine.effect(idleState, { name: "loadUser", sends: [loaded], fn: () => undefined });
-        machine.effect(idleState, { name: "startPolling", fn: () => undefined });
+        machine
+          .state(idleState)
+          .effect({ name: "loadUser", sends: [loaded], fn: () => undefined })
+          .effect({ name: "startPolling", fn: () => undefined });
       },
     });
     const loop = buildGraph(actor).edges.find((edge) => edge.label === "effect:idle");
@@ -337,7 +335,7 @@ describe("buildGraph", () => {
       states: [idleState],
       initial: idleState,
       setup: (machine) => {
-        machine.on(idleState, { event: goEvent, handler: isTransitionExplosion });
+        machine.state(idleState).on(goEvent, { handler: isTransitionExplosion });
       },
     });
 
@@ -394,8 +392,7 @@ describe("buildGraph", () => {
       states: [idleState, activeState],
       initial: { state: idleState, payload: { count: 0 } },
       setup: (machine) => {
-        machine.on(idleState, {
-          event: goEvent,
+        machine.state(idleState).on(goEvent, {
           to: [activeState],
           handler: () => ({ state: activeState }),
         });
@@ -462,8 +459,7 @@ describe("buildGraph with sampleContexts", () => {
       initial: idleState,
       context: { ready: false },
       setup: (machine) => {
-        machine.on(idleState, {
-          event: goEvent,
+        machine.state(idleState).on(goEvent, {
           to: [activeState, blockedState],
           handler: (_sentEvent, { context }) =>
             context.get().ready ? { state: activeState } : { state: blockedState },
@@ -550,8 +546,7 @@ describe("buildGraph with sampleContexts", () => {
       initial: idleState,
       context: { note: "" },
       setup: (machine) => {
-        machine.on(idleState, {
-          event: goEvent,
+        machine.state(idleState).on(goEvent, {
           to: [activeState],
           handler: () => ({ state: activeState }),
         });
@@ -593,8 +588,7 @@ describe("buildGraph with sampleContexts", () => {
       initial: idleState,
       context: { threshold: 0 },
       setup: (machine) => {
-        machine.on(idleState, {
-          event: goEvent,
+        machine.state(idleState).on(goEvent, {
           handler: (_sentEvent, { context }) => (context.get().threshold > 10 ? {} : {}),
         });
       },

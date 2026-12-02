@@ -50,12 +50,11 @@ describe("ActorMap mutation tests", () => {
       states: [off, onState],
       initial: off,
       setup: (m) => {
-        m.on(off, {
-          event: toggle,
+        m.state(off).on(toggle, {
           to: [onState],
           handler: () => ({ state: onState, emit: [output.create({ from: actorKey })] }),
         });
-        m.on(onState, { event: toggle, to: [off], handler: () => ({ state: off }) });
+        m.state(onState).on(toggle, { to: [off], handler: () => ({ state: off }) });
       },
     });
     return { actor, toggle, output, off, on: onState };
@@ -71,8 +70,8 @@ describe("ActorMap mutation tests", () => {
       states: [off, onState],
       initial: off,
       setup: (m) => {
-        m.on(off, { event: toggle, to: [onState], handler: () => ({ state: onState }) });
-        m.effect(onState, {
+        m.state(off).on(toggle, { to: [onState], handler: () => ({ state: onState }) });
+        m.state(onState).effect({
           name: "captureSignal",
           fn: ({ signal }) => {
             capture.signal = signal;
@@ -153,8 +152,8 @@ describe("ActorMap mutation tests", () => {
         states: [off, onState],
         initial: off,
         setup: (m) => {
-          m.on(off, { event: toggle, to: [onState], handler: () => ({ state: onState }) });
-          m.effect(onState, {
+          m.state(off).on(toggle, { to: [onState], handler: () => ({ state: onState }) });
+          m.state(onState).effect({
             name: "countEffect",
             fn: () => {
               effectCount++;
@@ -188,12 +187,11 @@ describe("ActorMap directed mutation tests", () => {
       states: [off, onState],
       initial: off,
       setup: (m) => {
-        m.on(off, {
-          event: toggle,
+        m.state(off).on(toggle, {
           to: [onState],
           handler: () => ({ state: onState, emit: [output.create({ from: actorKey })] }),
         });
-        m.on(onState, { event: toggle, to: [off], handler: () => ({ state: off }) });
+        m.state(onState).on(toggle, { to: [off], handler: () => ({ state: off }) });
       },
     });
     return { actor, toggle, output };
@@ -279,7 +277,7 @@ describe("ActorMap autoReap directed mutation tests", () => {
         states: [off, onState],
         initial: off,
         setup: (m) =>
-          m.on(off, { event: toggle, to: [onState], handler: () => ({ state: onState }) }),
+          m.state(off).on(toggle, { to: [onState], handler: () => ({ state: onState }) }),
       }),
       toggle,
     };
@@ -297,7 +295,7 @@ describe("ActorMap autoReap directed mutation tests", () => {
           states: [off, onState],
           initial: off,
           setup: (m) =>
-            m.on(off, { event: toggle, to: [onState], handler: () => ({ state: onState }) }),
+            m.state(off).on(toggle, { to: [onState], handler: () => ({ state: onState }) }),
         }),
       { autoReap: true },
     );
@@ -340,7 +338,7 @@ describe("ActorMap autoReap directed mutation tests", () => {
           context: {},
           states: [off],
           initial: off,
-          setup: (m) => m.on(off, { event: goEvent, handler: () => JSON.parse("{") }),
+          setup: (m) => m.state(off).on(goEvent, { handler: () => JSON.parse("{") }),
         }),
       { autoReap: true },
     );
@@ -362,8 +360,9 @@ describe("ActorMap autoReap directed mutation tests", () => {
           states: [init, done],
           initial: init,
           setup: (m) => {
-            m.effect(init, { name: "emitTick", fn: ({ emit }) => emit(tick.create()) });
-            m.on(init, { event: tick, to: [done], handler: () => ({ state: done }) });
+            m.state(init)
+              .effect({ name: "emitTick", fn: ({ emit }) => emit(tick.create()) })
+              .on(tick, { to: [done], handler: () => ({ state: done }) });
           },
         }),
       { autoReap: true },

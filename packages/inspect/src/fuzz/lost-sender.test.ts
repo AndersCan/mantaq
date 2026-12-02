@@ -18,7 +18,7 @@ function create() {
     initial: idle,
     clock,
     setup: (m) => {
-      m.on(idle, { event: ping, to: [idle], handler: () => ({ state: idle }) });
+      m.state(idle).on(ping, { to: [idle], handler: () => ({ state: idle }) });
     },
   });
   const c = Actor({
@@ -27,7 +27,7 @@ function create() {
     initial: idle,
     clock,
     setup: (m) => {
-      m.on(idle, { event: ping, to: [idle], handler: () => ({ state: idle }) });
+      m.state(idle).on(ping, { to: [idle], handler: () => ({ state: idle }) });
     },
   });
   const a = Actor({
@@ -38,16 +38,15 @@ function create() {
     initial: idle,
     clock,
     setup: (m) => {
-      m.on(idle, {
-        event: go,
-        to: [idle],
-        handler: () => ({ state: idle, emit: [ping.create(), lostOne.create()] }),
-      });
-      m.on(idle, {
-        event: fire,
-        to: [idle],
-        handler: () => ({ state: idle, emit: [ping.create(), lostOne.create()] }),
-      });
+      m.state(idle)
+        .on(go, {
+          to: [idle],
+          handler: () => ({ state: idle, emit: [ping.create(), lostOne.create()] }),
+        })
+        .on(fire, {
+          to: [idle],
+          handler: () => ({ state: idle, emit: [ping.create(), lostOne.create()] }),
+        });
     },
   });
   onOutput(a, (out) => (out.type === "PING" ? b.send(out as never) : c.send(out as never)));

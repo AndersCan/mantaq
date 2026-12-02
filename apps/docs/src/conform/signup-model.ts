@@ -27,25 +27,23 @@ export const signupModel = machine("signupModel", {
       context: { email: "", password: "" },
       setup: (m) => {
         for (const from of [fillingForm, showingEmailProblem, showingPasswordProblem]) {
-          m.on(from, {
-            event: typeEmail,
-            to: [fillingForm],
-            handler: ({ payload }, { context }) => {
-              context.set({ ...context.get(), email: payload.email });
-              return { state: fillingForm };
-            },
-          });
-          m.on(from, {
-            event: typePassword,
-            to: [fillingForm],
-            handler: ({ payload }, { context }) => {
-              context.set({ ...context.get(), password: payload.password });
-              return { state: fillingForm };
-            },
-          });
+          m.state(from)
+            .on(typeEmail, {
+              to: [fillingForm],
+              handler: ({ payload }, { context }) => {
+                context.set({ ...context.get(), email: payload.email });
+                return { state: fillingForm };
+              },
+            })
+            .on(typePassword, {
+              to: [fillingForm],
+              handler: ({ payload }, { context }) => {
+                context.set({ ...context.get(), password: payload.password });
+                return { state: fillingForm };
+              },
+            });
         }
-        m.on(fillingForm, {
-          event: pressSignUp,
+        m.state(fillingForm).on(pressSignUp, {
           to: [showingEmailProblem, showingPasswordProblem, signedUp],
           handler: (_event, { context }) => {
             const { email, password } = context.get();

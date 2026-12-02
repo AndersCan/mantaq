@@ -36,8 +36,8 @@ function makeActor() {
     states: [stateA, stateB],
     initial: stateA,
     setup: (machine) => {
-      machine.on(stateA, { event: goEvent, to: [stateB], handler: () => ({ state: stateB }) });
-      machine.on(stateB, { event: stopEvent, to: [stateA], handler: () => ({ state: stateA }) });
+      machine.state(stateA).on(goEvent, { to: [stateB], handler: () => ({ state: stateB }) });
+      machine.state(stateB).on(stopEvent, { to: [stateA], handler: () => ({ state: stateA }) });
     },
   });
 }
@@ -55,8 +55,7 @@ function makeActorWithContext() {
     states: [stateA, stateB],
     initial: stateA,
     setup: (machine) => {
-      machine.on(stateA, {
-        event: goEvent,
+      machine.state(stateA).on(goEvent, {
         to: [stateB],
         handler: (_sentEvent, { context }) => {
           const current = context.get();

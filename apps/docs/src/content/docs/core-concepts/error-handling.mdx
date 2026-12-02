@@ -41,21 +41,22 @@ const payments = Actor({
   states: [submitting, success, error],
   initial: submitting,
   setup: (m) => {
-    m.effect(submitting, {
-      name: "chargeCard",
-      sends: [paymentOk, paymentFail],
-      fn: ({ signal, emit }) => {
-        chargeCard("4242 4242 4242 4242")
-          .then((id) => {
-            if (!signal.aborted) emit(paymentOk.create({ orderId: id }));
-          })
-          .catch((r) => {
-            if (!signal.aborted) emit(paymentFail.create({ reason: String(r) }));
-          });
-      },
-    });
-    m.on(submitting, { event: paymentOk, to: [success], handler: () => ({ state: success }) });
-    m.on(submitting, { event: paymentFail, to: [error], handler: () => ({ state: error }) });
+    m.state(submitting)
+      .effect({
+        name: "chargeCard",
+        sends: [paymentOk, paymentFail],
+        fn: ({ signal, emit }) => {
+          chargeCard("4242 4242 4242 4242")
+            .then((id) => {
+              if (!signal.aborted) emit(paymentOk.create({ orderId: id }));
+            })
+            .catch((r) => {
+              if (!signal.aborted) emit(paymentFail.create({ reason: String(r) }));
+            });
+        },
+      })
+      .on(paymentOk, { to: [success], handler: () => ({ state: success }) })
+      .on(paymentFail, { to: [error], handler: () => ({ state: error }) });
   },
 });
 ```

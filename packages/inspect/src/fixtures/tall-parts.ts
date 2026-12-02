@@ -20,9 +20,12 @@ export const tallParts = machine("tallParts", {
       states: [hub, ...leaves],
       initial: hub,
       setup: (m) => {
-        leaves.forEach((leaf, i) => {
-          m.on(hub, { event: goes[i]!, to: [leaf], handler: () => ({ state: leaf }) });
-        });
+        for (const [index, leaf] of leaves.entries()) {
+          const exit = goes[index];
+          if (exit !== undefined) {
+            m.state(hub).on(exit, { to: [leaf], handler: () => ({ state: leaf }) });
+          }
+        }
       },
     }),
     other: small(clock),

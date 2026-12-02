@@ -20,8 +20,7 @@ export const lockedDoor = machine("lockedDoor", {
       initial: closedDoor,
       clock: options.clock,
       setup: (m) => {
-        m.on(closedDoor, {
-          event: pushDoor,
+        m.state(closedDoor).on(pushDoor, {
           to: [openedDoor, lockedOut],
           handler: () => ({ state: options.locked === true ? lockedOut : openedDoor }),
         });

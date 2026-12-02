@@ -346,8 +346,8 @@ describe("driver effects and reset", () => {
           states: [waitingS, busyS],
           initial: waitingS,
           setup: (m) => {
-            m.on(waitingS, { event: go, to: [busyS], handler: () => ({ state: busyS }) });
-            m.effect(busyS, {
+            m.state(waitingS).on(go, { to: [busyS], handler: () => ({ state: busyS }) });
+            m.state(busyS).effect({
               name: "work",
               fn: () => {
                 ran.push("work");
@@ -363,8 +363,7 @@ describe("driver effects and reset", () => {
         states: [open],
         initial: open,
         setup: (m) => {
-          m.on(open, {
-            event: added,
+          m.state(open).on(added, {
             handler: () => {
               jobs.ensure("j1");
               return {};
@@ -492,8 +491,7 @@ function inlineMachine(options: {
           states: [sendingS, sentS],
           initial: sendingS,
           setup: (m) => {
-            m.on(sendingS, {
-              event: uploadConfirmedEvent,
+            m.state(sendingS).on(uploadConfirmedEvent, {
               to: [sentS],
               handler: () => {
                 if (options.childThrows === true) throw new Error("boom");
@@ -509,20 +507,19 @@ function inlineMachine(options: {
         states: [openS],
         initial: openS,
         setup: (m) => {
-          m.on(openS, {
-            event: photoAddedEvent,
-            handler: (added) => {
-              options.onAdded(photos, added.payload.photoId);
-              return {};
-            },
-          });
-          m.on(openS, {
-            event: clearedEvent,
-            handler: () => {
-              for (const key of photos.keys()) photos.kill(key);
-              return {};
-            },
-          });
+          m.state(openS)
+            .on(photoAddedEvent, {
+              handler: (added) => {
+                options.onAdded(photos, added.payload.photoId);
+                return {};
+              },
+            })
+            .on(clearedEvent, {
+              handler: () => {
+                for (const key of photos.keys()) photos.kill(key);
+                return {};
+              },
+            });
         },
       });
       if (options.before !== undefined) photos.spawn(options.before);

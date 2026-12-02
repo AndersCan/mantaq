@@ -24,42 +24,38 @@ export const counterModel = machine("counterModel", {
       initial: empty,
       context: { count: 0 },
       setup: (m) => {
-        m.on(empty, {
-          event: increment,
+        m.state(empty).on(increment, {
           to: [counting],
           handler: (_event, { context }) => {
             context.set({ count: 1 });
             return { state: counting };
           },
         });
-        m.on(counting, {
-          event: increment,
-          to: [counting, full],
-          handler: (_event, { context }) => {
-            const count = context.get().count + 1;
-            context.set({ count });
-            return { state: count >= MAX ? full : counting };
-          },
-        });
-        m.on(counting, {
-          event: decrement,
-          to: [empty, counting],
-          handler: (_event, { context }) => {
-            const count = context.get().count - 1;
-            context.set({ count });
-            return { state: count === 0 ? empty : counting };
-          },
-        });
-        m.on(full, {
-          event: decrement,
+        m.state(counting)
+          .on(increment, {
+            to: [counting, full],
+            handler: (_event, { context }) => {
+              const count = context.get().count + 1;
+              context.set({ count });
+              return { state: count >= MAX ? full : counting };
+            },
+          })
+          .on(decrement, {
+            to: [empty, counting],
+            handler: (_event, { context }) => {
+              const count = context.get().count - 1;
+              context.set({ count });
+              return { state: count === 0 ? empty : counting };
+            },
+          });
+        m.state(full).on(decrement, {
           to: [counting],
           handler: (_event, { context }) => {
             context.set({ count: context.get().count - 1 });
             return { state: counting };
           },
         });
-        m.onAny({
-          event: reset,
+        m.any().on(reset, {
           to: [empty],
           handler: (_event, { context }) => {
             context.set({ count: 0 });

@@ -23,17 +23,17 @@ Actor({
   initial: fillingForm,
   clock: VirtualClock(),
   setup: (m) => {
-    m.on(fillingForm, { event: submit, to: [submitting], handler: () => ({ state: submitting }) });
-    m.effect(submitting, {
-      name: "startSubmitTimeout",
-      sends: [submittingDone],
-      fn: (input) => withTimeout(800, { input, event: () => submittingDone.create() }),
-    });
-    m.on(submitting, {
-      event: submittingDone,
-      to: [submitted],
-      handler: () => ({ state: submitted }),
-    });
+    m.state(fillingForm).on(submit, { to: [submitting], handler: () => ({ state: submitting }) });
+    m.state(submitting)
+      .effect({
+        name: "startSubmitTimeout",
+        sends: [submittingDone],
+        fn: (input) => withTimeout(800, { input, event: () => submittingDone.create() }),
+      })
+      .on(submittingDone, {
+        to: [submitted],
+        handler: () => ({ state: submitted }),
+      });
   },
 });
 ```
@@ -54,23 +54,23 @@ effect's abort signal to the timer so it is removed on exit:
 clock.setTimeout(delay, { signal, cb: () => emit(retryDone.create()) });
 ```
 
-## Cross-State Handling → onAny
+## Cross-State Handling → m.any()
 
 Events that do the same thing in every state (cancel, disconnect, purge). The target may depend on payload or context, never on the current state. Diagrams draw it once, from "any state".
 
 <!-- docs-check: skip -->
 
 ```ts
-m.onAny({ event: disconnect, to: [disconnected], handler: () => ({ state: disconnected }) });
+m.any().on(disconnect, { to: [disconnected], handler: () => ({ state: disconnected }) });
 ```
 
-Target depends on the current state (back, next)? One `m.on` per state, not `onAny` branching on the handler's `state`. Each registration then declares its exact target and the diagram shows exact source/target pairs (`@mantaq/inspect` warns otherwise).
+Target depends on the current state (back, next)? One `m.state(s).on` per state, not `m.any().on` branching on the handler's `state`. Each registration then declares its exact target and the diagram shows exact source/target pairs (`@mantaq/inspect` warns otherwise).
 
 <!-- docs-check: skip -->
 
 ```ts
-m.on(payment, { event: back, to: [shippingAddress], handler: () => ({ state: shippingAddress }) });
-m.on(error, { event: back, to: [payment], handler: () => ({ state: payment }) });
+m.state(payment).on(back, { to: [shippingAddress], handler: () => ({ state: shippingAddress }) });
+m.state(error).on(back, { to: [payment], handler: () => ({ state: payment }) });
 ```
 
 ## Parallel Concerns → Regions
@@ -91,8 +91,7 @@ Actor({ regions: { health: healthMonitor, movement: movementActor }, ... });
 <!-- docs-check: skip -->
 
 ```ts
-m.onAny({
-  event: toggleEvent,
+m.any().on(toggleEvent, {
   handler: (_ev, { actor }) => {
     actor.regions.movement.send(jumpEvent.create());
     return {};
@@ -124,25 +123,22 @@ Actor({
   states: [reviewingOrder, chargingCard, cardDeclined, packingParcel],
   initial: reviewingOrder,
   setup: (m) => {
-    m.on(reviewingOrder, {
-      event: placeOrder,
+    m.state(reviewingOrder).on(placeOrder, {
       to: [chargingCard],
       handler: () => ({ state: chargingCard }),
     });
-    m.on(chargingCard, {
-      event: declined,
-      to: [cardDeclined],
-      handler: () => ({ state: cardDeclined }),
-    });
-    m.on(cardDeclined, {
-      event: retryCard,
+    m.state(chargingCard)
+      .on(declined, {
+        to: [cardDeclined],
+        handler: () => ({ state: cardDeclined }),
+      })
+      .on(charged, {
+        to: [packingParcel],
+        handler: () => ({ state: packingParcel }),
+      });
+    m.state(cardDeclined).on(retryCard, {
       to: [chargingCard],
       handler: () => ({ state: chargingCard }),
-    });
-    m.on(chargingCard, {
-      event: charged,
-      to: [packingParcel],
-      handler: () => ({ state: packingParcel }),
     });
   },
 });
@@ -158,7 +154,7 @@ Actor({
 Worked, tested examples in [`packages/examples/`](https://github.com/AndersCan/mantaq/tree/main/packages/examples). Read the one that matches:
 
 - Event sourcing (context as log + fold): [`event-sourcing.test.ts`](https://github.com/AndersCan/mantaq/blob/main/packages/examples/event-sourcing.test.ts)
-- Saga / orchestration (emit chains, compensation via `onAny`): [`saga-orchestrator.test.ts`](https://github.com/AndersCan/mantaq/blob/main/packages/examples/saga-orchestrator.test.ts)
+- Saga / orchestration (emit chains, compensation via `m.any().on`): [`saga-orchestrator.test.ts`](https://github.com/AndersCan/mantaq/blob/main/packages/examples/saga-orchestrator.test.ts)
 - Undo/redo (context snapshots as history): [`undo-redo-editor.test.ts`](https://github.com/AndersCan/mantaq/blob/main/packages/examples/undo-redo-editor.test.ts)
 - Request/response with timeout: [`request-response.test.ts`](https://github.com/AndersCan/mantaq/blob/main/packages/examples/request-response.test.ts)
 - Dynamic children: [`actor-map.test.ts`](https://github.com/AndersCan/mantaq/blob/main/packages/examples/actor-map.test.ts)

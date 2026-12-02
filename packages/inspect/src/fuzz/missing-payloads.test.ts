@@ -21,17 +21,16 @@ function createLockActor(clock: Clock) {
     states: [off, on],
     initial: off,
     setup: (m) => {
-      m.on(off, {
-        event: lockSet,
-        to: [on, off],
-        handler: (e) => ({ state: e.payload.lockOn ? on : off }),
-      });
-      m.on(off, {
-        event: probe,
-        to: [on, off],
-        handler: (e) => ({ state: "flag" in e.payload ? on : off }),
-      });
-      m.on(off, { event: go, to: [on], handler: () => ({ state: on }) });
+      m.state(off)
+        .on(lockSet, {
+          to: [on, off],
+          handler: (e) => ({ state: e.payload.lockOn ? on : off }),
+        })
+        .on(probe, {
+          to: [on, off],
+          handler: (e) => ({ state: "flag" in e.payload ? on : off }),
+        })
+        .on(go, { to: [on], handler: () => ({ state: on }) });
     },
   });
 }
@@ -159,8 +158,7 @@ test("a read after the run ended is not part of that trace", () => {
         states: [off, on],
         initial: off,
         setup: (m) => {
-          m.on(off, {
-            event: keep,
+          m.state(off).on(keep, {
             to: [on],
             handler: (e) => {
               kept = e.payload;

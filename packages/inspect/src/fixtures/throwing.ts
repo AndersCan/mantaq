@@ -16,12 +16,11 @@ export const throwing = machine("throwing", {
       initial: idle,
       clock,
       setup: (m) => {
-        m.on(idle, {
-          event: pick,
+        m.state(idle).on(pick, {
           to: [picked],
           handler: (e) => ({ state: routes[e.payload.side]!.next }),
         });
-        m.on(picked, { event: pick, to: [idle], handler: () => ({ state: idle }) });
+        m.state(picked).on(pick, { to: [idle], handler: () => ({ state: idle }) });
       },
     });
   },

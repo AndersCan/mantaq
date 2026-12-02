@@ -27,7 +27,7 @@ function walker(options: WalkerOptions) {
     initial: idle,
     clock,
     setup: (m) => {
-      m.on(idle, { event: goEvent, to: [first, second], handler: () => ({ state: target() }) });
+      m.state(idle).on(goEvent, { to: [first, second], handler: () => ({ state: target() }) });
     },
   });
 }

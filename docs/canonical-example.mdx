@@ -121,64 +121,83 @@ function createCheckoutActor(
     clock: c,
     context: initialContext,
     setup: (m) => {
-      m.effect(submitting, {
-        name: "chargeCard",
-        fn: (input) => {
-          const s = input.context.get();
-          withPromise(chargeCardImpl(s.paymentInfo!.cardNumber), input.signal, input.emit, {
-            success: (orderId) => paymentOk.create({ orderId }),
-            error: (reason) => paymentFail.create({ reason: String(reason) }),
-          });
-          withTimeout(800, input, () => paymentTimeout.create());
-        },
-      });
-      m.on(payment, {
-        event: back,
+      m.state(submitting)
+        .effect({
+          name: "chargeCard",
+          fn: (input) => {
+            const s = input.context.get();
+            withPromise(chargeCardImpl(s.paymentInfo!.cardNumber), input.signal, input.emit, {
+              success: (orderId) => paymentOk.create({ orderId }),
+              error: (reason) => paymentFail.create({ reason: String(reason) }),
+            });
+            withTimeout(800, input, () => paymentTimeout.create());
+          },
+        })
+        .on(paymentOk, {
+          to: [success],
+          handler: (event, opts) => {
+            const cur = opts.context.get();
+            cur.orderId = event.payload.orderId;
+            opts.context.set(cur);
+            return { state: success };
+          },
+        })
+        .on(paymentFail, {
+          to: [error],
+          handler: () => ({ state: error }),
+        })
+        .on(paymentTimeout, {
+          to: [error],
+          handler: () => ({ state: error }),
+        });
+      m.state(payment)
+        .on(back, {
+          to: [shippingAddress],
+          handler: (_event, opts) => {
+            const cur = opts.context.get();
+            cur.paymentInfo = undefined;
+            opts.context.set(cur);
+            return { state: shippingAddress };
+          },
+        })
+        .on(submitPayment, {
+          to: [submitting],
+          handler: (event, opts) => {
+            const cur = opts.context.get();
+            cur.paymentInfo = event.payload;
+            opts.context.set(cur);
+            return { state: submitting };
+          },
+        });
+      m.state(shippingAddress)
+        .on(back, {
+          to: [basicInfo],
+          handler: (_event, opts) => {
+            const cur = opts.context.get();
+            cur.shippingAddress = undefined;
+            opts.context.set(cur);
+            return { state: basicInfo };
+          },
+        })
+        .on(submitShipping, {
+          to: [payment],
+          handler: (event, opts) => {
+            const cur = opts.context.get();
+            cur.shippingAddress = event.payload;
+            opts.context.set(cur);
+            return { state: payment };
+          },
+        });
+      m.state(error).on(back, { to: [payment], handler: () => ({ state: payment }) });
+      m.state(basicInfo).on(submitBasicInfo, {
         to: [shippingAddress],
-        handler: (_event, opts) => {
+        handler: (event, opts) => {
           const cur = opts.context.get();
-          cur.paymentInfo = undefined;
+          cur.basicInfo = event.payload;
           opts.context.set(cur);
           return { state: shippingAddress };
         },
       });
-      m.on(shippingAddress, {
-        event: back,
-        to: [basicInfo],
-        handler: (_event, opts) => {
-          const cur = opts.context.get();
-          cur.shippingAddress = undefined;
-          opts.context.set(cur);
-          return { state: basicInfo };
-        },
-      });
-      m.on(error, { event: back, to: [payment], handler: () => ({ state: payment }) });
-      m.on(basicInfo, submitBasicInfo, (event, opts) => {
-        const cur = opts.context.get();
-        cur.basicInfo = event.payload;
-        opts.context.set(cur);
-        return { state: shippingAddress };
-      });
-      m.on(shippingAddress, submitShipping, (event, opts) => {
-        const cur = opts.context.get();
-        cur.shippingAddress = event.payload;
-        opts.context.set(cur);
-        return { state: payment };
-      });
-      m.on(payment, submitPayment, (event, opts) => {
-        const cur = opts.context.get();
-        cur.paymentInfo = event.payload;
-        opts.context.set(cur);
-        return { state: submitting };
-      });
-      m.on(submitting, paymentOk, (event, opts) => {
-        const cur = opts.context.get();
-        cur.orderId = event.payload.orderId;
-        opts.context.set(cur);
-        return { state: success };
-      });
-      m.on(submitting, paymentFail, () => ({ state: error }));
-      m.on(submitting, paymentTimeout, () => ({ state: error }));
     },
   });
   return { actor, clock: c };
@@ -206,9 +225,12 @@ const fraudMonitor = new Actor({
   states: [scanning, cleared, flagged],
   initial: scanning,
   setup: (m) => {
-    m.on(scanning, scanDone, (event) => ({
-      state: event.payload.risky ? flagged : cleared,
-    }));
+    m.state(scanning).on(scanDone, {
+      to: [flagged, cleared],
+      handler: (event) => ({
+        state: event.payload.risky ? flagged : cleared,
+      }),
+    });
   },
 });
 
@@ -256,8 +278,15 @@ function createOrderWorker(orderId: string) {
     initial: picking,
     context: { orderId },
     setup: (m) => {
-      m.on(picking, ship, () => ({ state: shipped }));
-      m.on(picking, cancel, () => ({ state: picking }));
+      m.state(picking)
+        .on(ship, {
+          to: [shipped],
+          handler: () => ({ state: shipped }),
+        })
+        .on(cancel, {
+          to: [picking],
+          handler: () => ({ state: picking }),
+        });
     },
   });
 }
@@ -269,13 +298,17 @@ const shop = new Actor({
   states: [open],
   initial: open,
   setup: (m) => {
-    m.on(open, checkoutDone, (event) => {
-      orders.ensure(event.payload.orderId, () => createOrderWorker(event.payload.orderId));
-      return {};
+    m.state(open).on(checkoutDone, {
+      handler: (event) => {
+        orders.ensure(event.payload.orderId, () => createOrderWorker(event.payload.orderId));
+        return {};
+      },
     });
-    m.onAny(cancelAll, () => {
-      broadcast(orders, cancel.create());
-      return {};
+    m.any().on(cancelAll, {
+      handler: () => {
+        broadcast(orders, cancel.create());
+        return {};
+      },
     });
   },
 });
@@ -320,28 +353,38 @@ function createRequestHandler(orderId: string, clock) {
     clock,
     context: { orderId, timeoutMs: 0 },
     setup: (m) => {
-      m.on(idle, request, (event, opts) => {
-        const s = opts.context.get();
-        s.timeoutMs = event.payload.timeoutMs;
-        opts.context.set(s);
-        return { state: pending };
-      });
-      m.effect(pending, {
-        name: "startResponseTimeout",
-        fn: (input) => {
-          withTimeout(input.context.get().timeoutMs, input, () => timeout.create());
+      m.state(idle).on(request, {
+        to: [pending],
+        handler: (event, opts) => {
+          const s = opts.context.get();
+          s.timeoutMs = event.payload.timeoutMs;
+          opts.context.set(s);
+          return { state: pending };
         },
       });
-      m.on(pending, answer, (event) => ({
-        state: answered,
-        emit: [
-          requestSettled.create({ orderId, status: "answered", result: event.payload.result }),
-        ],
-      }));
-      m.on(pending, timeout, () => ({
-        state: timedOut,
-        emit: [requestSettled.create({ orderId, status: "timedOut" })],
-      }));
+      m.state(pending)
+        .effect({
+          name: "startResponseTimeout",
+          fn: (input) => {
+            withTimeout(input.context.get().timeoutMs, input, () => timeout.create());
+          },
+        })
+        .on(answer, {
+          to: [answered],
+          handler: (event) => ({
+            state: answered,
+            emit: [
+              requestSettled.create({ orderId, status: "answered", result: event.payload.result }),
+            ],
+          }),
+        })
+        .on(timeout, {
+          to: [timedOut],
+          handler: () => ({
+            state: timedOut,
+            emit: [requestSettled.create({ orderId, status: "timedOut" })],
+          }),
+        });
     },
   });
 }

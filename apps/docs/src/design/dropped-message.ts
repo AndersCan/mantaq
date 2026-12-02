@@ -29,22 +29,23 @@ export const cookMachine = machine("cook", {
       states: [serving, carryingDish, onBreak],
       initial: serving,
       setup: (m) => {
-        /** A dish arrives while serving: pick it up. */
-        m.on(serving, {
-          event: dishReady,
-          to: [carryingDish],
-          handler: () => ({ state: carryingDish }),
-        });
-        /** The dish is served. */
-        m.on(carryingDish, {
-          event: dishServed,
-          to: [serving],
-          handler: () => ({ state: serving }),
-        });
-        /** Only a waiter who is serving can start a break. */
-        m.on(serving, { event: breakStarted, to: [onBreak], handler: () => ({ state: onBreak }) });
-        /** The break is over. */
-        m.on(onBreak, { event: breakEnded, to: [serving], handler: () => ({ state: serving }) });
+        m.state(serving)
+          /** A dish arrives while serving: pick it up. */
+          .on(dishReady, {
+            to: [carryingDish],
+            handler: () => ({ state: carryingDish }),
+          })
+          /** Only a waiter who is serving can start a break. */
+          .on(breakStarted, { to: [onBreak], handler: () => ({ state: onBreak }) });
+        m.state(carryingDish)
+          /** The dish is served. */
+          .on(dishServed, {
+            to: [serving],
+            handler: () => ({ state: serving }),
+          });
+        m.state(onBreak)
+          /** The break is over. */
+          .on(breakEnded, { to: [serving], handler: () => ({ state: serving }) });
       },
     });
     const kitchen = Actor({
@@ -53,8 +54,9 @@ export const cookMachine = machine("cook", {
       states: [open],
       initial: open,
       setup: (m) => {
-        /** A cooked dish becomes a DISH_READY for the waiter. */
-        m.on(open, { event: dishCooked, handler: () => ({ emit: [dishReady.create()] }) });
+        m.state(open)
+          /** A cooked dish becomes a DISH_READY for the waiter. */
+          .on(dishCooked, { handler: () => ({ emit: [dishReady.create()] }) });
       },
     });
     onOutput(kitchen, (out) => waiter.send(out as never));

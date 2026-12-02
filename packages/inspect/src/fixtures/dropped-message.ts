@@ -26,14 +26,13 @@ export const droppedMessage = machine("droppedMessage", {
       initial: serving,
       clock,
       setup: (m) => {
-        m.on(serving, {
-          event: dishReady,
-          to: [carryingDish],
-          handler: () => ({ state: carryingDish }),
-        });
-        m.on(serving, { event: breakStarted, to: [onBreak], handler: () => ({ state: onBreak }) });
-        m.on(carryingDish, {
-          event: dishServed,
+        m.state(serving)
+          .on(dishReady, {
+            to: [carryingDish],
+            handler: () => ({ state: carryingDish }),
+          })
+          .on(breakStarted, { to: [onBreak], handler: () => ({ state: onBreak }) });
+        m.state(carryingDish).on(dishServed, {
           to: [serving],
           handler: () => ({ state: serving }),
         });
@@ -46,7 +45,7 @@ export const droppedMessage = machine("droppedMessage", {
       initial: open,
       clock,
       setup: (m) => {
-        m.on(open, { event: dishCooked, handler: () => ({ emit: [dishReady.create()] }) });
+        m.state(open).on(dishCooked, { handler: () => ({ emit: [dishReady.create()] }) });
       },
     });
     onOutput(kitchen, (out) => waiter.send(out as never));

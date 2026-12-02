@@ -11,8 +11,9 @@ export function yActor() {
     states: [idle, busy],
     initial: idle,
     setup: (m) => {
-      /** Y starts the work. */
-      m.on(idle, { event: go, to: [busy], handler: () => ({ state: busy }) });
+      m.state(idle)
+        /** Y starts the work. */
+        .on(go, { to: [busy], handler: () => ({ state: busy }) });
     },
   });
 }

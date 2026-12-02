@@ -13,7 +13,7 @@ const timedOut = state("timedOut")();
 const start = event("start")();
 const expired = event("expired")();
 
-const create = () => {
+function create() {
   const clock = VirtualClock();
   const actor = Actor({
     inputs: [start],
@@ -22,17 +22,18 @@ const create = () => {
     initial: idle,
     clock,
     setup: (m) => {
-      m.on(idle, { event: start, to: [waiting], handler: () => ({ state: waiting }) });
-      m.effect(waiting, {
-        name: "deadline",
-        sends: [expired],
-        fn: (input) => withTimeout(30000, { input, event: () => expired.create() }),
-      });
-      m.on(waiting, { event: expired, to: [timedOut], handler: () => ({ state: timedOut }) });
+      m.state(idle).on(start, { to: [waiting], handler: () => ({ state: waiting }) });
+      m.state(waiting)
+        .effect({
+          name: "deadline",
+          sends: [expired],
+          fn: (input) => withTimeout(30000, { input, event: () => expired.create() }),
+        })
+        .on(expired, { to: [timedOut], handler: () => ({ state: timedOut }) });
     },
   });
   return { actor, clock };
-};
+}
 const machine = toViz([{ id: "timed", ...create() }]).machines[0]!;
 const current = (root: HTMLElement) => root.querySelector(".explore")?.getAttribute("data-current");
 const arrow = (root: HTMLElement, id: string) =>

@@ -59,7 +59,7 @@ const a = new Actor({
   inputs: [click],
   states: [idle],
   initial: idle,
-  setup: (m) => m.on(idle, { event: click, handler: () => ({}) }),
+  setup: (m) => m.state(idle).on(click, { handler: () => ({}) }),
 });
 a.send(click.create());
 ```
@@ -176,8 +176,7 @@ class Context<T> {
   get(): T;
   set(value: T): void;
 }
-m.on(idle, {
-  event: tick,
+m.state(idle).on(tick, {
   handler: (_e, { context }) => {
     const s = context.get();
     s.count += 1;
@@ -315,7 +314,7 @@ actor.recover({ state: idle, context: { retries: 0 } });
 
 ### on("transition", fn)
 
-Observability hook fired for every **handled** event (matched a state or `onAny` handler), including self-transitions and no-op results, with the real event, internal events from effects included. `from` is the state before dispatch, `to` is the event's own transition target (captured before any cascade runs, so cascaded internal events each report their own `from`/`to` correctly). `transitioned` is true when a state step was applied (including self-transitions, whose effects re-run). `effects` lists the names of the target state's effects that actually ran on entry, in registration order. Not fired for dropped events. This is the instrumentation primitive behind `@mantaq/test`'s coverage.
+Observability hook fired for every **handled** event (matched a state or `m.any().on` handler), including self-transitions and no-op results, with the real event, internal events from effects included. `from` is the state before dispatch, `to` is the event's own transition target (captured before any cascade runs, so cascaded internal events each report their own `from`/`to` correctly). `transitioned` is true when a state step was applied (including self-transitions, whose effects re-run). `effects` lists the names of the target state's effects that actually ran on entry, in registration order. Not fired for dropped events. This is the instrumentation primitive behind `@mantaq/test`'s coverage.
 
 ```ts
 actor.on("transition", ({ event, from, to, transitioned, effects }) => {
@@ -417,31 +416,33 @@ The type-safe transition/effect registrar passed to `setup`. Targets validate ag
 
 ```ts
 class ActorBuilder<States, Inputs, Internal, Outputs, ActorContext> {
-  on<
-    S extends States[number],
-    E extends Inputs[number] | Internal[number],
-    To extends States[number][],
-  >(stateRef: S, options: { event: E; to?: To; handler: Handler<To[number]> }): this;
-  onAny<E extends Inputs[number] | Internal[number], To extends States[number][]>(options: {
-    event: E;
-    to?: To;
-    handler: Handler<To[number]>;
-  }): this;
-  effect<S extends States[number], const E extends readonly Internal[number][] | undefined>(
-    stateRef: S,
-    def: { name: string; sends?: E; fn: EffectFn<ActorContext, PayloadOf<S>, EmitOf<E>> },
+  state<S extends States[number]>(stateRef: S): StateBuilder<S>;
+  any(): AnyStateBuilder;
+}
+
+class AnyStateBuilder {
+  on<E extends Inputs[number] | Internal[number], To extends States[number][]>(
+    event: E,
+    options: { to?: To; handler: Handler<To[number]> },
   ): this;
+}
+
+class StateBuilder<S> extends AnyStateBuilder {
+  effect<const E extends readonly Internal[number][] | undefined>(definition: {
+    name: string;
+    sends?: E;
+    fn: EffectFn<ActorContext, PayloadOf<S>, EmitOf<E>>;
+  }): this;
 }
 // EmitOf<E> = the created events listed in `sends`; any InternalEvent when `sends` is omitted
 // Handler<To> = (event, opts: { context: Context<ActorContext>; actor: AnyActor }) =>
 //   { state?: To; payload?: unknown; emit?: Array<{ type: string; payload?: unknown }> }
-m.on(idle, {
-  event: click,
+m.state(idle).on(click, {
   to: [active],
   handler: () => ({ state: active, emit: [pong.create()] }),
 });
-m.onAny({ event: click, to: [idle], handler: () => ({ state: idle }) });
-m.effect(active, {
+m.any().on(click, { to: [idle], handler: () => ({ state: idle }) });
+m.state(active).effect({
   name: "markReady",
   sends: [],
   fn: ({ context }) => {
@@ -557,7 +558,7 @@ interface EffectInput<ActorContext, Payload = unknown, Emit = InternalEvent> {
 compile time. `sends: []` allows no emits. Without `sends`, `emit` accepts any `InternalEvent`.
 
 `Payload` is inferred from the state's declared payload when the effect is registered with
-`m.effect(stateRef, { name, fn })`. `state.payload` is typed, no cast needed. States declared without a
+`m.state(stateRef).effect({ name, fn })`. `state.payload` is typed, no cast needed. States declared without a
 payload generic (`state("idle")()`) keep `payload: unknown`.
 
 ### EffectFn
@@ -568,7 +569,7 @@ An effect function, run on state entry; the signal aborts on state exit or actor
 type EffectFn<ActorContext, Payload = unknown, Emit = InternalEvent> = (
   input: EffectInput<ActorContext, Payload, Emit>,
 ) => void | Promise<void>;
-m.effect(loading, {
+m.state(loading).effect({
   name: "fetchUrl",
   fn: ({ signal, emit, state }) => {
     state.payload.url; // typed to loading's payload

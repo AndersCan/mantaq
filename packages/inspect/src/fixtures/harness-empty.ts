@@ -12,7 +12,7 @@ export const empty = machine("empty", {
       initial: idle,
       clock,
       setup: (m) => {
-        m.on(idle, { event: ping, handler: () => ({}) });
+        m.state(idle).on(ping, { handler: () => ({}) });
       },
     });
   },

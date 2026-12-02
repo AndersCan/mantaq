@@ -18,10 +18,11 @@ export const boardWalk = machine("boardWalk", {
       initial: idle,
       clock,
       setup: (m) => {
-        m.on(idle, { event: ping, to: [on], handler: () => ({ state: on }) });
-        m.on(on, { event: loop, to: [on], handler: () => ({ state: on }) });
-        m.on(on, { event: boom, to: [hot], handler: () => ({ state: hot }) });
-        m.effect(hot, {
+        m.state(idle).on(ping, { to: [on], handler: () => ({ state: on }) });
+        m.state(on)
+          .on(loop, { to: [on], handler: () => ({ state: on }) })
+          .on(boom, { to: [hot], handler: () => ({ state: hot }) });
+        m.state(hot).effect({
           name: "explode",
           sends: [],
           fn: () => {
@@ -45,8 +46,7 @@ export const boardPair = machine("boardPair", {
       initial: quiet,
       clock,
       setup: (m) => {
-        m.on(quiet, {
-          event: poke,
+        m.state(quiet).on(poke, {
           to: [quiet],
           handler: () => {
             throw new Error("no poke");
@@ -83,15 +83,15 @@ export const boardRelay = machine("boardRelay", {
       initial: serving,
       clock,
       setup: (m) => {
-        m.on(serving, { event: ready, to: [carrying], handler: () => ({ state: carrying }) });
-        m.on(serving, {
-          event: served,
-          to: [serving],
-          handler: () => {
-            throw new Error("nothing to serve");
-          },
-        });
-        m.on(carrying, { event: served, to: [serving], handler: () => ({ state: serving }) });
+        m.state(serving)
+          .on(ready, { to: [carrying], handler: () => ({ state: carrying }) })
+          .on(served, {
+            to: [serving],
+            handler: () => {
+              throw new Error("nothing to serve");
+            },
+          });
+        m.state(carrying).on(served, { to: [serving], handler: () => ({ state: serving }) });
       },
     });
     const kitchen = Actor({
@@ -101,7 +101,7 @@ export const boardRelay = machine("boardRelay", {
       initial: cooking,
       clock,
       setup: (m) => {
-        m.on(cooking, { event: cooked, handler: () => ({ emit: [ready.create()] }) });
+        m.state(cooking).on(cooked, { handler: () => ({ emit: [ready.create()] }) });
       },
     });
     kitchen.on("output", { fn: (out) => waiter.send(out as never) });

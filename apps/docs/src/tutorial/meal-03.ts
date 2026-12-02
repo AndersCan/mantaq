@@ -21,15 +21,15 @@ export const meal3 = machine("meal3", {
       states: [hungry, full],
       initial: hungry,
       setup: (m) => {
-        /** Food makes a hungry person full. */
-        m.on(hungry, {
-          event: eat,
-          to: [full],
-          handler: (event) => {
-            if (event.payload.food === "") return {};
-            return { state: full };
-          },
-        });
+        m.state(hungry)
+          /** Food makes a hungry person full. */
+          .on(eat, {
+            to: [full],
+            handler: (event) => {
+              if (event.payload.food === "") return {};
+              return { state: full };
+            },
+          });
       },
     });
   },

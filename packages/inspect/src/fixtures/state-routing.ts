@@ -14,8 +14,7 @@ export const stateRouting = machine("stateRouting", {
       states: [first, second, third],
       initial: first,
       setup: (m) => {
-        m.onAny({
-          event: back,
+        m.any().on(back, {
           to: [first, second],
           handler: () => {
             if (actor.state.name === "third") return { state: second };

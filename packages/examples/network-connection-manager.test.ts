@@ -84,22 +84,19 @@ function createConnectionManager(clock?: VirtualClock) {
     initial: healthStates.unknown,
     context: {},
     setup: (m) => {
-      m.on(healthStates.unknown, {
-        event: healthCheckResult,
+      m.state(healthStates.unknown).on(healthCheckResult, {
         to: [healthStates.healthy, healthStates.degraded],
         handler: (event) => ({
           state: event.payload.healthy ? healthStates.healthy : healthStates.degraded,
         }),
       });
-      m.on(healthStates.healthy, {
-        event: healthCheckResult,
+      m.state(healthStates.healthy).on(healthCheckResult, {
         to: [healthStates.healthy, healthStates.degraded],
         handler: (event) => ({
           state: event.payload.healthy ? healthStates.healthy : healthStates.degraded,
         }),
       });
-      m.on(healthStates.degraded, {
-        event: healthCheckResult,
+      m.state(healthStates.degraded).on(healthCheckResult, {
         to: [healthStates.healthy, healthStates.degraded],
         handler: (event) => ({
           state: event.payload.healthy ? healthStates.healthy : healthStates.degraded,
@@ -139,113 +136,109 @@ function createConnectionManager(clock?: VirtualClock) {
       health: healthMonitor,
     },
     setup: (m) => {
-      m.effect(connectionStates.connecting, {
-        name: "startConnectionTimeout",
-        fn: ({ signal, clock, emit }) => {
-          const timeoutId = clock.setTimeout(2000, {
-            cb: () => {
-              emit(managerEvents.CONNECTION_ESTABLISHED.create());
-            },
-          });
-          signal.addEventListener("abort", () => clock.clearTimeout(timeoutId));
-        },
-      });
-      m.effect(connectionStates.reconnecting, {
-        name: "scheduleReconnect",
-        fn: ({ signal, clock, emit, context }) => {
-          const snapshot = context.get();
-          const delay = snapshot.backoffMs * Math.pow(2, snapshot.retryCount);
-          const timeoutId = clock.setTimeout(delay, {
-            cb: () => {
-              emit(managerEvents.CONNECTION_ESTABLISHED.create());
-            },
-          });
-          signal.addEventListener("abort", () => clock.clearTimeout(timeoutId));
-        },
-      });
-      m.on(connectionStates.disconnected, {
-        event: connectEvent,
+      m.state(connectionStates.connecting)
+        .effect({
+          name: "startConnectionTimeout",
+          fn: ({ signal, clock, emit }) => {
+            const timeoutId = clock.setTimeout(2000, {
+              cb: () => {
+                emit(managerEvents.CONNECTION_ESTABLISHED.create());
+              },
+            });
+            signal.addEventListener("abort", () => clock.clearTimeout(timeoutId));
+          },
+        })
+        .on(managerEvents.CONNECTION_ESTABLISHED, {
+          to: [connectionStates.connected],
+          handler: (_event, { context }) => {
+            const current = context.get();
+            current.retryCount = 0;
+            context.set(current);
+            return { state: connectionStates.connected };
+          },
+        })
+        .on(connectionFailed, {
+          to: [connectionStates.reconnecting, connectionStates.failed],
+          handler: (received, { context }) => {
+            const current = context.get();
+            current.lastError = received.payload.error;
+            current.retryCount += 1;
+            context.set(current);
+            if (current.retryCount >= current.maxRetries) {
+              return { state: connectionStates.failed };
+            }
+            return { state: connectionStates.reconnecting };
+          },
+        });
+      m.state(connectionStates.reconnecting)
+        .effect({
+          name: "scheduleReconnect",
+          fn: ({ signal, clock, emit, context }) => {
+            const snapshot = context.get();
+            const delay = snapshot.backoffMs * Math.pow(2, snapshot.retryCount);
+            const timeoutId = clock.setTimeout(delay, {
+              cb: () => {
+                emit(managerEvents.CONNECTION_ESTABLISHED.create());
+              },
+            });
+            signal.addEventListener("abort", () => clock.clearTimeout(timeoutId));
+          },
+        })
+        .on(managerEvents.CONNECTION_ESTABLISHED, {
+          to: [connectionStates.connected],
+          handler: (_event, { context }) => {
+            const current = context.get();
+            current.retryCount = 0;
+            context.set(current);
+            return { state: connectionStates.connected };
+          },
+        })
+        .on(connectionFailed, {
+          to: [connectionStates.failed],
+          handler: (event, { context }) => {
+            const current = context.get();
+            current.lastError = event.payload.error;
+            current.retryCount += 1;
+            context.set(current);
+            if (current.retryCount >= current.maxRetries) {
+              return { state: connectionStates.failed };
+            }
+            return {};
+          },
+        })
+        .on(managerEvents.RETRY, { handler: () => ({}) });
+      m.state(connectionStates.disconnected).on(connectEvent, {
         to: [connectionStates.connecting],
-        handler: (event, { context }) => {
+        handler: (received, { context }) => {
           const current = context.get();
-          current.url = event.payload.url;
+          current.url = received.payload.url;
           current.retryCount = 0;
           current.lastError = undefined;
           context.set(current);
           return { state: connectionStates.connecting };
         },
       });
-      m.on(connectionStates.connecting, {
-        event: managerEvents.CONNECTION_ESTABLISHED,
-        to: [connectionStates.connected],
-        handler: (_event, { context }) => {
-          const current = context.get();
-          current.retryCount = 0;
-          context.set(current);
-          return { state: connectionStates.connected };
-        },
-      });
-      m.on(connectionStates.connecting, {
-        event: connectionFailed,
-        to: [connectionStates.reconnecting, connectionStates.failed],
-        handler: (event, { context }) => {
-          const current = context.get();
-          current.lastError = event.payload.error;
-          current.retryCount += 1;
-          context.set(current);
-          if (current.retryCount >= current.maxRetries) {
-            return { state: connectionStates.failed };
-          }
-          return { state: connectionStates.reconnecting };
-        },
-      });
-      m.on(connectionStates.connected, {
-        event: managerEvents.DISCONNECT,
-        to: [connectionStates.disconnected],
-        handler: () => ({
-          state: connectionStates.disconnected,
-        }),
-      });
-      m.on(connectionStates.connected, {
-        event: healthCheckResult,
-        to: [connectionStates.reconnecting],
-        handler: (event, { context }) => {
-          actor.regions.health.send(healthCheckResult.create({ healthy: event.payload.healthy }));
-          if (!event.payload.healthy) {
-            const current = context.get();
-            current.lastError = "Health check failed";
-            current.retryCount = 0;
-            context.set(current);
-            return { state: connectionStates.reconnecting };
-          }
-          return {};
-        },
-      });
-      m.on(connectionStates.reconnecting, {
-        event: managerEvents.CONNECTION_ESTABLISHED,
-        to: [connectionStates.connected],
-        handler: (_event, { context }) => {
-          const current = context.get();
-          current.retryCount = 0;
-          context.set(current);
-          return { state: connectionStates.connected };
-        },
-      });
-      m.on(connectionStates.reconnecting, {
-        event: connectionFailed,
-        to: [connectionStates.failed],
-        handler: (event, { context }) => {
-          const current = context.get();
-          current.lastError = event.payload.error;
-          current.retryCount += 1;
-          context.set(current);
-          if (current.retryCount >= current.maxRetries) {
-            return { state: connectionStates.failed };
-          }
-          return {};
-        },
-      });
-      m.on(connectionStates.reconnecting, { event: managerEvents.RETRY, handler: () => ({}) });
+      m.state(connectionStates.connected)
+        .on(managerEvents.DISCONNECT, {
+          to: [connectionStates.disconnected],
+          handler: () => ({
+            state: connectionStates.disconnected,
+          }),
+        })
+        .on(healthCheckResult, {
+          to: [connectionStates.reconnecting],
+          handler: (event, { context }) => {
+            actor.regions.health.send(healthCheckResult.create({ healthy: event.payload.healthy }));
+            if (!event.payload.healthy) {
+              const current = context.get();
+              current.lastError = "Health check failed";
+              current.retryCount = 0;
+              context.set(current);
+              return { state: connectionStates.reconnecting };
+            }
+            return {};
+          },
+        });
     },
   });
 

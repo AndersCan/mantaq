@@ -15,8 +15,7 @@ export const deadEnd = machine("deadEnd", {
       states: [waitingForRequest, waitingForReply],
       initial: waitingForRequest,
       setup: (m) => {
-        m.on(waitingForRequest, {
-          event: replyRequested,
+        m.state(waitingForRequest).on(replyRequested, {
           to: [waitingForReply],
           handler: () => ({ state: waitingForReply }),
         });

@@ -16,13 +16,14 @@ export const ticker = machine("ticker", {
       initial: idle,
       clock,
       setup: (m) => {
-        m.on(idle, { event: start, to: [counting], handler: () => ({ state: counting }) });
-        m.on(counting, { event: ticked, to: [counting], handler: () => ({ state: counting }) });
-        m.effect(counting, {
-          name: "tick",
-          sends: [ticked],
-          fn: (input) => withTimeout(1000, { input, event: () => ticked.create() }),
-        });
+        m.state(idle).on(start, { to: [counting], handler: () => ({ state: counting }) });
+        m.state(counting)
+          .on(ticked, { to: [counting], handler: () => ({ state: counting }) })
+          .effect({
+            name: "tick",
+            sends: [ticked],
+            fn: (input) => withTimeout(1000, { input, event: () => ticked.create() }),
+          });
       },
     }),
 });

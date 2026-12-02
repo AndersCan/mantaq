@@ -11,8 +11,8 @@ function worker(clock: Parameters<Parameters<typeof machine>[1]["create"]>[0]["c
     states: [idle, busy],
     initial: idle,
     setup: (m) => {
-      m.on(idle, { event: go, to: [busy], handler: () => ({ state: busy }) });
-      m.on(busy, { event: go, to: [idle], handler: () => ({ state: idle }) });
+      m.state(idle).on(go, { to: [busy], handler: () => ({ state: busy }) });
+      m.state(busy).on(go, { to: [idle], handler: () => ({ state: idle }) });
     },
   });
 }

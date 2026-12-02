@@ -91,7 +91,7 @@ function fuzzWarnings(
 }
 
 interface TargetOptions {
-  /** File with the `m.on` calls: edge explanations, and payload samples from the event types. */
+  /** File with the `.on` links: edge explanations, and payload samples from the event types. */
   source?: AnalysisSource;
   /** Sample payloads per event; replace the ones read from types. */
   payloads?: Readonly<Record<string, ReadonlyArray<VizJson>>>;

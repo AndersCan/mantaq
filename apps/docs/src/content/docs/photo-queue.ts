@@ -40,24 +40,23 @@ function createPhotoActor() {
     states: [sendingPhoto, waitingForRetry, photoSent],
     initial: sendingPhoto,
     setup: (m) => {
-      /** The server confirmed, so the photo is sent. */
-      m.on(sendingPhoto, {
-        event: uploadConfirmed,
-        to: [photoSent],
-        handler: () => ({ state: photoSent }),
-      });
-      /** The upload failed, so the photo waits for a retry. */
-      m.on(sendingPhoto, {
-        event: uploadFailed,
-        to: [waitingForRetry],
-        handler: () => ({ state: waitingForRetry }),
-      });
-      /** Retry sends the photo again. */
-      m.on(waitingForRetry, {
-        event: retryPressed,
-        to: [sendingPhoto],
-        handler: () => ({ state: sendingPhoto }),
-      });
+      m.state(sendingPhoto)
+        /** The server confirmed, so the photo is sent. */
+        .on(uploadConfirmed, {
+          to: [photoSent],
+          handler: () => ({ state: photoSent }),
+        })
+        /** The upload failed, so the photo waits for a retry. */
+        .on(uploadFailed, {
+          to: [waitingForRetry],
+          handler: () => ({ state: waitingForRetry }),
+        });
+      m.state(waitingForRetry)
+        /** Retry sends the photo again. */
+        .on(retryPressed, {
+          to: [sendingPhoto],
+          handler: () => ({ state: sendingPhoto }),
+        });
     },
   });
 }
@@ -70,32 +69,31 @@ export const photoQueueMachine = machine("photoQueue", {
       states: [showingEmptyQueue, showingQueue],
       initial: showingEmptyQueue,
       setup: (m) => {
-        /** The first photo starts the queue. */
-        m.on(showingEmptyQueue, {
-          event: photoAdded,
-          to: [showingQueue],
-          handler: (added) => {
-            photos.ensure(added.payload.photoId);
-            return { state: showingQueue };
-          },
-        });
-        /** Another photo joins the queue. */
-        m.on(showingQueue, {
-          event: photoAdded,
-          handler: (added) => {
-            photos.ensure(added.payload.photoId);
-            return {};
-          },
-        });
-        /** Clearing the queue removes every photo's actor. */
-        m.on(showingQueue, {
-          event: queueCleared,
-          to: [showingEmptyQueue],
-          handler: () => {
-            for (const key of photos.keys()) photos.kill(key);
-            return { state: showingEmptyQueue };
-          },
-        });
+        m.state(showingEmptyQueue)
+          /** The first photo starts the queue. */
+          .on(photoAdded, {
+            to: [showingQueue],
+            handler: (added) => {
+              photos.ensure(added.payload.photoId);
+              return { state: showingQueue };
+            },
+          });
+        m.state(showingQueue)
+          /** Another photo joins the queue. */
+          .on(photoAdded, {
+            handler: (added) => {
+              photos.ensure(added.payload.photoId);
+              return {};
+            },
+          })
+          /** Clearing the queue removes every photo's actor. */
+          .on(queueCleared, {
+            to: [showingEmptyQueue],
+            handler: () => {
+              for (const key of photos.keys()) photos.kill(key);
+              return { state: showingEmptyQueue };
+            },
+          });
       },
     });
     return { actor, photos };

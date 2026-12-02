@@ -116,64 +116,189 @@ function createSagaActor(clock?: VirtualClock) {
     clock: c,
     context: initialContext,
     setup: (m) => {
-      m.effect(sagaStates.reservingInventory, {
-        name: "reserveInventory",
-        fn: (input) => {
-          withTimeout(100, {
-            input: input,
-            event: () =>
-              INVENTORY_RESERVED.create({
-                result: { reservationId: `RES-${input.context.get().order?.orderId ?? "unknown"}` },
-              }),
-          });
-        },
-      });
-      m.effect(sagaStates.processingPayment, {
-        name: "processPayment",
-        fn: (input) => {
-          withTimeout(200, {
-            input: input,
-            event: () =>
-              PAYMENT_PROCESSED.create({
-                result: { transactionId: `TXN-${input.context.get().order?.orderId ?? "unknown"}` },
-              }),
-          });
-        },
-      });
-      m.effect(sagaStates.creatingShipment, {
-        name: "createShipment",
-        fn: (input) => {
-          withTimeout(150, {
-            input: input,
-            event: () =>
-              SHIPMENT_CREATED.create({
-                result: {
-                  trackingNumber: `TRK-${input.context.get().order?.orderId ?? "unknown"}`,
-                },
-              }),
-          });
-        },
-      });
-      m.effect(sagaStates.notifying, {
-        name: "sendNotification",
-        fn: (input) => {
-          withTimeout(50, { input: input, event: () => NOTIFICATION_SENT.create(undefined) });
-        },
-      });
-      m.effect(sagaStates.compensatingRefund, {
-        name: "runRefund",
-        fn: (input) => {
-          withTimeout(100, { input: input, event: () => REFUND_DONE.create(undefined) });
-        },
-      });
-      m.effect(sagaStates.compensatingRelease, {
-        name: "releaseInventory",
-        fn: (input) => {
-          withTimeout(80, { input: input, event: () => RELEASE_DONE.create(undefined) });
-        },
-      });
-      m.onAny({
-        event: CANCEL,
+      m.state(sagaStates.reservingInventory)
+        .effect({
+          name: "reserveInventory",
+          fn: (input) => {
+            withTimeout(100, {
+              input: input,
+              event: () => {
+                const orderId = input.context.get().order?.orderId ?? "unknown";
+                return INVENTORY_RESERVED.create({
+                  result: {
+                    reservationId: `RES-${orderId}`,
+                  },
+                });
+              },
+            });
+          },
+        })
+        .on(INVENTORY_RESERVED, {
+          to: [sagaStates.processingPayment],
+          handler: (event, { context }) => {
+            const current = context.get();
+            current.reservationId = event.payload.result.reservationId;
+            current.completedSteps = [...current.completedSteps, "inventory"];
+            context.set(current);
+            return { state: sagaStates.processingPayment };
+          },
+        })
+        .on(INVENTORY_FAILED, {
+          to: [failed],
+          handler: (event, { context }) => {
+            const current = context.get();
+            current.error = event.payload.error;
+            context.set(current);
+            return { state: failed };
+          },
+        });
+      m.state(sagaStates.processingPayment)
+        .effect({
+          name: "processPayment",
+          fn: (input) => {
+            withTimeout(200, {
+              input: input,
+              event: () => {
+                const orderId = input.context.get().order?.orderId ?? "unknown";
+                return PAYMENT_PROCESSED.create({
+                  result: {
+                    transactionId: `TXN-${orderId}`,
+                  },
+                });
+              },
+            });
+          },
+        })
+        .on(PAYMENT_PROCESSED, {
+          to: [sagaStates.creatingShipment],
+          handler: (event, { context }) => {
+            const current = context.get();
+            current.transactionId = event.payload.result.transactionId;
+            current.completedSteps = [...current.completedSteps, "payment"];
+            context.set(current);
+            return { state: sagaStates.creatingShipment };
+          },
+        })
+        .on(PAYMENT_FAILED, {
+          to: [sagaStates.compensatingRefund],
+          handler: (event, { context }) => {
+            const current = context.get();
+            current.error = event.payload.error;
+            current.completedSteps = [...current.completedSteps, "payment_failed"];
+            context.set(current);
+            return { state: sagaStates.compensatingRefund };
+          },
+        });
+      m.state(sagaStates.creatingShipment)
+        .effect({
+          name: "createShipment",
+          fn: (input) => {
+            withTimeout(150, {
+              input: input,
+              event: () => {
+                const orderId = input.context.get().order?.orderId ?? "unknown";
+                return SHIPMENT_CREATED.create({
+                  result: {
+                    trackingNumber: `TRK-${orderId}`,
+                  },
+                });
+              },
+            });
+          },
+        })
+        .on(SHIPMENT_CREATED, {
+          to: [sagaStates.notifying],
+          handler: (event, { context }) => {
+            const current = context.get();
+            current.trackingNumber = event.payload.result.trackingNumber;
+            current.completedSteps = [...current.completedSteps, "shipment"];
+            context.set(current);
+            return { state: sagaStates.notifying };
+          },
+        })
+        .on(SHIPMENT_FAILED, {
+          to: [sagaStates.compensatingRefund],
+          handler: (event, { context }) => {
+            const current = context.get();
+            current.error = event.payload.error;
+            context.set(current);
+            return { state: sagaStates.compensatingRefund };
+          },
+        });
+      m.state(sagaStates.notifying)
+        .effect({
+          name: "sendNotification",
+          fn: (input) => {
+            withTimeout(50, { input: input, event: () => NOTIFICATION_SENT.create(undefined) });
+          },
+        })
+        .on(NOTIFICATION_SENT, {
+          to: [completed],
+          handler: () => ({ state: completed }),
+        })
+        .on(NOTIFICATION_FAILED, {
+          to: [completed],
+          handler: (_event, { context }) => {
+            const current = context.get();
+            current.error = "Notification failed";
+            context.set(current);
+            return { state: completed };
+          },
+        });
+      m.state(sagaStates.compensatingRefund)
+        .effect({
+          name: "runRefund",
+          fn: (input) => {
+            withTimeout(100, { input: input, event: () => REFUND_DONE.create(undefined) });
+          },
+        })
+        .on(REFUND_DONE, {
+          to: [failed, sagaStates.compensatingRelease],
+          handler: (_event, { context }) => {
+            const current = context.get();
+            current.completedSteps = [...current.completedSteps, "refunded"];
+            context.set(current);
+            if (current.completedSteps.includes("inventory")) {
+              return { state: sagaStates.compensatingRelease };
+            }
+            return { state: failed };
+          },
+        })
+        .on(REFUND_FAILED, {
+          to: [failed],
+          handler: (event, { context }) => {
+            const current = context.get();
+            current.error = `Refund failed: ${event.payload.error}`;
+            context.set(current);
+            return { state: failed };
+          },
+        });
+      m.state(sagaStates.compensatingRelease)
+        .effect({
+          name: "releaseInventory",
+          fn: (input) => {
+            withTimeout(80, { input: input, event: () => RELEASE_DONE.create(undefined) });
+          },
+        })
+        .on(RELEASE_DONE, {
+          to: [failed],
+          handler: (_event, { context }) => {
+            const current = context.get();
+            current.completedSteps = [...current.completedSteps, "released"];
+            context.set(current);
+            return { state: failed };
+          },
+        })
+        .on(RELEASE_FAILED, {
+          to: [failed],
+          handler: (event, { context }) => {
+            const current = context.get();
+            current.error = `Release failed: ${event.payload.error}`;
+            context.set(current);
+            return { state: failed };
+          },
+        });
+      m.any().on(CANCEL, {
         to: [failed, sagaStates.compensatingRelease],
         handler: (_event, { context }) => {
           const current = context.get();
@@ -185,136 +310,13 @@ function createSagaActor(clock?: VirtualClock) {
           return { state: failed };
         },
       });
-      m.on(sagaStates.idle, {
-        event: START,
+      m.state(sagaStates.idle).on(START, {
         to: [sagaStates.reservingInventory],
-        handler: (event, { context }) => {
+        handler: (received, { context }) => {
           const current = context.get();
-          current.order = event.payload.order;
+          current.order = received.payload.order;
           context.set(current);
           return { state: sagaStates.reservingInventory };
-        },
-      });
-      m.on(sagaStates.reservingInventory, {
-        event: INVENTORY_RESERVED,
-        to: [sagaStates.processingPayment],
-        handler: (event, { context }) => {
-          const current = context.get();
-          current.reservationId = event.payload.result.reservationId;
-          current.completedSteps = [...current.completedSteps, "inventory"];
-          context.set(current);
-          return { state: sagaStates.processingPayment };
-        },
-      });
-      m.on(sagaStates.reservingInventory, {
-        event: INVENTORY_FAILED,
-        to: [failed],
-        handler: (event, { context }) => {
-          const current = context.get();
-          current.error = event.payload.error;
-          context.set(current);
-          return { state: failed };
-        },
-      });
-      m.on(sagaStates.processingPayment, {
-        event: PAYMENT_PROCESSED,
-        to: [sagaStates.creatingShipment],
-        handler: (event, { context }) => {
-          const current = context.get();
-          current.transactionId = event.payload.result.transactionId;
-          current.completedSteps = [...current.completedSteps, "payment"];
-          context.set(current);
-          return { state: sagaStates.creatingShipment };
-        },
-      });
-      m.on(sagaStates.processingPayment, {
-        event: PAYMENT_FAILED,
-        to: [sagaStates.compensatingRefund],
-        handler: (event, { context }) => {
-          const current = context.get();
-          current.error = event.payload.error;
-          current.completedSteps = [...current.completedSteps, "payment_failed"];
-          context.set(current);
-          return { state: sagaStates.compensatingRefund };
-        },
-      });
-      m.on(sagaStates.creatingShipment, {
-        event: SHIPMENT_CREATED,
-        to: [sagaStates.notifying],
-        handler: (event, { context }) => {
-          const current = context.get();
-          current.trackingNumber = event.payload.result.trackingNumber;
-          current.completedSteps = [...current.completedSteps, "shipment"];
-          context.set(current);
-          return { state: sagaStates.notifying };
-        },
-      });
-      m.on(sagaStates.creatingShipment, {
-        event: SHIPMENT_FAILED,
-        to: [sagaStates.compensatingRefund],
-        handler: (event, { context }) => {
-          const current = context.get();
-          current.error = event.payload.error;
-          context.set(current);
-          return { state: sagaStates.compensatingRefund };
-        },
-      });
-      m.on(sagaStates.notifying, {
-        event: NOTIFICATION_SENT,
-        to: [completed],
-        handler: () => ({ state: completed }),
-      });
-      m.on(sagaStates.notifying, {
-        event: NOTIFICATION_FAILED,
-        to: [completed],
-        handler: (_event, { context }) => {
-          const current = context.get();
-          current.error = "Notification failed";
-          context.set(current);
-          return { state: completed };
-        },
-      });
-      m.on(sagaStates.compensatingRefund, {
-        event: REFUND_DONE,
-        to: [failed, sagaStates.compensatingRelease],
-        handler: (_event, { context }) => {
-          const current = context.get();
-          current.completedSteps = [...current.completedSteps, "refunded"];
-          context.set(current);
-          if (current.completedSteps.includes("inventory")) {
-            return { state: sagaStates.compensatingRelease };
-          }
-          return { state: failed };
-        },
-      });
-      m.on(sagaStates.compensatingRefund, {
-        event: REFUND_FAILED,
-        to: [failed],
-        handler: (event, { context }) => {
-          const current = context.get();
-          current.error = `Refund failed: ${event.payload.error}`;
-          context.set(current);
-          return { state: failed };
-        },
-      });
-      m.on(sagaStates.compensatingRelease, {
-        event: RELEASE_DONE,
-        to: [failed],
-        handler: (_event, { context }) => {
-          const current = context.get();
-          current.completedSteps = [...current.completedSteps, "released"];
-          context.set(current);
-          return { state: failed };
-        },
-      });
-      m.on(sagaStates.compensatingRelease, {
-        event: RELEASE_FAILED,
-        to: [failed],
-        handler: (event, { context }) => {
-          const current = context.get();
-          current.error = `Release failed: ${event.payload.error}`;
-          context.set(current);
-          return { state: failed };
         },
       });
     },

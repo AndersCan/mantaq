@@ -38,8 +38,9 @@ const orders = createActorMap((orderId) =>
     initial: picking,
     context: { orderId },
     setup: (m) => {
-      m.on(picking, { event: ship, to: [shipped], handler: () => ({ state: shipped }) });
-      m.on(picking, { event: cancel, to: [picking], handler: () => ({ state: picking }) });
+      m.state(picking)
+        .on(ship, { to: [shipped], handler: () => ({ state: shipped }) })
+        .on(cancel, { to: [picking], handler: () => ({ state: picking }) });
     },
   }),
 );
@@ -85,15 +86,13 @@ const shop = Actor({
   states: [open],
   initial: open,
   setup: (m) => {
-    m.on(open, {
-      event: checkoutDone,
+    m.state(open).on(checkoutDone, {
       handler: (event) => {
         orders.ensure(event.payload.orderId);
         return {};
       },
     });
-    m.onAny({
-      event: cancelAll,
+    m.any().on(cancelAll, {
       handler: () => {
         broadcast(orders, cancel.create());
         return {};

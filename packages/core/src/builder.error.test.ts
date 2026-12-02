@@ -14,11 +14,11 @@ describe("ActorBuilder registration override", () => {
       initial: idle,
       setup: (m) => {
         function part(b: typeof m): void {
-          b.on(idle, { event: trigger, to: [active], handler: () => ({ state: active }) });
+          b.state(idle).on(trigger, { to: [active], handler: () => ({ state: active }) });
         }
         part(m);
         part(m);
-        m.on(idle, { event: trigger, to: [done], handler: () => ({ state: done }) });
+        m.state(idle).on(trigger, { to: [done], handler: () => ({ state: done }) });
       },
     });
     actor.send(trigger.create());

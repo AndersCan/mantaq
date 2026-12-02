@@ -35,26 +35,25 @@ function remembered(options: RememberedOptions) {
     clock,
     context: initialContext,
     setup: (m) => {
-      m.on(idle, { event: ask, to: [sending], handler: () => ({ state: sending }) });
-      m.effect(sending, {
-        name: "send",
-        sends: [sent],
-        fn: (input) => {
-          fromEffect.add("a");
-          return withTimeout(10, { input, event: () => sent.create({ code: "a" }) });
-        },
-      });
-      m.on(sending, {
-        event: sent,
-        to: [waiting],
-        handler: (each, { context }) => {
-          if (inContext) context.set({ codes: [each.payload.code] });
-          return { state: waiting };
-        },
-      });
-      m.on(waiting, { event: close, to: [closed], handler: () => ({ state: closed }) });
-      m.on(closed, {
-        event: answer,
+      m.state(idle).on(ask, { to: [sending], handler: () => ({ state: sending }) });
+      m.state(sending)
+        .effect({
+          name: "send",
+          sends: [sent],
+          fn: (input) => {
+            fromEffect.add("a");
+            return withTimeout(10, { input, event: () => sent.create({ code: "a" }) });
+          },
+        })
+        .on(sent, {
+          to: [waiting],
+          handler: (each, { context }) => {
+            if (inContext) context.set({ codes: [each.payload.code] });
+            return { state: waiting };
+          },
+        });
+      m.state(waiting).on(close, { to: [closed], handler: () => ({ state: closed }) });
+      m.state(closed).on(answer, {
         to: [declined, closed],
         handler: (each, { context }) => {
           const known = inContext ? context.get().codes : [...fromEffect];

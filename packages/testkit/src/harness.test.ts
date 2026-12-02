@@ -16,8 +16,8 @@ function makeToggleActor() {
     states: [stateA, stateB],
     initial: stateA,
     setup: (machine) => {
-      machine.on(stateA, { event: goEvent, to: [stateB], handler: () => ({ state: stateB }) });
-      machine.on(stateB, { event: stopEvent, to: [stateA], handler: () => ({ state: stateA }) });
+      machine.state(stateA).on(goEvent, { to: [stateB], handler: () => ({ state: stateB }) });
+      machine.state(stateB).on(stopEvent, { to: [stateA], handler: () => ({ state: stateA }) });
     },
   });
 }
@@ -95,12 +95,11 @@ describe("createTestHarness", () => {
       states: [idleState, activeState],
       initial: idleState,
       setup: (machine) => {
-        machine.on(idleState, {
-          event: goEvent,
+        machine.state(idleState).on(goEvent, {
           to: [activeState],
           handler: () => ({ state: activeState }),
         });
-        machine.effect(activeState, { name: "logVisit", fn: () => {} });
+        machine.state(activeState).effect({ name: "logVisit", fn: () => {} });
       },
     });
     const harness = createTestHarness(actor);
@@ -160,8 +159,7 @@ describe("createTestHarness", () => {
       initial: idleState,
       context: { count: 0 },
       setup: (machine) => {
-        machine.on(idleState, {
-          event: tickEvent,
+        machine.state(idleState).on(tickEvent, {
           handler: (_sentEvent, { context }) => {
             const current = context.get();
             context.set({ ...current, count: current.count + 1 });
@@ -190,8 +188,7 @@ describe("createTestHarness with regions", () => {
       states: [childIdleState, childDoneState],
       initial: childIdleState,
       setup: (machine) => {
-        machine.on(childIdleState, {
-          event: childGoEvent,
+        machine.state(childIdleState).on(childGoEvent, {
           to: [childDoneState],
           handler: () => ({ state: childDoneState, emit: [childDoneEvent.create()] }),
         });
@@ -207,8 +204,7 @@ describe("createTestHarness with regions", () => {
       initial: parentIdleState,
       regions: { child },
       setup: (machine) => {
-        machine.on(parentIdleState, {
-          event: childDoneEvent,
+        machine.state(parentIdleState).on(childDoneEvent, {
           to: [parentActiveState],
           handler: () => ({ state: parentActiveState }),
         });

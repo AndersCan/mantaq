@@ -124,7 +124,7 @@ test("a receiver that sends during its own handler is not named as the sender of
         initial: idle,
         clock,
         setup: (m) => {
-          m.on(idle, { event: ping, handler: () => ({ emit: [pong.create()] }) });
+          m.state(idle).on(ping, { handler: () => ({ emit: [pong.create()] }) });
         },
       });
       const a = Actor({
@@ -134,8 +134,9 @@ test("a receiver that sends during its own handler is not named as the sender of
         initial: idle,
         clock,
         setup: (m) => {
-          m.on(idle, { event: start, handler: () => ({ emit: [ping.create()] }) });
-          m.on(idle, { event: pong, handler: () => ({}) });
+          m.state(idle)
+            .on(start, { handler: () => ({ emit: [ping.create()] }) })
+            .on(pong, { handler: () => ({}) });
         },
       });
       onOutput(a, (out) => b.send(out as never));
@@ -169,13 +170,14 @@ test("a receiver whose own effect moves it first still has the message on the en
           initial: first,
           clock,
           setup: (m) => {
-            m.on(first, { event: ping, to: [second], handler: () => ({ state: second }) });
-            m.effect(second, {
-              name: "tick",
-              sends: [tick],
-              fn: async ({ emit }) => emit(tick.create()),
-            });
-            m.on(second, { event: tick, to: [third], handler: () => ({ state: third }) });
+            m.state(first).on(ping, { to: [second], handler: () => ({ state: second }) });
+            m.state(second)
+              .effect({
+                name: "tick",
+                sends: [tick],
+                fn: async ({ emit }) => emit(tick.create()),
+              })
+              .on(tick, { to: [third], handler: () => ({ state: third }) });
           },
         });
         const root = Actor({
@@ -185,7 +187,7 @@ test("a receiver whose own effect moves it first still has the message on the en
           initial: idle,
           clock,
           setup: (m) => {
-            m.on(idle, { event: go, handler: () => ({ emit: [ping.create()] }) });
+            m.state(idle).on(go, { handler: () => ({ emit: [ping.create()] }) });
           },
         });
         onOutput(root, (out) => target.send(out as never));
@@ -214,17 +216,18 @@ test("a receiver that sends itself the same event while handling it keeps each m
           initial: first,
           clock,
           setup: (m) => {
-            m.on(first, { event: ping, to: [second], handler: () => ({ state: second }) });
-            m.on(second, { event: ping, to: [second], handler: () => ({ state: second }) });
-            m.effect(second, {
-              name: "again",
-              sends: [],
-              fn: () => {
-                if (again) return;
-                again = true;
-                target.send(ping.create() as never);
-              },
-            });
+            m.state(first).on(ping, { to: [second], handler: () => ({ state: second }) });
+            m.state(second)
+              .on(ping, { to: [second], handler: () => ({ state: second }) })
+              .effect({
+                name: "again",
+                sends: [],
+                fn: () => {
+                  if (again) return;
+                  again = true;
+                  target.send(ping.create() as never);
+                },
+              });
           },
         });
         const root = Actor({
@@ -234,7 +237,7 @@ test("a receiver that sends itself the same event while handling it keeps each m
           initial: idle,
           clock,
           setup: (m) => {
-            m.on(idle, { event: go, handler: () => ({ emit: [ping.create()] }) });
+            m.state(idle).on(go, { handler: () => ({ emit: [ping.create()] }) });
           },
         });
         onOutput(root, (out) => target.send(out as never));
@@ -264,7 +267,7 @@ test("a message sent back to the machine that is being stepped is a message, not
         initial: step1,
         clock,
         setup: (m) => {
-          m.on(step1, { event: ping, handler: () => ({ emit: [go.create()] }) });
+          m.state(step1).on(ping, { handler: () => ({ emit: [go.create()] }) });
         },
       });
       const root = Actor({
@@ -274,12 +277,11 @@ test("a message sent back to the machine that is being stepped is a message, not
         initial: idle,
         clock,
         setup: (m) => {
-          m.on(idle, {
-            event: go,
+          m.state(idle).on(go, {
             to: [first],
             handler: () => ({ state: first, emit: [ping.create()] }),
           });
-          m.on(first, { event: go, to: [first], handler: () => ({ state: first }) });
+          m.state(first).on(go, { to: [first], handler: () => ({ state: first }) });
         },
       });
       onOutput(root, (out) => other.send(out as never));
@@ -307,7 +309,7 @@ test("a message the machine itself has no handler for is dropped, with its own s
         initial: step1,
         clock,
         setup: (m) => {
-          m.on(step1, { event: go, handler: () => ({ emit: [ping.create()] }) });
+          m.state(step1).on(go, { handler: () => ({ emit: [ping.create()] }) });
         },
       });
       const root = Actor({
@@ -346,17 +348,18 @@ test("stepping a machine that sends itself the same event keeps the step's own e
           initial: first,
           clock,
           setup: (m) => {
-            m.on(first, { event: ping, to: [second], handler: () => ({ state: second }) });
-            m.on(second, { event: ping, to: [second], handler: () => ({ state: second }) });
-            m.effect(second, {
-              name: "again",
-              sends: [],
-              fn: () => {
-                if (again) return;
-                again = true;
-                target.send(ping.create() as never);
-              },
-            });
+            m.state(first).on(ping, { to: [second], handler: () => ({ state: second }) });
+            m.state(second)
+              .on(ping, { to: [second], handler: () => ({ state: second }) })
+              .effect({
+                name: "again",
+                sends: [],
+                fn: () => {
+                  if (again) return;
+                  again = true;
+                  target.send(ping.create() as never);
+                },
+              });
           },
         });
         const root = Actor({ inputs: [go], states: [idle], initial: idle, clock, setup: () => {} });
@@ -382,7 +385,7 @@ test("a sender named in a later step does not change a message an earlier step r
         initial: step1,
         clock,
         setup: (m) => {
-          m.on(step1, { event: ping, to: [step1], handler: () => ({ state: step1 }) });
+          m.state(step1).on(ping, { to: [step1], handler: () => ({ state: step1 }) });
         },
       });
       const root = Actor({
@@ -392,7 +395,7 @@ test("a sender named in a later step does not change a message an earlier step r
         initial: idle,
         clock,
         setup: (m) => {
-          m.on(idle, { event: go, handler: () => ({ emit: [ping.create()] }) });
+          m.state(idle).on(go, { handler: () => ({ emit: [ping.create()] }) });
         },
       });
       onOutput(root, (out) => target.send(out as never));
@@ -410,25 +413,30 @@ const hop1 = event("HOP1")();
 const hop2 = event("HOP2")();
 
 test("a chain of three parts names each sender by the event it sent", () => {
-  const link = (input: typeof hop1 | typeof hop2, output: typeof hop2 | null) =>
-    Actor({
+  interface LinkOptions {
+    input: typeof hop1 | typeof hop2;
+    output?: typeof hop2;
+  }
+  function link(options: LinkOptions) {
+    const { input, output } = options;
+    return Actor({
       inputs: [input],
-      outputs: output === null ? [] : [output],
+      outputs: output === undefined ? [] : [output],
       states: [step1],
       initial: step1,
       setup: (m) => {
-        m.on(step1, {
-          event: input,
-          handler: () => (output === null ? {} : { emit: [output.create()] }),
+        m.state(step1).on(input, {
+          handler: () => (output === undefined ? {} : { emit: [output.create()] }),
         });
       },
     });
+  }
   const driver = createDriver({
     id: "a",
     create: () => {
       const clock = VirtualClock();
-      const middle = link(hop1, hop2);
-      const last = link(hop2, null);
+      const middle = link({ input: hop1, output: hop2 });
+      const last = link({ input: hop2 });
       const root = Actor({
         inputs: [go],
         outputs: [hop1],
@@ -436,7 +444,7 @@ test("a chain of three parts names each sender by the event it sent", () => {
         initial: idle,
         clock,
         setup: (m) => {
-          m.on(idle, { event: go, handler: () => ({ emit: [hop1.create()] }) });
+          m.state(idle).on(go, { handler: () => ({ emit: [hop1.create()] }) });
         },
       });
       onOutput(root, (out) => middle.send(out as never));
@@ -462,7 +470,7 @@ test("a message with no known sender is not named by an output of another event"
         initial: step1,
         clock,
         setup: (m) => {
-          m.on(step1, { event: ping, to: [step1], handler: () => ({ state: step1 }) });
+          m.state(step1).on(ping, { to: [step1], handler: () => ({ state: step1 }) });
         },
       });
       const root = Actor({
@@ -472,8 +480,7 @@ test("a message with no known sender is not named by an output of another event"
         initial: idle,
         clock,
         setup: (m) => {
-          m.on(idle, {
-            event: go,
+          m.state(idle).on(go, {
             to: [idle],
             handler: () => ({ state: idle, emit: [hop1.create()] }),
           });
@@ -504,7 +511,7 @@ test("a message of the step's own event to another part is a message while the s
           initial: step1,
           clock,
           setup: (m) => {
-            m.on(step1, { event: go, to: [step1], handler: () => ({ state: step1 }) });
+            m.state(step1).on(go, { to: [step1], handler: () => ({ state: step1 }) });
           },
         });
         const root = Actor({
@@ -513,8 +520,8 @@ test("a message of the step's own event to another part is a message while the s
           initial: idle,
           clock,
           setup: (m) => {
-            m.on(idle, { event: go, to: [first], handler: () => ({ state: first }) });
-            m.effect(first, {
+            m.state(idle).on(go, { to: [first], handler: () => ({ state: first }) });
+            m.state(first).effect({
               name: "poke",
               sends: [],
               fn: () => {
@@ -547,7 +554,7 @@ test("the step's own entry is last even when a message of the same event to the 
           initial: step1,
           clock,
           setup: (m) => {
-            m.on(step1, { event: ping, handler: () => ({ emit: [go.create()] }) });
+            m.state(step1).on(ping, { handler: () => ({ emit: [go.create()] }) });
           },
         });
         const root: ReturnType<typeof Actor> = Actor({
@@ -556,15 +563,16 @@ test("the step's own entry is last even when a message of the same event to the 
           initial: idle,
           clock,
           setup: (m) => {
-            m.on(idle, { event: go, to: [first], handler: () => ({ state: first }) });
-            m.on(first, { event: go, to: [second], handler: () => ({ state: second }) });
-            m.effect(first, {
-              name: "poke",
-              sends: [],
-              fn: () => {
-                other.send(ping.create() as never);
-              },
-            });
+            m.state(idle).on(go, { to: [first], handler: () => ({ state: first }) });
+            m.state(first)
+              .on(go, { to: [second], handler: () => ({ state: second }) })
+              .effect({
+                name: "poke",
+                sends: [],
+                fn: () => {
+                  other.send(ping.create() as never);
+                },
+              });
           },
         });
         onOutput(other, (out) => root.send(out as never));
@@ -592,7 +600,7 @@ test("a map child whose output wiring is added after spawn is still named as the
         initial: step1,
         clock,
         setup: (m) => {
-          m.on(step1, { event: ping, to: [step1], handler: () => ({ state: step1 }) });
+          m.state(step1).on(ping, { to: [step1], handler: () => ({ state: step1 }) });
         },
       });
       const cooks = createActorMap(() =>
@@ -603,7 +611,7 @@ test("a map child whose output wiring is added after spawn is still named as the
           initial: step1,
           clock,
           setup: (m) => {
-            m.on(step1, { event: kick, handler: () => ({ emit: [ping.create()] }) });
+            m.state(step1).on(kick, { handler: () => ({ emit: [ping.create()] }) });
           },
         }),
       );
@@ -613,7 +621,7 @@ test("a map child whose output wiring is added after spawn is still named as the
         initial: idle,
         clock,
         setup: (m) => {
-          m.on(idle, { event: go, to: [idle], handler: () => ({ state: idle }) });
+          m.state(idle).on(go, { to: [idle], handler: () => ({ state: idle }) });
         },
       });
       root.on("transition", {
@@ -645,7 +653,7 @@ test("a part whose change makes app code send names that part", () => {
         initial: idle,
         clock,
         setup: (m) => {
-          m.on(idle, { event: ping, handler: () => ({}) });
+          m.state(idle).on(ping, { handler: () => ({}) });
         },
       });
       const a = Actor({
@@ -655,7 +663,7 @@ test("a part whose change makes app code send names that part", () => {
         initial: idle,
         clock,
         setup: (m) => {
-          m.on(idle, { event: kick, to: [second], handler: () => ({ state: second }) });
+          m.state(idle).on(kick, { to: [second], handler: () => ({ state: second }) });
         },
       });
       a.on("change", { fn: () => b.send(ping.create() as never) });
@@ -666,7 +674,7 @@ test("a part whose change makes app code send names that part", () => {
         initial: idle,
         clock,
         setup: (m) => {
-          m.on(idle, { event: go, handler: () => ({}) });
+          m.state(idle).on(go, { handler: () => ({}) });
         },
       });
       return { actor: root, clock, made: { actor: root, a, b } };
@@ -681,20 +689,26 @@ test("a part whose change makes app code send names that part", () => {
 /** Parts a (handles KICK: moves), b and c (handle PING), and a root that handles GO. */
 function trio(options: { onGo?: (parts: { b: AnyActor<unknown> }) => void } = {}) {
   const clock = VirtualClock();
-  const listener = (input: typeof ping | typeof kick, handler: () => object) =>
-    Actor({
+  interface ListenerOptions {
+    input: typeof ping | typeof kick;
+    handler: () => object;
+  }
+  function listener(settings: ListenerOptions) {
+    const { input, handler } = settings;
+    return Actor({
       inputs: [input],
       outputs: [],
       states: [idle, second],
       initial: idle,
       clock,
       setup: (m) => {
-        m.on(idle, { event: input, to: [second], handler });
+        m.state(idle).on(input, { to: [second], handler });
       },
     });
-  const b = listener(ping, () => ({}));
-  const c = listener(ping, () => ({}));
-  const a = listener(kick, () => ({ state: second }));
+  }
+  const b = listener({ input: ping, handler: () => ({}) });
+  const c = listener({ input: ping, handler: () => ({}) });
+  const a = listener({ input: kick, handler: () => ({ state: second }) });
   const root = Actor({
     inputs: [go],
     outputs: [],
@@ -702,7 +716,7 @@ function trio(options: { onGo?: (parts: { b: AnyActor<unknown> }) => void } = {}
     initial: idle,
     clock,
     setup: (m) => {
-      m.on(idle, { event: go, handler: () => ({}) });
+      m.state(idle).on(go, { handler: () => ({}) });
     },
   });
   root.on("transition", { fn: () => options.onGo?.({ b }) });

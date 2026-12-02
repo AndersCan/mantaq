@@ -50,12 +50,11 @@ const payments = Actor({
   states: [submitting, error],
   initial: submitting,
   setup: (m) => {
-    m.on(submitting, {
-      event: paymentFail,
+    m.state(submitting).on(paymentFail, {
       to: [error],
       handler: (event) => ({ state: error, payload: { reason: event.payload.reason } }),
     });
-    m.effect(error, {
+    m.state(error).effect({
       name: "logFailure",
       fn: ({ state }) => {
         console.log(state.payload.reason);
@@ -82,8 +81,7 @@ const fraudMonitor = Actor({
   states: [scanning, cleared, flagged],
   initial: scanning,
   setup: (m) => {
-    m.on(scanning, {
-      event: scanDone,
+    m.state(scanning).on(scanDone, {
       to: [cleared, flagged],
       handler: (event) => ({ state: event.payload.risky ? flagged : cleared }),
     });

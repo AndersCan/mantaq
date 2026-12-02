@@ -17,13 +17,11 @@ export const badExpectations = machine("badExpectations", {
       states: [waitingForRequest, handlingRequest],
       initial: waitingForRequest,
       setup: (m) => {
-        m.on(waitingForRequest, {
-          event: requestArrived,
+        m.state(waitingForRequest).on(requestArrived, {
           to: [handlingRequest],
           handler: () => ({ state: handlingRequest }),
         });
-        m.on(handlingRequest, {
-          event: requestHandled,
+        m.state(handlingRequest).on(requestHandled, {
           to: [waitingForRequest],
           handler: () => ({ state: waitingForRequest }),
         });

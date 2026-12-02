@@ -79,47 +79,43 @@ export const membershipMachine = machine("membership", {
       states: [notMember, requestPending, enrolled, removed],
       initial: initialStateFromRecords(records),
       setup: (m) => {
-        m.on(notMember, {
-          event: request,
+        m.state(notMember).on(request, {
           to: [requestPending],
           handler: (e) => ({ state: requestPending.create(e.payload) }),
         });
-        m.effect(requestPending, {
-          name: "checkEligibility",
-          sends: [eligible, ineligible],
-          fn: (input) =>
-            withPromise({
-              promise: port.checkEligibility(input.state.payload),
-              signal: input.signal,
-              emit: input.emit,
-              events: {
-                success: (result) =>
-                  Either.match<typeof result, Checked>(result, {
-                    onLeft: (reason) => ineligible.create(reason),
-                    onRight: (ok) => eligible.create(ok),
-                  }),
-                error: (cause) => ineligible.create({ reason: String(cause) }),
-              },
-            }),
-        });
-        m.on(requestPending, { event: eligible, handler: () => ({}) });
-        m.on(requestPending, {
-          event: ineligible,
-          to: [notMember],
-          handler: () => ({ state: notMember }),
-        });
-        m.on(requestPending, {
-          event: decline,
-          to: [notMember],
-          handler: () => ({ state: notMember }),
-        });
-        m.on(requestPending, {
-          event: approve,
-          to: [enrolled],
-          handler: () => ({ state: enrolled, emit: [memberEnrolled.create({ memberId })] }),
-        });
-        m.on(enrolled, {
-          event: remove,
+        m.state(requestPending)
+          .effect({
+            name: "checkEligibility",
+            sends: [eligible, ineligible],
+            fn: (input) =>
+              withPromise({
+                promise: port.checkEligibility(input.state.payload),
+                signal: input.signal,
+                emit: input.emit,
+                events: {
+                  success: (result) =>
+                    Either.match<typeof result, Checked>(result, {
+                      onLeft: (reason) => ineligible.create(reason),
+                      onRight: (ok) => eligible.create(ok),
+                    }),
+                  error: (cause) => ineligible.create({ reason: String(cause) }),
+                },
+              }),
+          })
+          .on(eligible, { handler: () => ({}) })
+          .on(ineligible, {
+            to: [notMember],
+            handler: () => ({ state: notMember }),
+          })
+          .on(decline, {
+            to: [notMember],
+            handler: () => ({ state: notMember }),
+          })
+          .on(approve, {
+            to: [enrolled],
+            handler: () => ({ state: enrolled, emit: [memberEnrolled.create({ memberId })] }),
+          });
+        m.state(enrolled).on(remove, {
           to: [removed],
           handler: () => ({ state: removed, emit: [memberRemoved.create({ memberId })] }),
         });
@@ -142,26 +138,25 @@ export const memberListMachine = machine("memberList", {
       initial: listening,
       context: initialContext,
       setup: (m) => {
-        m.on(listening, {
-          event: memberEnrolled,
-          handler: (e, { context }) => {
-            const current = context.get();
-            if (!current.members.includes(e.payload.memberId)) {
-              current.members.push(e.payload.memberId);
+        m.state(listening)
+          .on(memberEnrolled, {
+            handler: (e, { context }) => {
+              const current = context.get();
+              if (!current.members.includes(e.payload.memberId)) {
+                current.members.push(e.payload.memberId);
+                context.set(current);
+              }
+              return {};
+            },
+          })
+          .on(memberRemoved, {
+            handler: (e, { context }) => {
+              const current = context.get();
+              current.members = current.members.filter((id) => id !== e.payload.memberId);
               context.set(current);
-            }
-            return {};
-          },
-        });
-        m.on(listening, {
-          event: memberRemoved,
-          handler: (e, { context }) => {
-            const current = context.get();
-            current.members = current.members.filter((id) => id !== e.payload.memberId);
-            context.set(current);
-            return {};
-          },
-        });
+              return {};
+            },
+          });
       },
     });
     for (const source of options.sources ?? []) {

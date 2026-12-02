@@ -43,34 +43,66 @@ export const checkout = machine("checkout", {
       clock,
       context: initialContext,
       setup: (m) => {
-        m.effect(submitting, {
-          name: "chargeCard",
-          sends: [paymentOk, paymentFail, paymentTimeout],
-          fn: () => undefined,
-        });
-        m.on(payment, {
-          event: back,
-          to: [shippingAddress],
-          handler: (_event, { context }) => {
-            const current = context.get();
-            current.paymentInfo = undefined;
-            context.set(current);
-            return { state: shippingAddress };
-          },
-        });
-        m.on(shippingAddress, {
-          event: back,
-          to: [basicInfo],
-          handler: (_event, { context }) => {
-            const current = context.get();
-            current.shippingAddress = undefined;
-            context.set(current);
-            return { state: basicInfo };
-          },
-        });
-        m.on(error, { event: back, to: [payment], handler: () => ({ state: payment }) });
-        m.on(basicInfo, {
-          event: submitBasicInfo,
+        m.state(submitting)
+          .effect({
+            name: "chargeCard",
+            sends: [paymentOk, paymentFail, paymentTimeout],
+            fn: () => undefined,
+          })
+          .on(paymentOk, {
+            to: [success],
+            handler: (received, { context }) => {
+              const current = context.get();
+              current.orderId = received.payload.orderId;
+              context.set(current);
+              return { state: success };
+            },
+          })
+          .on(paymentFail, { to: [error], handler: () => ({ state: error }) })
+          .on(paymentTimeout, {
+            to: [error],
+            handler: () => ({ state: error }),
+          });
+        m.state(payment)
+          .on(back, {
+            to: [shippingAddress],
+            handler: (_event, { context }) => {
+              const current = context.get();
+              current.paymentInfo = undefined;
+              context.set(current);
+              return { state: shippingAddress };
+            },
+          })
+          .on(submitPayment, {
+            to: [submitting],
+            handler: (received, { context }) => {
+              const current = context.get();
+              current.paymentInfo = received.payload;
+              context.set(current);
+              return { state: submitting };
+            },
+          });
+        m.state(shippingAddress)
+          .on(back, {
+            to: [basicInfo],
+            handler: (_event, { context }) => {
+              const current = context.get();
+              current.shippingAddress = undefined;
+              context.set(current);
+              return { state: basicInfo };
+            },
+          })
+          .on(submitShipping, {
+            to: [payment],
+            handler: (event, { context }) => {
+              const current = context.get();
+              current.shippingAddress = event.payload;
+              context.set(current);
+              return { state: payment };
+            },
+          });
+        m.state(error).on(back, { to: [payment], handler: () => ({ state: payment }) });
+        m.state(basicInfo).on(submitBasicInfo, {
           to: [shippingAddress],
           handler: (event, { context }) => {
             const current = context.get();
@@ -78,42 +110,6 @@ export const checkout = machine("checkout", {
             context.set(current);
             return { state: shippingAddress };
           },
-        });
-        m.on(shippingAddress, {
-          event: submitShipping,
-          to: [payment],
-          handler: (event, { context }) => {
-            const current = context.get();
-            current.shippingAddress = event.payload;
-            context.set(current);
-            return { state: payment };
-          },
-        });
-        m.on(payment, {
-          event: submitPayment,
-          to: [submitting],
-          handler: (event, { context }) => {
-            const current = context.get();
-            current.paymentInfo = event.payload;
-            context.set(current);
-            return { state: submitting };
-          },
-        });
-        m.on(submitting, {
-          event: paymentOk,
-          to: [success],
-          handler: (event, { context }) => {
-            const current = context.get();
-            current.orderId = event.payload.orderId;
-            context.set(current);
-            return { state: success };
-          },
-        });
-        m.on(submitting, { event: paymentFail, to: [error], handler: () => ({ state: error }) });
-        m.on(submitting, {
-          event: paymentTimeout,
-          to: [error],
-          handler: () => ({ state: error }),
         });
       },
     });

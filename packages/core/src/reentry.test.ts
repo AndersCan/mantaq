@@ -12,15 +12,16 @@ describe("stay versus self-transition", () => {
       states: [running],
       initial: running,
       setup: (m) => {
-        m.effect(running, {
-          name: "work",
-          fn: ({ signal }) => {
-            log.push("start");
-            signal.addEventListener("abort", () => log.push("abort"));
-          },
-        });
-        m.onAny({ event: poke, handler: () => ({}) });
-        m.on(running, { event: restart, to: [running], handler: () => ({ state: running }) });
+        m.state(running)
+          .effect({
+            name: "work",
+            fn: ({ signal }) => {
+              log.push("start");
+              signal.addEventListener("abort", () => log.push("abort"));
+            },
+          })
+          .on(restart, { to: [running], handler: () => ({ state: running }) });
+        m.any().on(poke, { handler: () => ({}) });
       },
     });
   }

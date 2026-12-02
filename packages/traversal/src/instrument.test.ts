@@ -16,13 +16,11 @@ function createTestActor() {
     states: [idleState, activeState, doneState],
     initial: idleState,
     setup: (machine) => {
-      machine.on(idleState, {
-        event: goEvent,
+      machine.state(idleState).on(goEvent, {
         to: [activeState],
         handler: () => ({ state: activeState }),
       });
-      machine.on(activeState, {
-        event: finishEvent,
+      machine.state(activeState).on(finishEvent, {
         to: [doneState],
         handler: () => ({ state: doneState }),
       });
@@ -135,8 +133,7 @@ describe("instrument", () => {
       states: [homeState],
       initial: homeState,
       setup: (machine) => {
-        machine.on(homeState, {
-          event: resetEvent,
+        machine.state(homeState).on(resetEvent, {
           to: [homeState],
           handler: () => ({ state: homeState }),
         });
@@ -160,7 +157,7 @@ describe("instrument", () => {
       states: [idleState],
       initial: idleState,
       setup: (machine) => {
-        machine.onAny({ event: tickEvent, handler: () => ({}) });
+        machine.any().on(tickEvent, { handler: () => ({}) });
       },
     });
 
@@ -187,20 +184,20 @@ describe("instrument", () => {
       states: [startState, middleState, endState],
       initial: startState,
       setup: (machine) => {
-        machine.on(startState, {
-          event: startEvent,
+        machine.state(startState).on(startEvent, {
           to: [middleState],
           handler: () => ({ state: middleState }),
         });
-        machine.effect(middleState, {
-          name: "emitNext",
-          fn: ({ emit }) => emit(nextEvent.create()),
-        });
-        machine.on(middleState, {
-          event: nextEvent,
-          to: [endState],
-          handler: () => ({ state: endState }),
-        });
+        machine
+          .state(middleState)
+          .effect({
+            name: "emitNext",
+            fn: ({ emit }) => emit(nextEvent.create()),
+          })
+          .on(nextEvent, {
+            to: [endState],
+            handler: () => ({ state: endState }),
+          });
       },
     });
 
@@ -227,8 +224,7 @@ describe("instrument", () => {
       states: [homeState],
       initial: homeState,
       setup: (machine) => {
-        machine.on(homeState, {
-          event: resetEvent,
+        machine.state(homeState).on(resetEvent, {
           to: [homeState],
           handler: () => ({ state: homeState }),
         });

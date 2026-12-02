@@ -12,8 +12,7 @@ export const gated = machine("gated", {
       states: [sleeping, awake],
       initial: sleeping,
       setup: (m) => {
-        m.on(sleeping, {
-          event: wake,
+        m.state(sleeping).on(wake, {
           to: [sleeping, awake],
           handler: () => ({ state: open ? awake : sleeping }),
         });
@@ -31,7 +30,7 @@ export const loose = machine(dynamicId, {
       states: [sleeping, awake],
       initial: sleeping,
       setup: (m) => {
-        m.on(sleeping, { event: wake, to: [awake], handler: () => ({ state: awake }) });
+        m.state(sleeping).on(wake, { to: [awake], handler: () => ({ state: awake }) });
       },
     }),
 });

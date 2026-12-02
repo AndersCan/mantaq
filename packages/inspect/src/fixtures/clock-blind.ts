@@ -18,18 +18,18 @@ export const clockBlind = machine("clockBlind", {
       states: [waitingForRequest, handlingRequest],
       initial: waitingForRequest,
       setup: (m) => {
-        /** The request is handled now. */
-        m.on(waitingForRequest, {
-          event: requestArrived,
-          to: [handlingRequest],
-          handler: () => ({ state: handlingRequest }),
-        });
-        /** The actor waits for the next request. */
-        m.on(handlingRequest, {
-          event: requestHandled,
-          to: [waitingForRequest],
-          handler: () => ({ state: waitingForRequest }),
-        });
+        m.state(waitingForRequest)
+          /** The request is handled now. */
+          .on(requestArrived, {
+            to: [handlingRequest],
+            handler: () => ({ state: handlingRequest }),
+          });
+        m.state(handlingRequest)
+          /** The actor waits for the next request. */
+          .on(requestHandled, {
+            to: [waitingForRequest],
+            handler: () => ({ state: waitingForRequest }),
+          });
       },
     });
   },

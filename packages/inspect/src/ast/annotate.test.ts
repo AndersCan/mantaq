@@ -47,20 +47,29 @@ describe("AST: conditional handler (credit)", () => {
 
   test("reads, comparisons, literals and location", () => {
     const explanation = analyzed(apply?.explanation);
-    expect(explanation?.location).toEqual({
-      file: "packages/inspect/src/fixtures/credit.ts",
-      line: expect.any(Number),
-      column: 9,
+    expect({
+      location: explanation?.location,
+      registration: explanation?.registration,
+      payloadReads: explanation?.payloadReads,
+      contextReads: explanation?.contextReads,
+      comparisons: explanation?.comparisons,
+      literals: explanation?.literals,
+    }).toEqual({
+      location: {
+        file: "packages/inspect/src/fixtures/credit.ts",
+        line: expect.any(Number),
+        column: 12,
+      },
+      registration: "on",
+      payloadReads: ["amount", "score"],
+      contextReads: ["tier"],
+      comparisons: [
+        { source: "payload", path: "score", operator: "<", literal: 600 },
+        { source: "payload", path: "amount", operator: ">", literal: 50000 },
+        { source: "context", path: "tier", operator: "!==", literal: "gold" },
+      ],
+      literals: [50000, 600, "gold"],
     });
-    expect(explanation?.registration).toBe("on");
-    expect(explanation?.payloadReads).toEqual(["amount", "score"]);
-    expect(explanation?.contextReads).toEqual(["tier"]);
-    expect(explanation?.comparisons).toEqual([
-      { source: "payload", path: "score", operator: "<", literal: 600 },
-      { source: "payload", path: "amount", operator: ">", literal: 50000 },
-      { source: "context", path: "tier", operator: "!==", literal: "gold" },
-    ]);
-    expect(explanation?.literals).toEqual([50000, 600, "gold"]);
   });
 
   test("ternary inside `state:` splits into two branches", () => {
@@ -83,7 +92,11 @@ describe("AST: conditional handler (credit)", () => {
     const reset = machine.edges.find((edge) => edge.event === "reset");
     expect(reset?.explanation).toEqual({
       status: "not_analyzed",
-      location: expect.objectContaining({ file: "packages/inspect/src/fixtures/credit.ts" }),
+      location: expect.objectContaining({
+        file: "packages/inspect/src/fixtures/credit.ts",
+        line: 56,
+        column: 27,
+      }),
       reason: "handler `resetHandler` is a reference, not an inline function",
       snippet: "resetHandler",
     });
@@ -157,7 +170,7 @@ describe("AST: JSDoc becomes doc", () => {
     );
   });
 
-  test("each link of a chained m.on keeps its own doc", () => {
+  test("each link of a chained .on keeps its own doc", () => {
     const docOfEvent = (name: string) => machine.edges.find((edge) => edge.event === name)?.doc;
     expect(docOfEvent("again")).toBe("First of the chain, see waiting.");
     expect(docOfEvent("more")).toBe("Second of the chain.");

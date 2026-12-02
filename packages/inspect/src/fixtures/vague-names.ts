@@ -16,8 +16,9 @@ export const vagueNames = machine("vagueNames", {
       initial: ready,
       clock,
       setup: (m) => {
-        /** The visitor finished, so the cart shows. */
-        m.on(ready, { event: DONE, to: [showingCart], handler: () => ({ state: showingCart }) });
+        m.state(ready)
+          /** The visitor finished, so the cart shows. */
+          .on(DONE, { to: [showingCart], handler: () => ({ state: showingCart }) });
       },
     });
   },

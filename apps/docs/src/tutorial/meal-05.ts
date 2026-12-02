@@ -27,24 +27,23 @@ export const meal5 = machine("meal5", {
       initial: hungry,
       context: initialContext,
       setup: (m) => {
-        /** One more plate is counted, and the person stays hungry. */
-        m.on(hungry, {
-          event: serve,
-          to: [],
-          handler: (_event, { context }) => {
-            context.set({ plates: context.get().plates + 1 });
-            return {};
-          },
-        });
-        /** Food makes a hungry person full. */
-        m.on(hungry, {
-          event: eat,
-          to: [full],
-          handler: (event) => {
-            if (event.payload.food === "") return {};
-            return { state: full };
-          },
-        });
+        m.state(hungry)
+          /** One more plate is counted, and the person stays hungry. */
+          .on(serve, {
+            to: [],
+            handler: (_event, { context }) => {
+              context.set({ plates: context.get().plates + 1 });
+              return {};
+            },
+          })
+          /** Food makes a hungry person full. */
+          .on(eat, {
+            to: [full],
+            handler: (event) => {
+              if (event.payload.food === "") return {};
+              return { state: full };
+            },
+          });
       },
     });
   },

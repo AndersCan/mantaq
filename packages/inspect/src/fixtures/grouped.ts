@@ -31,22 +31,24 @@ export const grouped = machine("grouped", {
       initial: inCart,
       clock,
       setup: (m) => {
-        /** Checking out charges the card. */
-        m.on(inCart, {
-          event: checkout,
-          to: [chargingCard],
-          handler: () => ({ state: chargingCard }),
-        });
-        /** A charged card needs the buyer's confirmation. */
-        m.on(chargingCard, {
-          event: charged,
-          to: [confirming],
-          handler: () => ({ state: confirming }),
-        });
-        /** A confirmed payment starts packing. */
-        m.on(confirming, { event: confirmed, to: [packing], handler: () => ({ state: packing }) });
-        /** A packed parcel is sent. */
-        m.on(packing, { event: packed, to: [sent], handler: () => ({ state: sent }) });
+        m.state(inCart)
+          /** Checking out charges the card. */
+          .on(checkout, {
+            to: [chargingCard],
+            handler: () => ({ state: chargingCard }),
+          });
+        m.state(chargingCard)
+          /** A charged card needs the buyer's confirmation. */
+          .on(charged, {
+            to: [confirming],
+            handler: () => ({ state: confirming }),
+          });
+        m.state(confirming)
+          /** A confirmed payment starts packing. */
+          .on(confirmed, { to: [packing], handler: () => ({ state: packing }) });
+        m.state(packing)
+          /** A packed parcel is sent. */
+          .on(packed, { to: [sent], handler: () => ({ state: sent }) });
       },
     });
   },

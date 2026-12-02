@@ -105,247 +105,238 @@ function createEditorActor(clock?: VirtualClock) {
     clock: c,
     context,
     setup: (m) => {
-      m.onAny({
-        event: historyEvents.UNDO,
-        to: [editorStates.idle, editorStates.editing],
-        handler: (_event, { context }) => {
-          const cur = context.get();
-          const entry = cur.undoStack[cur.undoStack.length - 1];
-          if (!entry) {
-            return { state: editorStates.idle };
-          }
-          cur.undoStack = cur.undoStack.slice(0, -1);
-          cur.redoStack = [
-            ...cur.redoStack,
-            { buffer: snapshotBuffer(cur.buffer), label: entry.label },
-          ];
-          cur.buffer = snapshotBuffer(entry.buffer);
-          context.set(cur);
-          if (cur.undoStack.length === 0) {
-            return { state: editorStates.idle };
-          }
-          return { state: editorStates.editing };
-        },
-      });
-      m.onAny({
-        event: historyEvents.REDO,
-        to: [editorStates.idle, editorStates.editing],
-        handler: (_event, { context }) => {
-          const cur = context.get();
-          const entry = cur.redoStack[cur.redoStack.length - 1];
-          if (!entry) {
-            return { state: editorStates.idle };
-          }
-          cur.redoStack = cur.redoStack.slice(0, -1);
-          cur.undoStack = [
-            ...cur.undoStack,
-            { buffer: snapshotBuffer(cur.buffer), label: entry.label },
-          ];
-          cur.buffer = snapshotBuffer(entry.buffer);
-          context.set(cur);
-          if (cur.redoStack.length === 0) {
-            return { state: editorStates.idle };
-          }
-          return { state: editorStates.editing };
-        },
-      });
-      m.onAny({
-        event: undoToCheckpointEvent,
-        to: [editorStates.idle],
-        handler: (event, { context }) => {
-          const cur = context.get();
-          const targetIndex = cur.checkpoints.get(event.payload.name);
-          if (targetIndex === undefined) {
-            return { state: editorStates.idle };
-          }
-          while (cur.undoStack.length > targetIndex) {
+      m.any()
+        .on(historyEvents.UNDO, {
+          to: [editorStates.idle, editorStates.editing],
+          handler: (_event, { context }) => {
+            const cur = context.get();
             const entry = cur.undoStack[cur.undoStack.length - 1];
-            if (!entry) break;
+            if (!entry) {
+              return { state: editorStates.idle };
+            }
             cur.undoStack = cur.undoStack.slice(0, -1);
             cur.redoStack = [
               ...cur.redoStack,
               { buffer: snapshotBuffer(cur.buffer), label: entry.label },
             ];
             cur.buffer = snapshotBuffer(entry.buffer);
-          }
-          context.set(cur);
-          return { state: editorStates.idle };
-        },
-      });
-      m.onAny({
-        event: historyEvents.CLEAR_HISTORY,
-        handler: (_event, { context }) => {
-          const cur = context.get();
-          cur.undoStack = [];
-          cur.redoStack = [];
-          cur.checkpoints = new Map();
-          context.set(cur);
-          return {};
-        },
-      });
-      m.on(editorStates.idle, {
-        event: insertTextEvent,
-        to: [editorStates.editing],
-        handler: (event, { context }) => {
-          const cur = context.get();
-          cur.undoStack = [
-            ...cur.undoStack,
-            {
-              buffer: snapshotBuffer(cur.buffer),
-              label: `insert "${event.payload.text}" at ${event.payload.at}`,
-            },
-          ];
-          cur.redoStack = [];
-          cur.buffer = {
-            content: insertAt(cur.buffer.content, {
-              at: event.payload.at,
-              insert: event.payload.text,
-            }),
-            cursor: event.payload.at + event.payload.text.length,
-          };
-          context.set(cur);
-          return { state: editorStates.editing };
-        },
-      });
-      m.on(editorStates.idle, {
-        event: deleteTextEvent,
-        to: [editorStates.editing],
-        handler: (event, { context }) => {
-          const cur = context.get();
-          cur.undoStack = [
-            ...cur.undoStack,
-            {
-              buffer: snapshotBuffer(cur.buffer),
-              label: `delete [${event.payload.from}..${event.payload.to}]`,
-            },
-          ];
-          cur.redoStack = [];
-          cur.buffer = {
-            content: deleteRange(cur.buffer.content, {
+            context.set(cur);
+            if (cur.undoStack.length === 0) {
+              return { state: editorStates.idle };
+            }
+            return { state: editorStates.editing };
+          },
+        })
+        .on(historyEvents.REDO, {
+          to: [editorStates.idle, editorStates.editing],
+          handler: (_event, { context }) => {
+            const cur = context.get();
+            const entry = cur.redoStack[cur.redoStack.length - 1];
+            if (!entry) {
+              return { state: editorStates.idle };
+            }
+            cur.redoStack = cur.redoStack.slice(0, -1);
+            cur.undoStack = [
+              ...cur.undoStack,
+              { buffer: snapshotBuffer(cur.buffer), label: entry.label },
+            ];
+            cur.buffer = snapshotBuffer(entry.buffer);
+            context.set(cur);
+            if (cur.redoStack.length === 0) {
+              return { state: editorStates.idle };
+            }
+            return { state: editorStates.editing };
+          },
+        })
+        .on(undoToCheckpointEvent, {
+          to: [editorStates.idle],
+          handler: (event, { context }) => {
+            const cur = context.get();
+            const targetIndex = cur.checkpoints.get(event.payload.name);
+            if (targetIndex === undefined) {
+              return { state: editorStates.idle };
+            }
+            while (cur.undoStack.length > targetIndex) {
+              const entry = cur.undoStack[cur.undoStack.length - 1];
+              if (!entry) break;
+              cur.undoStack = cur.undoStack.slice(0, -1);
+              cur.redoStack = [
+                ...cur.redoStack,
+                { buffer: snapshotBuffer(cur.buffer), label: entry.label },
+              ];
+              cur.buffer = snapshotBuffer(entry.buffer);
+            }
+            context.set(cur);
+            return { state: editorStates.idle };
+          },
+        })
+        .on(historyEvents.CLEAR_HISTORY, {
+          handler: (_event, { context }) => {
+            const cur = context.get();
+            cur.undoStack = [];
+            cur.redoStack = [];
+            cur.checkpoints = new Map();
+            context.set(cur);
+            return {};
+          },
+        });
+      m.state(editorStates.idle)
+        .on(insertTextEvent, {
+          to: [editorStates.editing],
+          handler: (event, { context }) => {
+            const cur = context.get();
+            cur.undoStack = [
+              ...cur.undoStack,
+              {
+                buffer: snapshotBuffer(cur.buffer),
+                label: `insert "${event.payload.text}" at ${event.payload.at}`,
+              },
+            ];
+            cur.redoStack = [];
+            cur.buffer = {
+              content: insertAt(cur.buffer.content, {
+                at: event.payload.at,
+                insert: event.payload.text,
+              }),
+              cursor: event.payload.at + event.payload.text.length,
+            };
+            context.set(cur);
+            return { state: editorStates.editing };
+          },
+        })
+        .on(deleteTextEvent, {
+          to: [editorStates.editing],
+          handler: (event, { context }) => {
+            const cur = context.get();
+            cur.undoStack = [
+              ...cur.undoStack,
+              {
+                buffer: snapshotBuffer(cur.buffer),
+                label: `delete [${event.payload.from}..${event.payload.to}]`,
+              },
+            ];
+            cur.redoStack = [];
+            cur.buffer = {
+              content: deleteRange(cur.buffer.content, {
+                from: event.payload.from,
+                to: event.payload.to,
+              }),
+              cursor: event.payload.from,
+            };
+            context.set(cur);
+            return { state: editorStates.editing };
+          },
+        })
+        .on(replaceTextEvent, {
+          to: [editorStates.editing],
+          handler: (event, { context }) => {
+            const cur = context.get();
+            cur.undoStack = [
+              ...cur.undoStack,
+              {
+                buffer: snapshotBuffer(cur.buffer),
+                label: `replace [${event.payload.from}..${event.payload.to}] with "${event.payload.text}"`,
+              },
+            ];
+            cur.redoStack = [];
+            const deleted = deleteRange(cur.buffer.content, {
               from: event.payload.from,
               to: event.payload.to,
-            }),
-            cursor: event.payload.from,
-          };
-          context.set(cur);
-          return { state: editorStates.editing };
-        },
-      });
-      m.on(editorStates.idle, {
-        event: replaceTextEvent,
-        to: [editorStates.editing],
-        handler: (event, { context }) => {
-          const cur = context.get();
-          cur.undoStack = [
-            ...cur.undoStack,
-            {
-              buffer: snapshotBuffer(cur.buffer),
-              label: `replace [${event.payload.from}..${event.payload.to}] with "${event.payload.text}"`,
-            },
-          ];
-          cur.redoStack = [];
-          const deleted = deleteRange(cur.buffer.content, {
-            from: event.payload.from,
-            to: event.payload.to,
-          });
-          cur.buffer = {
-            content: insertAt(deleted, { at: event.payload.from, insert: event.payload.text }),
-            cursor: event.payload.from + event.payload.text.length,
-          };
-          context.set(cur);
-          return { state: editorStates.editing };
-        },
-      });
-      m.on(editorStates.idle, {
-        event: checkpointEvent,
-        handler: (event, { context }) => {
-          const cur = context.get();
-          cur.checkpoints = new Map(cur.checkpoints);
-          cur.checkpoints.set(event.payload.name, cur.undoStack.length);
-          context.set(cur);
-          return {};
-        },
-      });
-      m.on(editorStates.editing, {
-        event: insertTextEvent,
-        handler: (event, { context }) => {
-          const cur = context.get();
-          cur.undoStack = [
-            ...cur.undoStack,
-            {
-              buffer: snapshotBuffer(cur.buffer),
-              label: `insert "${event.payload.text}" at ${event.payload.at}`,
-            },
-          ];
-          cur.redoStack = [];
-          cur.buffer = {
-            content: insertAt(cur.buffer.content, {
-              at: event.payload.at,
-              insert: event.payload.text,
-            }),
-            cursor: event.payload.at + event.payload.text.length,
-          };
-          context.set(cur);
-          return {};
-        },
-      });
-      m.on(editorStates.editing, {
-        event: deleteTextEvent,
-        handler: (event, { context }) => {
-          const cur = context.get();
-          cur.undoStack = [
-            ...cur.undoStack,
-            {
-              buffer: snapshotBuffer(cur.buffer),
-              label: `delete [${event.payload.from}..${event.payload.to}]`,
-            },
-          ];
-          cur.redoStack = [];
-          cur.buffer = {
-            content: deleteRange(cur.buffer.content, {
+            });
+            cur.buffer = {
+              content: insertAt(deleted, { at: event.payload.from, insert: event.payload.text }),
+              cursor: event.payload.from + event.payload.text.length,
+            };
+            context.set(cur);
+            return { state: editorStates.editing };
+          },
+        })
+        .on(checkpointEvent, {
+          handler: (event, { context }) => {
+            const cur = context.get();
+            cur.checkpoints = new Map(cur.checkpoints);
+            cur.checkpoints.set(event.payload.name, cur.undoStack.length);
+            context.set(cur);
+            return {};
+          },
+        });
+      m.state(editorStates.editing)
+        .on(insertTextEvent, {
+          handler: (event, { context }) => {
+            const cur = context.get();
+            cur.undoStack = [
+              ...cur.undoStack,
+              {
+                buffer: snapshotBuffer(cur.buffer),
+                label: `insert "${event.payload.text}" at ${event.payload.at}`,
+              },
+            ];
+            cur.redoStack = [];
+            cur.buffer = {
+              content: insertAt(cur.buffer.content, {
+                at: event.payload.at,
+                insert: event.payload.text,
+              }),
+              cursor: event.payload.at + event.payload.text.length,
+            };
+            context.set(cur);
+            return {};
+          },
+        })
+        .on(deleteTextEvent, {
+          handler: (event, { context }) => {
+            const cur = context.get();
+            cur.undoStack = [
+              ...cur.undoStack,
+              {
+                buffer: snapshotBuffer(cur.buffer),
+                label: `delete [${event.payload.from}..${event.payload.to}]`,
+              },
+            ];
+            cur.redoStack = [];
+            cur.buffer = {
+              content: deleteRange(cur.buffer.content, {
+                from: event.payload.from,
+                to: event.payload.to,
+              }),
+              cursor: event.payload.from,
+            };
+            context.set(cur);
+            return {};
+          },
+        })
+        .on(replaceTextEvent, {
+          handler: (event, { context }) => {
+            const cur = context.get();
+            cur.undoStack = [
+              ...cur.undoStack,
+              {
+                buffer: snapshotBuffer(cur.buffer),
+                label: `replace [${event.payload.from}..${event.payload.to}] with "${event.payload.text}"`,
+              },
+            ];
+            cur.redoStack = [];
+            const deleted = deleteRange(cur.buffer.content, {
               from: event.payload.from,
               to: event.payload.to,
-            }),
-            cursor: event.payload.from,
-          };
-          context.set(cur);
-          return {};
-        },
-      });
-      m.on(editorStates.editing, {
-        event: replaceTextEvent,
-        handler: (event, { context }) => {
-          const cur = context.get();
-          cur.undoStack = [
-            ...cur.undoStack,
-            {
-              buffer: snapshotBuffer(cur.buffer),
-              label: `replace [${event.payload.from}..${event.payload.to}] with "${event.payload.text}"`,
-            },
-          ];
-          cur.redoStack = [];
-          const deleted = deleteRange(cur.buffer.content, {
-            from: event.payload.from,
-            to: event.payload.to,
-          });
-          cur.buffer = {
-            content: insertAt(deleted, { at: event.payload.from, insert: event.payload.text }),
-            cursor: event.payload.from + event.payload.text.length,
-          };
-          context.set(cur);
-          return {};
-        },
-      });
-      m.on(editorStates.editing, {
-        event: checkpointEvent,
-        handler: (event, { context }) => {
-          const cur = context.get();
-          cur.checkpoints = new Map(cur.checkpoints);
-          cur.checkpoints.set(event.payload.name, cur.undoStack.length);
-          context.set(cur);
-          return {};
-        },
-      });
+            });
+            cur.buffer = {
+              content: insertAt(deleted, { at: event.payload.from, insert: event.payload.text }),
+              cursor: event.payload.from + event.payload.text.length,
+            };
+            context.set(cur);
+            return {};
+          },
+        })
+        .on(checkpointEvent, {
+          handler: (event, { context }) => {
+            const cur = context.get();
+            cur.checkpoints = new Map(cur.checkpoints);
+            cur.checkpoints.set(event.payload.name, cur.undoStack.length);
+            context.set(cur);
+            return {};
+          },
+        });
     },
   });
 

@@ -23,33 +23,33 @@ export const chained = machine("chained", {
       clock,
       context: initialContext,
       setup: (m) => {
-        m.on(idle, { event: start, to: [first], handler: () => ({ state: first }) });
-        m.effect(first, {
-          name: "wait",
-          sends: [tick],
-          fn: (input) => withTimeout(100, { input, event: () => tick.create() }),
-        });
-        m.effect(second, {
-          name: "wait",
-          sends: [tick],
-          fn: (input) => withTimeout(100, { input, event: () => tick.create() }),
-        });
-        m.on(first, {
-          event: tick,
-          to: [second],
-          handler: (_event, { context }) => {
-            context.set({ phase: 1 });
-            return { state: second };
-          },
-        });
-        m.on(second, {
-          event: tick,
-          to: [last],
-          handler: (_event, { context }) => {
-            context.set({ phase: 2 });
-            return { state: last };
-          },
-        });
+        m.state(idle).on(start, { to: [first], handler: () => ({ state: first }) });
+        m.state(first)
+          .effect({
+            name: "wait",
+            sends: [tick],
+            fn: (input) => withTimeout(100, { input, event: () => tick.create() }),
+          })
+          .on(tick, {
+            to: [second],
+            handler: (_event, { context }) => {
+              context.set({ phase: 1 });
+              return { state: second };
+            },
+          });
+        m.state(second)
+          .effect({
+            name: "wait",
+            sends: [tick],
+            fn: (input) => withTimeout(100, { input, event: () => tick.create() }),
+          })
+          .on(tick, {
+            to: [last],
+            handler: (_event, { context }) => {
+              context.set({ phase: 2 });
+              return { state: last };
+            },
+          });
       },
     });
   },

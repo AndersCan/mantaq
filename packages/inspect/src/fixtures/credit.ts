@@ -31,32 +31,30 @@ export const credit = machine("credit", {
       clock,
       context: initialContext,
       setup: (m) => {
-        m.on(idle, {
-          event: setTier,
-          handler: (event, { context }) => {
-            const current = context.get();
-            current.tier = event.payload.tier;
-            context.set(current);
-            return {};
-          },
-        });
-        m.on(idle, {
-          event: apply,
-          to: [manualReview, approved, rejected],
-          handler: (event, { context }) => {
-            const { score, amount } = event.payload;
-            if (score < 600) return { state: rejected };
-            if (amount > 50000 && context.get().tier !== "gold") return { state: manualReview };
-            return { state: approved };
-          },
-        });
-        m.on(manualReview, {
-          event: decide,
+        m.state(idle)
+          .on(setTier, {
+            handler: (event, { context }) => {
+              const current = context.get();
+              current.tier = event.payload.tier;
+              context.set(current);
+              return {};
+            },
+          })
+          .on(apply, {
+            to: [manualReview, approved, rejected],
+            handler: (event, { context }) => {
+              const { score, amount } = event.payload;
+              if (score < 600) return { state: rejected };
+              if (amount > 50000 && context.get().tier !== "gold") return { state: manualReview };
+              return { state: approved };
+            },
+          });
+        m.state(manualReview).on(decide, {
           to: [approved, rejected],
           handler: (event) => ({ state: event.payload.approve ? approved : rejected }),
         });
-        m.on(approved, { event: reset, to: [idle], handler: resetHandler });
-        m.on(rejected, { event: reset, to: [idle], handler: resetHandler });
+        m.state(approved).on(reset, { to: [idle], handler: resetHandler });
+        m.state(rejected).on(reset, { to: [idle], handler: resetHandler });
       },
     });
   },

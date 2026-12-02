@@ -29,27 +29,27 @@ export const timerThrow = machine("timerThrow", {
       clock,
       context: initial,
       setup: (m) => {
-        m.on(idle, {
-          event: pay,
+        m.state(idle).on(pay, {
           to: [charging],
           handler: (e, { context }) => {
             context.set({ payment: e.payload });
             return { state: charging };
           },
         });
-        m.effect(charging, {
-          name: "charge",
-          sends: [ok, no],
-          fn: ({ context, clock: timers, emit, signal }) => {
-            timers.setTimeout(10, {
-              signal,
-              cb: () =>
-                emit((context.get().payment.card.startsWith("4") ? ok : no).create(undefined)),
-            });
-          },
-        });
-        m.on(charging, { event: ok, to: [paid], handler: () => ({ state: paid }) });
-        m.on(charging, { event: no, to: [declined], handler: () => ({ state: declined }) });
+        m.state(charging)
+          .effect({
+            name: "charge",
+            sends: [ok, no],
+            fn: ({ context, clock: timers, emit, signal }) => {
+              timers.setTimeout(10, {
+                signal,
+                cb: () =>
+                  emit((context.get().payment.card.startsWith("4") ? ok : no).create(undefined)),
+              });
+            },
+          })
+          .on(ok, { to: [paid], handler: () => ({ state: paid }) })
+          .on(no, { to: [declined], handler: () => ({ state: declined }) });
       },
     });
   },

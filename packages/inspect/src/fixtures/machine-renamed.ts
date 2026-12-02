@@ -12,7 +12,7 @@ export const deskLamp = machine("lamp", {
       states: [off, on],
       initial: off,
       setup: (m) => {
-        m.on(off, { event: flip, to: [on], handler: () => ({ state: on }) });
+        m.state(off).on(flip, { to: [on], handler: () => ({ state: on }) });
       },
     }),
 });

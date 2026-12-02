@@ -51,7 +51,7 @@ export const timeouts = machine("effect-timeouts", {
       states: [timing],
       initial: timing,
       setup: (m) => {
-        m.effect(timing, {
+        m.state(timing).effect({
           name: "pause",
           sends: [expired],
           fn: (input) => sugarTimeout(800, { input, event: () => expired.create() }),
@@ -83,27 +83,27 @@ export const timeouts = machine("effect-timeouts", {
       context: { ms: 800 },
       regions: { timer },
       setup: (m) => {
-        m.effect(literal, {
+        m.state(literal).effect({
           name: "fixed",
           sends: [expired],
           fn: (input) => sugarTimeout(800, { input, event: () => expired.create() }),
         });
-        m.effect(constant, {
+        m.state(constant).effect({
           name: "deadline",
           sends: [expired],
           fn: (input) => sugarTimeout(DEADLINE, { input, event: () => expired.create() }),
         });
-        m.effect(computed, {
+        m.state(computed).effect({
           name: "sum",
           sends: [expired],
           fn: (input) => sugarTimeout(30 * 1000, { input, event: () => expired.create() }),
         });
-        m.effect(zero, {
+        m.state(zero).effect({
           name: "instant",
           sends: [expired],
           fn: (input) => sugarTimeout(0, { input, event: () => expired.create() }),
         });
-        m.effect(twice, {
+        m.state(twice).effect({
           name: "dup",
           sends: [expired],
           fn: (input) => {
@@ -111,17 +111,17 @@ export const timeouts = machine("effect-timeouts", {
             sugarTimeout(500, { input, event: () => expired.create() });
           },
         });
-        m.effect(local, {
+        m.state(local).effect({
           name: "mine",
           sends: [expired],
           fn: () => withTimeout(800, { event: () => expired.create() }),
         });
-        m.effect(helper, {
+        m.state(helper).effect({
           name: "armed",
           sends: [expired],
           fn: (input) => arm(input),
         });
-        m.effect(mixed, {
+        m.state(mixed).effect({
           name: "both",
           sends: [expired, tooSlow],
           fn: (input) => {
@@ -129,18 +129,18 @@ export const timeouts = machine("effect-timeouts", {
             sugarTimeout(2000, { input, event: () => tooSlow.create() });
           },
         });
-        m.effect(negative, {
+        m.state(negative).effect({
           name: "backwards",
           sends: [expired],
           fn: (input) => sugarTimeout(-1, { input, event: () => expired.create() }),
         });
-        m.effect(fromContext, {
+        m.state(fromContext).effect({
           name: "fromContext",
           sends: [expired],
           fn: (input) =>
             sugarTimeout(input.context.get().ms, { input, event: () => expired.create() }),
         });
-        m.effect(variable, {
+        m.state(variable).effect({
           name: "options",
           sends: [expired],
           fn: (input) => {
@@ -148,11 +148,11 @@ export const timeouts = machine("effect-timeouts", {
             sugarTimeout(800, options);
           },
         });
-        m.effect(loose, {
+        m.state(loose).effect({
           name: "widened",
           fn: (input) => sugarTimeout(800, { input, event: (): InternalEvent => expired.create() }),
         });
-        m.effect(later, {
+        m.state(later).effect({
           name: "helperInSugar",
           sends: [expired],
           fn: () => armLater(800, { event: () => expired.create() }),
@@ -163,8 +163,8 @@ export const timeouts = machine("effect-timeouts", {
           fn: (input: EffectInput<{ ms: number }, unknown, { type: "expired" }>) =>
             sugarTimeout(800, { input, event: () => expired.create() }),
         };
-        m.effect(shared, sharedOptions);
-        m.on(literal, { event: start, to: [done], handler: () => ({ state: done }) });
+        m.state(shared).effect(sharedOptions);
+        m.state(literal).on(start, { to: [done], handler: () => ({ state: done }) });
       },
     });
     return actor;

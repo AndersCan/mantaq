@@ -1,6 +1,6 @@
 # Builder Pattern, Not Static Structure
 
-Why `setup(m) => m.on(stateRef, { event, to, handler })` builder. Not `transitions: { idle: { START: fn } }` static map.
+Why `setup(m) => m.state(stateRef).on(event, { to, handler })` builder. Not `transitions: { idle: { START: fn } }` static map.
 
 > Historical design notes. Type shapes and plans predate the current API: events are
 > now envelopes `{ type, payload }`, and errors land in the universal `__error` state
@@ -30,7 +30,7 @@ Mapped-type fix attempt: `HandlerEvent<Inputs, Internal, E>` lookup via `Extract
 
 ## Why Builder Wins
 
-`m.on(stateRef, { event, to, handler })` passes refs as values. TypeScript infers `handler`'s event param DIRECTLY from `event`'s generic, and narrows its return to `to[number]`. No map lookup. No mapped types. No casts.
+`m.state(stateRef).on(event, { to, handler })` passes refs as values. TypeScript infers `handler`'s event param DIRECTLY from `event`'s generic, and narrows its return to `to[number]`. No map lookup. No mapped types. No casts.
 
 ```ts
 // Builder — types flow via args
@@ -38,12 +38,15 @@ new Actor({
   states: [idle, running],
   inputs: [start], // start = event("START")<{url: string}>()
   setup: (m) => {
-    m.on(idle, start, (event, { context }) => {
-      // event: {type: "START"; payload: {url: string}}  ← inferred from start
-      const s = context.get();
-      s.url = event.payload.url; // ✓ typed
-      context.set(s);
-      return { state: running };
+    m.state(idle).on(start, {
+      to: [running],
+      handler: (event, { context }) => {
+        // event: {type: "START"; payload: {url: string}}  ← inferred from start
+        const s = context.get();
+        s.url = event.payload.url; // ✓ typed
+        context.set(s);
+        return { state: running };
+      },
     });
   },
 });
@@ -54,7 +57,7 @@ Same mechanism Effect's `Match.when(pattern, fn)` and pipe APIs use. Pattern car
 ## What Builder Costs
 
 - One extra closure (`setup: (m) => {...}`) per actor. Trivial.
-- `m` is a builder object with `on`, `effect`, `onAny` methods. ~50 lines impl.
+- `m` is a builder object with `state` and `any` methods; `state(s)` returns `on` and `effect`. ~50 lines impl.
 - Runtime builds `transitions`/`effects` maps internally from builder calls. Same runtime, different declaration.
 
 ## What Static Map Costs
@@ -84,7 +87,7 @@ Small steps, verify each.
 
 ### Step 1. Re-add builder to core
 
-- New `packages/core/src/builder.ts`: `ActorBuilder` class with `on(s, e, fn)`, `onAny(e, fn)`, `effect(s, fn)` methods. Each call stores into internal `transitions`/`effects` maps.
+- New `packages/core/src/builder.ts`: `ActorBuilder` class with `state(s)` (returning `on(e, opts)` and `effect(def)`) and `any()` (returning `on(e, opts)`) methods. Each call stores into internal `transitions`/`effects` maps.
 - `Actor` constructor accepts `setup?: (m: ActorBuilder) => void` as alternative to `transitions`/`effects`. If `setup` provided, run it, collect maps.
 - `setup` and `transitions` mutually exclusive. One or the other. Vision: "one way to do things". But builder is the one way for typed handlers; `transitions` map stays as internal/runtime form only, not user-facing.
 - Keep `ActorBuilder` private to core. Export only `setup` callback shape.
@@ -98,8 +101,8 @@ Small steps, verify each.
 
 ### Step 3. Migrate tests back to builder
 
-- All 22 test files + 11 example files currently use direct `transitions: {}` map (from checkpoint commit). Revert to `setup: (m) => m.on(...)` form.
-- Workers can do this mechanically: `transitions: {idle: {START: fn}}` → `setup: (m) => { m.on(idle, start, fn) }`. Same fn bodies.
+- All 22 test files + 11 example files currently use direct `transitions: {}` map (from checkpoint commit). Revert to `setup: (m) => m.state(s).on(...)` form.
+- Workers can do this mechanically: `transitions: {idle: {START: fn}}` → `setup: (m) => { m.state(idle).on(start, { handler: fn }) }`. Same fn bodies.
 - Remove every `event as any` / `context as X` cast. Builder infers types, casts unneeded.
 - Verify: `vp check` clean (0 tsc errors), `vp test` 405/405.
 

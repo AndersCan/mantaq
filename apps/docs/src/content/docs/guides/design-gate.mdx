@@ -89,7 +89,7 @@ on the board: ?machine=cook&step=DISH_COOKED%3D%7B%7D&step=waiter%3EDISH_SERVED%
 
 Add the `on the board:` line to the address of a page that draws the machine: the walk plays up to the step where the test stopped.
 
-Unreached edges and `onAny` routing warnings are not errors. They show in the Vite plugin's output and do not fail the test.
+Unreached edges and `m.any().on` routing warnings are not errors. They show in the Vite plugin's output and do not fail the test.
 
 The reachability check is static. It reads the graph, so it needs no fuzzing: pass `fuzz: false` to skip the fuzz run. When an edge has an unknown target, the check cannot tell and reports nothing.
 
@@ -97,7 +97,7 @@ The reachability check is static. It reads the graph, so it needs no fuzzing: pa
 
 A state or event is reported when every word in its name is a generic status word, so it says how something went but not what: ok, ready, idle, loading, loaded, error, failed, failure, success, succeeded, done, finished, complete, completed, pending, busy, active, waiting, start, started, init, status, result, data, update, updated, change, changed, act, acted. `loading` is vague and `loadingPhotos` is not; `LOAD_FAILED` passes because it says what failed. A state or event with no `/** */` comment above its declaration is reported too.
 
-So is a handler (`m.on`, `m.onAny`) with no comment right before it, named by its event, state, file and line, and a state none of whose `m.effect` calls has one.
+So is a handler (`m.state(s).on`, `m.any().on`) with no comment right before it, named by its event, state, file and line, and a state none of whose `.effect` calls has one.
 
 These checks need the machine file, so they run on the docs site, with `inspectFile`, and with `source` in `expectNoDesignErrors`. Without the file, they are skipped.
 

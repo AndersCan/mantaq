@@ -24,15 +24,16 @@ describe("Actor property tests", () => {
           states: [idle, waiting, done],
           initial: idle,
           setup: (m) => {
-            m.on(idle, { event: start, to: [waiting], handler: () => ({ state: waiting }) });
-            m.on(waiting, { event: stop, to: [idle], handler: () => ({ state: idle }) });
-            m.on(waiting, { event: tick, to: [done], handler: () => ({ state: done }) });
-            m.effect(waiting, {
-              name: "armDeadlineTimer",
-              fn: ({ signal, clock: c, emit }) => {
-                c.setTimeout(timeoutMs, { signal, cb: () => emit(tick.create()) });
-              },
-            });
+            m.state(idle).on(start, { to: [waiting], handler: () => ({ state: waiting }) });
+            m.state(waiting)
+              .on(stop, { to: [idle], handler: () => ({ state: idle }) })
+              .on(tick, { to: [done], handler: () => ({ state: done }) })
+              .effect({
+                name: "armDeadlineTimer",
+                fn: ({ signal, clock: c, emit }) => {
+                  c.setTimeout(timeoutMs, { signal, cb: () => emit(tick.create()) });
+                },
+              });
           },
         });
 
@@ -59,8 +60,8 @@ describe("Actor property tests", () => {
         states: [idle, onState],
         initial: idle,
         setup: (m) => {
-          m.on(idle, { event: toggle, to: [onState], handler: () => ({ state: onState }) });
-          m.on(onState, { event: toggle, to: [idle], handler: () => ({ state: idle }) });
+          m.state(idle).on(toggle, { to: [onState], handler: () => ({ state: onState }) });
+          m.state(onState).on(toggle, { to: [idle], handler: () => ({ state: idle }) });
         },
       });
 

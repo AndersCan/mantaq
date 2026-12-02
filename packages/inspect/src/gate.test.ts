@@ -28,7 +28,7 @@ function createOrphanActor(clock: Clock) {
     states: [idle, running, orphan],
     initial: idle,
     setup: (m) => {
-      m.on(idle, { event: go, to: [running], handler: () => ({ state: running }) });
+      m.state(idle).on(go, { to: [running], handler: () => ({ state: running }) });
     },
   });
 }
@@ -164,8 +164,9 @@ function createUnhandledSendActor(clock: Clock) {
     states: [sender],
     initial: sender,
     setup: (m) => {
-      m.effect(sender, { name: "notify", sends: [ping], fn: () => undefined });
-      m.on(sender, { event: go, to: [sender], handler: () => ({ state: sender }) });
+      m.state(sender)
+        .effect({ name: "notify", sends: [ping], fn: () => undefined })
+        .on(go, { to: [sender], handler: () => ({ state: sender }) });
     },
   });
 }
@@ -177,9 +178,9 @@ function createAnyActor(clock: Clock, withAnyTarget: boolean) {
     states: [idle, running, orphan],
     initial: idle,
     setup: (m) => {
-      m.on(idle, { event: go, to: [running], handler: () => ({ state: running }) });
-      m.on(running, { event: go, to: [running], handler: () => ({ state: running }) });
-      if (withAnyTarget) m.onAny({ event: hop, to: [orphan], handler: () => ({ state: orphan }) });
+      m.state(idle).on(go, { to: [running], handler: () => ({ state: running }) });
+      m.state(running).on(go, { to: [running], handler: () => ({ state: running }) });
+      if (withAnyTarget) m.any().on(hop, { to: [orphan], handler: () => ({ state: orphan }) });
     },
   });
 }
@@ -243,7 +244,7 @@ describe("design error details", () => {
             states: [first, second],
             initial: first,
             setup: (m) => {
-              m.on(first, { event: go, to: [second], handler: () => ({ state: second }) });
+              m.state(first).on(go, { to: [second], handler: () => ({ state: second }) });
             },
           });
           return Actor({
@@ -253,7 +254,7 @@ describe("design error details", () => {
             initial: idle,
             regions: { child },
             setup: (m) => {
-              m.on(idle, { event: go, to: [idle], handler: () => ({ state: idle }) });
+              m.state(idle).on(go, { to: [idle], handler: () => ({ state: idle }) });
             },
           });
         },
@@ -291,9 +292,9 @@ describe("design error details", () => {
 
 describe("handlers and effects with no description", () => {
   const expected = [
-    "finish from any state has no description. The m.onAny handler for finish (documented.ts:42) has no /** */ comment, so the Step list shows nothing under finish. Add /** what happened and what the machine does next */ right before that m.onAny.",
-    "last in done has no description. The handler for last in done (documented.ts:44) has no /** */ comment, so the Step list shows nothing under last. Add /** what happened and what the machine does next */ right before that m.on, or before its .on in a chain.",
-    'tidy in done has no description. No m.effect(done, …) call has a /** */ comment, so the Step list shows nothing under "Entering done runs:". Add /** what happens while done runs tidy */ right before m.effect(done, …).',
+    "finish from any state has no description. The m.any().on(finish) handler (documented.ts:53) has no /** */ comment, so the Step list shows nothing under finish. Add /** what happened and what the machine does next */ on the line above that .on under m.any().",
+    "last in done has no description. The handler for last in done (documented.ts:47) has no /** */ comment, so the Step list shows nothing under last. Add /** what happened and what the machine does next */ on the line above that .on under m.state(...).",
+    'tidy in done has no description. No .effect link under m.state(done) has a /** */ comment, so the Step list shows nothing under "Entering done runs:". Add /** what happens while done runs tidy */ on the line above .effect( under m.state(done).',
   ];
   const sorted = [expected[0], expected[2], expected[1]];
   const arrowLines = (fuzz: false | { iterations: number }) =>
@@ -343,10 +344,15 @@ function createCheckoutWithoutTimeoutHandler(
     initial: ready,
     clock,
     setup: (m) => {
-      m.on(ready, { event: payStarted, to: [charging], handler: () => ({ state: charging }) });
-      m.on(charging, { event: charged, to: [ready], handler: () => ({ state: ready }) });
-      if (effectSendsTimeout)
-        m.effect(charging, { name: "chargeDeadline", sends: [timedOut], fn: () => undefined });
+      m.state(ready).on(payStarted, { to: [charging], handler: () => ({ state: charging }) });
+      m.state(charging).on(charged, { to: [ready], handler: () => ({ state: ready }) });
+      if (effectSendsTimeout) {
+        m.state(charging).effect({
+          name: "chargeDeadline",
+          sends: [timedOut],
+          fn: () => undefined,
+        });
+      }
     },
   });
   const checkout = Actor({
@@ -357,21 +363,20 @@ function createCheckoutWithoutTimeoutHandler(
     initial: browsing,
     clock,
     setup: (m) => {
-      m.on(browsing, {
-        event: payClicked,
+      m.state(browsing).on(payClicked, {
         to: [waiting],
         handler: () => ({ state: waiting, emit: [payStarted.create()] }),
       });
-      m.effect(waiting, {
-        name: "paymentDeadline",
-        sends: [waitedTooLong],
-        fn: (input) => withTimeout(30_000, { input, event: () => waitedTooLong.create() }),
-      });
-      m.on(waiting, {
-        event: waitedTooLong,
-        to: [gaveUp],
-        handler: () => ({ state: gaveUp, emit: [timedOut.create()] }),
-      });
+      m.state(waiting)
+        .effect({
+          name: "paymentDeadline",
+          sends: [waitedTooLong],
+          fn: (input) => withTimeout(30_000, { input, event: () => waitedTooLong.create() }),
+        })
+        .on(waitedTooLong, {
+          to: [gaveUp],
+          handler: () => ({ state: gaveUp, emit: [timedOut.create()] }),
+        });
     },
   });
   onOutput(checkout, (out) => payment.send(out as never));

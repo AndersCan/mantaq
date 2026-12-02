@@ -28,8 +28,7 @@ function brittleTarget(): FuzzTarget {
         initial: idle,
         clock,
         setup: (m) => {
-          m.on(idle, {
-            event: pick,
+          m.state(idle).on(pick, {
             to: [left, right],
             handler: (e) => ({ state: routes[e.payload.side].next }),
           });
@@ -54,7 +53,7 @@ describe("fuzz failure paths", () => {
           states: [idle, left],
           initial: left,
           clock,
-          setup: (m) => m.on(idle, { event: done, to: [left], handler: () => ({ state: left }) }),
+          setup: (m) => m.state(idle).on(done, { to: [left], handler: () => ({ state: left }) }),
         });
         return { actor, clock };
       },

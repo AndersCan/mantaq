@@ -18,21 +18,20 @@ test("testing.md VirtualClock test passes on the patterns.md machine", () => {
     initial: fillingForm,
     clock,
     setup: (m) => {
-      m.on(fillingForm, {
-        event: submit,
+      m.state(fillingForm).on(submit, {
         to: [submitting],
         handler: () => ({ state: submitting }),
       });
-      m.effect(submitting, {
-        name: "startSubmitTimeout",
-        sends: [submittingDone],
-        fn: (input) => withTimeout(800, { input, event: () => submittingDone.create() }),
-      });
-      m.on(submitting, {
-        event: submittingDone,
-        to: [submitted],
-        handler: () => ({ state: submitted }),
-      });
+      m.state(submitting)
+        .effect({
+          name: "startSubmitTimeout",
+          sends: [submittingDone],
+          fn: (input) => withTimeout(800, { input, event: () => submittingDone.create() }),
+        })
+        .on(submittingDone, {
+          to: [submitted],
+          handler: () => ({ state: submitted }),
+        });
     },
   });
   actor.send(submit.create());

@@ -65,50 +65,45 @@ const checkoutMachine = machine("checkout", {
       initial: basicInfo,
       context: initialContext,
       setup: (m) => {
-        m.on(basicInfo, {
-          event: submitBasicInfo,
+        m.state(basicInfo).on(submitBasicInfo, {
           to: [shippingAddress],
           handler: (e, { context }) => {
             context.set({ ...context.get(), basicInfo: e.payload });
             return { state: shippingAddress };
           },
         });
-        m.on(shippingAddress, {
-          event: submitShipping,
+        m.state(shippingAddress).on(submitShipping, {
           to: [payment],
           handler: (e, { context }) => {
             context.set({ ...context.get(), shippingAddress: e.payload });
             return { state: payment };
           },
         });
-        m.on(payment, {
-          event: submitPayment,
-          to: [submitting],
-          handler: (e, { context }) => {
-            context.set({ ...context.get(), paymentInfo: e.payload });
-            return { state: submitting };
-          },
-        });
-        m.on(payment, {
-          event: back,
-          to: [shippingAddress],
-          handler: () => ({ state: shippingAddress }),
-        });
-        m.on(submitting, {
-          event: paymentOk,
-          to: [success],
-          handler: () => ({ state: success }),
-        });
-        m.on(submitting, {
-          event: paymentFail,
-          to: [error],
-          handler: () => ({ state: error }),
-        });
-        m.on(submitting, {
-          event: paymentTimeout,
-          to: [error],
-          handler: () => ({ state: error }),
-        });
+        m.state(payment)
+          .on(submitPayment, {
+            to: [submitting],
+            handler: (e, { context }) => {
+              context.set({ ...context.get(), paymentInfo: e.payload });
+              return { state: submitting };
+            },
+          })
+          .on(back, {
+            to: [shippingAddress],
+            handler: () => ({ state: shippingAddress }),
+          });
+        m.state(submitting)
+          .on(paymentOk, {
+            to: [success],
+            handler: () => ({ state: success }),
+          })
+          .on(paymentFail, {
+            to: [error],
+            handler: () => ({ state: error }),
+          })
+          .on(paymentTimeout, {
+            to: [error],
+            handler: () => ({ state: error }),
+          });
       },
     });
   },
@@ -151,35 +146,32 @@ const checkout = Actor({
   initial: basicInfo,
   clock,
   setup: (m) => {
-    m.on(basicInfo, {
-      event: submitBasicInfo,
+    m.state(basicInfo).on(submitBasicInfo, {
       to: [shippingAddress],
       handler: () => ({ state: shippingAddress }),
     });
-    m.on(shippingAddress, {
-      event: submitShipping,
+    m.state(shippingAddress).on(submitShipping, {
       to: [payment],
       handler: () => ({ state: payment }),
     });
-    m.on(payment, {
-      event: submitPayment,
+    m.state(payment).on(submitPayment, {
       to: [submitting],
       handler: () => ({ state: submitting }),
     });
-    m.on(submitting, {
-      event: paymentTimeout,
-      to: [error],
-      handler: () => ({ state: error }),
-    });
-    m.effect(submitting, {
-      name: "startSubmitTimeout",
-      fn: ({ signal, emit, clock }) => {
-        clock.setTimeout(800, {
-          signal,
-          cb: () => emit(paymentTimeout.create()),
-        });
-      },
-    });
+    m.state(submitting)
+      .on(paymentTimeout, {
+        to: [error],
+        handler: () => ({ state: error }),
+      })
+      .effect({
+        name: "startSubmitTimeout",
+        fn: ({ signal, emit, clock }) => {
+          clock.setTimeout(800, {
+            signal,
+            cb: () => emit(paymentTimeout.create()),
+          });
+        },
+      });
   },
 });
 
@@ -205,34 +197,31 @@ const checkout = Actor({
   initial: basicInfo,
   context: initialContext,
   setup: (m) => {
-    m.on(basicInfo, {
-      event: submitBasicInfo,
+    m.state(basicInfo).on(submitBasicInfo, {
       to: [shippingAddress],
       handler: () => ({ state: shippingAddress }),
     });
-    m.on(shippingAddress, {
-      event: submitShipping,
+    m.state(shippingAddress).on(submitShipping, {
       to: [payment],
       handler: () => ({ state: payment }),
     });
-    m.on(payment, {
-      event: submitPayment,
+    m.state(payment).on(submitPayment, {
       to: [submitting],
       handler: () => ({ state: submitting }),
     });
-    m.on(submitting, {
-      event: paymentOk,
-      to: [success],
-      handler: () => ({ state: success }),
-    });
-    m.effect(submitting, {
-      name: "chargeCard",
-      fn: ({ signal, emit }) => {
-        Promise.resolve("ord_1").then((orderId) => {
-          if (!signal.aborted) emit(paymentOk.create({ orderId }));
-        });
-      },
-    });
+    m.state(submitting)
+      .on(paymentOk, {
+        to: [success],
+        handler: () => ({ state: success }),
+      })
+      .effect({
+        name: "chargeCard",
+        fn: ({ signal, emit }) => {
+          Promise.resolve("ord_1").then((orderId) => {
+            if (!signal.aborted) emit(paymentOk.create({ orderId }));
+          });
+        },
+      });
   },
 });
 

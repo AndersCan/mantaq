@@ -61,11 +61,15 @@ function createCheckout() {
     states: [cart, paid, shipped, dropped],
     initial: cart,
     setup: (machine) => {
-      machine.on(cart, { event: drop, to: [dropped], handler: () => ({ state: dropped }) });
-      machine.on(cart, { event: pay, to: [paid], handler: () => ({ state: paid }) });
-      machine.on(paid, { event: reset, handler: () => ({}) });
-      machine.on(paid, { event: ship, to: [shipped], handler: () => ({ state: shipped }) });
-      machine.onAny({ event: reset, to: [cart], handler: () => ({ state: cart }) });
+      machine
+        .state(cart)
+        .on(drop, { to: [dropped], handler: () => ({ state: dropped }) })
+        .on(pay, { to: [paid], handler: () => ({ state: paid }) });
+      machine
+        .state(paid)
+        .on(reset, { handler: () => ({}) })
+        .on(ship, { to: [shipped], handler: () => ({ state: shipped }) });
+      machine.any().on(reset, { to: [cart], handler: () => ({ state: cart }) });
     },
   });
   return { actor, refs: [drop, pay, reset, ship] };
