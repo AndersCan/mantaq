@@ -184,7 +184,7 @@ export function mountDriven(
     preview?: { path: string; machines: ReadonlyArray<string> };
     /** Where each machine's outputs go, shown on live steps. */
     routes?: VizOutputRoutes;
-    /** "real": effects run, timers wait for the time buttons. Default "held": the viewer asks what each effect reports. */
+    /** "real": effects run, timers wait for the time buttons. Default "held": the Step tab names each waiting effect and the arrows that answer it. */
     effectMode?: "held" | "real";
     /** Open with only the diagram and a "Show controls" button. */
     diagramOnly?: boolean;

@@ -1,4 +1,4 @@
-import { code, elapsed, listOf, outcomeText, sentEventLine } from "../explore.ts";
+import { listOf, outcomeText, sentEventLine } from "../explore.ts";
 import type { VizEdge, VizMachine } from "../../schema.ts";
 import { arrowSend } from "./arrow-send.ts";
 import { isJustSent } from "./arrow-click.ts";
@@ -26,16 +26,6 @@ export function sendFor(
   handlers: SendForHandlers,
 ): (edge: VizEdge) => HTMLElement | undefined {
   const { doc, machine, view } = from;
-  function timerLine(edge: VizEdge): HTMLElement | undefined {
-    const { live } = view;
-    const timer = live?.timers.find((each) => each.eventName === edge.event);
-    if (live === null || timer === undefined) return undefined;
-    const left = timer.deadline - elapsed(live.steps);
-    return html(doc, "p", { "data-timer-line": edge.event }, [
-      code(doc, edge.event),
-      ` fires on its own in ${left} ms; a click sends it now.`,
-    ]);
-  }
   function sendOf(edge: VizEdge): HTMLElement | undefined {
     const decision = arrowSend(from, edge);
     function note(text: string): HTMLElement {
@@ -61,7 +51,7 @@ export function sendFor(
             focusEdge(from.root, { id: edge.id });
           },
         });
-        const parts = [timerLine(edge), sent, form].filter((part) => part !== undefined);
+        const parts = [sent, form].filter((part) => part !== undefined);
         return parts.length === 1 ? form : html(doc, "div", {}, parts);
       }
     }

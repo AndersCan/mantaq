@@ -488,57 +488,15 @@ describe("live controls", () => {
     });
   });
 
-  test("timerArrow: a click on a running timer's arrow sends it now; its Details say it fires on its own", () => {
+  test("timerArrow: a click on a running timer's arrow sends it now", () => {
     const { root, live } = mount();
     clickArrow(root, "idle-submit-paying");
     expect(current(root)).toBe("paying");
     clickEdge(root, "paying-paymentTimeout-error");
-    expect(root.querySelector("[data-timer-line]")?.textContent).toBe(
-      "paymentTimeout fires on its own in 800 ms; a click sends it now.",
-    );
     expect(live.log).toHaveLength(1);
     clickArrow(root, "paying-paymentTimeout-error");
     expect(current(root)).toBe("error");
     expect(live.log).toHaveLength(2);
-  });
-
-  test("timerArrow: no running timer, no line", () => {
-    const { root } = mount();
-    clickEdge(root, "paying-paymentTimeout-error");
-    expect(root.querySelector("[data-timer-line]")).toBeNull();
-    clickEdge(root, "idle-submit-paying");
-    expect(root.querySelector("[data-timer-line]")).toBeNull();
-  });
-
-  test("timerArrow: the line counts down from the walk's clock", () => {
-    const { root } = mount({ steps: ['submit={"amount":5}', "@300"] });
-    clickEdge(root, "paying-paymentTimeout-error");
-    expect(root.querySelector("[data-timer-line]")?.textContent).toBe(
-      "paymentTimeout fires on its own in 500 ms; a click sends it now.",
-    );
-  });
-
-  test("timerArrow: only the arrow a click would send carries the line", () => {
-    const root = document.createElement("div");
-    const live = driver();
-    const machine = {
-      ...checkout,
-      edges: [
-        ...checkout.edges,
-        edge("idle", "paymentTimeout", "error"),
-        edge("paying", "cancel", "idle"),
-      ],
-      events: [...checkout.events, { id: "cancel", internal: false, doc: null, payload: null }],
-    };
-    mountViewer(root, { schemaVersion: VIZ_SCHEMA_VERSION, machines: [machine] }, { driver: live });
-    clickArrow(root, "idle-submit-paying");
-    clickEdge(root, "paying-cancel-idle");
-    expect(root.querySelector("[data-send-edge]")).not.toBeNull();
-    expect(root.querySelector("[data-timer-line]")).toBeNull();
-    clickEdge(root, "idle-paymentTimeout-error");
-    expect(root.querySelector("[data-timer-line]")).toBeNull();
-    clickArrow(root, "idle-paymentTimeout-error");
-    expect(live.log).toHaveLength(1);
   });
 
   test("helpClickedShowingDetails: the ? on a next arrow opens Details with Send and sends nothing", () => {
@@ -1529,8 +1487,6 @@ describe("live effect reports", () => {
   });
 
   describe("held", () => {
-    const line = (root: HTMLElement, hook: string) =>
-      root.querySelector(`[data-live-${hook}]`)?.textContent;
     test("the live section carries the effect mode and no explaining paragraph", () => {
       const root = mountFetcher({ mode: "held" });
       const section = root.querySelector("section.explore");
@@ -1540,9 +1496,42 @@ describe("live effect reports", () => {
       expect(root.querySelector(".explore-waiting")).toBeNull();
     });
 
-    test("a step into fetching names the effect it did not run", () => {
+    test("a step into fetching names the effect it waits on and the arrows that answer it", () => {
       const root = mountFetcher({ mode: "held" });
-      expect(line(root, "not-run")).toBe("Not run here: fetchList");
+      expect(root.querySelector('[data-waiting="fetchList"]')?.textContent).toBe(
+        "fetchList waits, not run on this page. Click its answer: listFetched or fetchFailed.",
+      );
+    });
+
+    test("a length from the source names its answer even when sends does not", () => {
+      const machine: VizMachine = {
+        ...fetcher,
+        states: fetcher.states.map((each) =>
+          each.id === "fetching"
+            ? {
+                ...each,
+                effects: [
+                  { name: "fetchList", sends: null, timeouts: [{ event: "fetchFailed", ms: 800 }] },
+                ],
+              }
+            : each,
+        ),
+      };
+      const root = mountFetcher({ mode: "held", machine });
+      expect(root.querySelector('[data-waiting="fetchList"]')?.textContent).toBe(
+        "fetchList waits, not run on this page. Click its answer: fetchFailed (after 800 ms).",
+      );
+    });
+
+    test("three answers are listed with commas and then or", () => {
+      const machine: VizMachine = {
+        ...fetcher,
+        edges: [...fetcher.edges, edge("fetching", "fetchGone", "waiting")],
+      };
+      const root = mountFetcher({ mode: "held", machine });
+      expect(root.querySelector('[data-waiting="fetchList"]')?.textContent).toBe(
+        "fetchList waits, not run on this page. Click its answer: listFetched, fetchFailed or fetchGone.",
+      );
     });
 
     test("an effect that declares no sends is named alone", () => {
@@ -1555,37 +1544,12 @@ describe("live effect reports", () => {
         ),
       };
       const root = mountFetcher({ mode: "held", machine });
-      expect(line(root, "not-run")).toBe("Not run here: fetchList");
-    });
-
-    const withEffects = (effects: string[]): VizDriver => {
-      const held = fetchDriver("held");
-      return {
-        ...held,
-        step: (step) => {
-          const live = held.step(step);
-          return live.last === null ? live : { ...live, last: { ...live.last, effects } };
-        },
-      };
-    };
-    const mountHeld = (machine: VizMachine, live: VizDriver) => {
-      const root = document.createElement("div");
-      mountViewer(
-        root,
-        { schemaVersion: VIZ_SCHEMA_VERSION, machines: [machine] },
-        { driver: live },
+      expect(root.querySelector('[data-waiting="fetchList"]')?.textContent).toBe(
+        "fetchList waits, not run on this page.",
       );
-      sendVia(root, "start");
-      return root;
-    };
-
-    test("a held step that started no effect has no Not run here line", () => {
-      const root = mountHeld(fetcher, withEffects([]));
-      expect(line(root, "outcome")).toBe("Step 1 of 1: start: waiting → fetching");
-      expect(root.querySelector("[data-live-not-run]")).toBeNull();
     });
 
-    test("several effects not run are joined in order", () => {
+    test("several effects waiting are listed in order, each on its own line", () => {
       const machine: VizMachine = {
         ...fetcher,
         states: fetcher.states.map((each) =>
@@ -1600,17 +1564,22 @@ describe("live effect reports", () => {
             : each,
         ),
       };
-      const root = mountHeld(machine, withEffects(["fetchList", "logVisit"]));
-      expect(line(root, "not-run")).toBe("Not run here: fetchList; logVisit");
+      const root = mountFetcher({ mode: "held", machine, held: ["fetchList", "logVisit"] });
       expect(
-        [...root.querySelectorAll("[data-live-not-run] code")].map((each) => each.textContent),
-      ).toEqual(["fetchList", "logVisit"]);
+        [...root.querySelectorAll('[data-group="waiting"] li')].map((each) => each.textContent),
+      ).toEqual([
+        "fetchList waits, not run on this page. Click its answer: listFetched.",
+        "logVisit waits, not run on this page.",
+      ]);
     });
 
-    test("real mode has no Not run here line", () => {
-      const root = mountFetcher({ mode: "real" });
-      expect(root.querySelector("[data-live-not-run]")).toBeNull();
-      expect(root.querySelector("[data-live-effects]")).toBeNull();
+    test("nothing waiting and real mode show no waiting list", () => {
+      expect(
+        mountFetcher({ mode: "held", held: [] }).querySelector('[data-group="waiting"]'),
+      ).toBeNull();
+      const real = mountFetcher({ mode: "real" });
+      expect(real.querySelector('[data-group="waiting"]')).toBeNull();
+      expect(real.querySelector("[data-live-effects]")).toBeNull();
     });
 
     test("the outcome does not repeat the effects line", () => {
@@ -1627,6 +1596,7 @@ describe("live effect reports", () => {
         ),
       };
       const root = mountFetcher({ mode: "held", machine });
+      expect(root.querySelector('[data-group="waiting"]')).toBeNull();
       expect(root.querySelector(".explore-now")).toBeNull();
       expect(root.querySelector(".explore")?.hasAttribute("data-done")).toBe(true);
     });
