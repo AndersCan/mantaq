@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.1
+
+<sub>2026-12-02</sub>
+
+- _(patch)_
+  A transition handler may emit its machine's internal events, not only its outputs. The internal event is handled after the step, in the same send, so `change` fires once with the end state.
+
 ## 0.10.0
 
 <sub>2026-12-02</sub>
