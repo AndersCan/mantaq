@@ -101,3 +101,14 @@ export function extractTsBlocks(source) {
   }
   return blocks;
 }
+
+/**
+ * The first Node-only name in code (a `node:` import, `import.meta.dirname`/`filename`,
+ * `process.`, `__dirname`, `__filename`), else undefined. A fresh Vite project has no Node types.
+ */
+export function nodeOnlyName(code) {
+  const match = code.match(
+    /"node:[^"]*"|import\.meta\.(?:dirname|filename)|\bprocess\.|\b__dirname\b|\b__filename\b/,
+  );
+  return match ? match[0] : undefined;
+}
