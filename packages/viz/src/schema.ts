@@ -52,6 +52,8 @@ export interface VizEffect {
   name: string;
   /** Event ids from the effect's `sends` declaration. null = not declared. */
   sends: string[] | null;
+  /** `withTimeout` calls in the effect's options, read from source: the event each sends and its length in ms. Only lengths that are number literals (or a `const` of one). Omitted = none read. */
+  timeouts?: { event: string; ms: number }[];
 }
 
 export interface VizState {

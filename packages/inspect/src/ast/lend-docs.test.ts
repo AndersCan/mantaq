@@ -67,6 +67,7 @@ function docs(overrides: Partial<SourceDocs>): SourceDocs {
     stateGroups: new Map(),
     eventDocs: new Map(),
     effectDocs: new Map(),
+    effectTimeouts: new Map(),
     eventPayloads: new Map(),
     elsewhere: [],
     ...overrides,
@@ -80,8 +81,8 @@ interface OtherFile extends Partial<SourceDocs> {
 
 function other(file: string, options: OtherFile) {
   const { depth = 1, ...overrides } = options;
-  const { sites, stateDocs, stateGroups, eventDocs, effectDocs } = docs(overrides);
-  return { file, depth, sites, stateDocs, stateGroups, eventDocs, effectDocs };
+  const { sites, stateDocs, stateGroups, eventDocs, effectDocs, effectTimeouts } = docs(overrides);
+  return { file, depth, sites, stateDocs, stateGroups, eventDocs, effectDocs, effectTimeouts };
 }
 
 function annotate(analysis: SourceDocs) {
@@ -185,4 +186,43 @@ test("a state in an actor map gets no group, a state in a plain region does", ()
   const analysis = docs({ stateGroups });
   const result = annotateWith(regioned, { analysis: Either.right(analysis), source: SOURCE });
   expect(result.states.map((state) => state.group)).toEqual([undefined, "waiting"]);
+});
+
+function waiting(): VizMachine {
+  const [idle] = machine.states;
+  if (idle === undefined) throw new Error("the test machine has a state");
+  return { ...machine, states: [{ ...idle, effects: [{ name: "wait", sends: [] }] }] };
+}
+
+test("an effect's withTimeout lengths lend from a supplier file when the machine file has none", () => {
+  const supplied = other("a.ts", {
+    sites: [site("A")],
+    effectTimeouts: new Map([["idle\u0000wait", [{ event: "expired", ms: 800 }]]]),
+  });
+  const result = annotateWith(waiting(), {
+    analysis: Either.right(docs({ elsewhere: [supplied] })),
+    source: SOURCE,
+  });
+  expect(result.states[0]?.effects).toEqual([
+    { name: "wait", sends: [], timeouts: [{ event: "expired", ms: 800 }] },
+  ]);
+});
+
+test("the machine file's own withTimeout lengths win over a supplier's", () => {
+  const supplied = other("a.ts", {
+    sites: [site("A")],
+    effectTimeouts: new Map([["idle\u0000wait", [{ event: "expired", ms: 500 }]]]),
+  });
+  const result = annotateWith(waiting(), {
+    analysis: Either.right(
+      docs({
+        effectTimeouts: new Map([["idle\u0000wait", [{ event: "expired", ms: 800 }]]]),
+        elsewhere: [supplied],
+      }),
+    ),
+    source: SOURCE,
+  });
+  expect(result.states[0]?.effects).toEqual([
+    { name: "wait", sends: [], timeouts: [{ event: "expired", ms: 800 }] },
+  ]);
 });

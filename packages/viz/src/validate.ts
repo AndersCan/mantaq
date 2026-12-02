@@ -4,6 +4,7 @@ import {
   readBoolean,
   readCoverage,
   readEnum,
+  readFiniteNumber,
   readJson,
   readList,
   readNullableString,
@@ -19,6 +20,7 @@ import type {
   VizEdge,
   VizEdgeKind,
   VizEdgeOrigin,
+  VizEffect,
   VizEvent,
   VizField,
   VizFieldInput,
@@ -50,10 +52,9 @@ function readState(reader: Reader, options: StateRecord): VizState {
     region: readNullableString(reader, { record, key: "region", path }),
     initial: readBoolean(reader, { record, key: "initial", path }),
     final: readBoolean(reader, { record, key: "final", path }),
-    effects: readList(reader, { record, key: "effects", path }, (item, at) => ({
-      name: readString(reader, { record: item, key: "name", path: at }),
-      sends: readNullableStrings(reader, { record: item, key: "sends", path: at }),
-    })),
+    effects: readList(reader, { record, key: "effects", path }, (effectRecord, effectPath) =>
+      readEffect(reader, { record: effectRecord, path: effectPath }),
+    ),
     coverage: readCoverage(reader, { record, key: "coverage", path }),
     tested: readCoverage(reader, { record, key: "tested", path }),
     doc: readNullableString(reader, { record, key: "doc", path }),
@@ -64,6 +65,26 @@ function readState(reader: Reader, options: StateRecord): VizState {
     report(reader, { path: `${path}.group`, message: "expected string" });
   }
   return state;
+}
+
+interface EffectRecord {
+  record: JsonObject;
+  path: string;
+}
+
+function readEffect(reader: Reader, options: EffectRecord): VizEffect {
+  const { record, path } = options;
+  const effect: VizEffect = {
+    name: readString(reader, { record, key: "name", path }),
+    sends: readNullableStrings(reader, { record, key: "sends", path }),
+  };
+  if (record["timeouts"] !== undefined) {
+    effect.timeouts = readList(reader, { record, key: "timeouts", path }, (entry, at) => ({
+      event: readString(reader, { record: entry, key: "event", path: at }),
+      ms: readFiniteNumber(reader, { record: entry, key: "ms", path: at }),
+    }));
+  }
+  return effect;
 }
 
 function readEvent(reader: Reader, record: JsonObject, path: string): VizEvent {

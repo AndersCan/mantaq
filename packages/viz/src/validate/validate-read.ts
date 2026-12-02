@@ -57,6 +57,13 @@ export function readInteger(reader: Reader, at: Field): number {
     : fail(reader, at, { message: "expected integer", fallback: 0 });
 }
 
+export function readFiniteNumber(reader: Reader, at: Field): number {
+  const measure = at.record[at.key];
+  return typeof measure === "number" && Number.isFinite(measure)
+    ? measure
+    : fail(reader, at, { message: "expected finite number", fallback: 0 });
+}
+
 export function readStrings(reader: Reader, at: Field): string[] {
   const value = at.record[at.key];
   if (Array.isArray(value) && value.every((item) => typeof item === "string")) {
