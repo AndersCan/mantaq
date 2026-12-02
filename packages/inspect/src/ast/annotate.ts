@@ -2,6 +2,7 @@ import { actorMapOf, groupNameProblem, scopeOf } from "@mantaq/viz";
 import type {
   ActorMaps,
   VizEdge,
+  VizEffect,
   VizExplanation,
   VizField,
   VizJson,
@@ -38,6 +39,7 @@ interface FileDocs {
   stateGroups: ReadonlyMap<string, string>;
   eventDocs: ReadonlyMap<string, string>;
   effectDocs: ReadonlyMap<string, ReadonlyArray<string>>;
+  effectTimeouts: ReadonlyMap<string, { event: string; ms: number }[]>;
 }
 
 /** Everything annotation reads from one source file. */
@@ -81,6 +83,7 @@ function fileDocs(loaded: LoadedSource, read: FileRead): FileDocs {
     stateGroups: read.stateGroups,
     eventDocs: read.eventDocs,
     effectDocs: read.effectDocs,
+    effectTimeouts: read.effectTimeouts,
   };
 }
 
@@ -302,11 +305,27 @@ function groupsOf(states: ReadonlyArray<VizState>, notes: StateNotes): Map<strin
   return new Map(kept.map(({ id, group }) => [id, group]));
 }
 
+/** The `withTimeout` lengths of one effect, from the own file or the first lent file that has them. */
+interface EffectKey {
+  state: string;
+  effect: string;
+}
+
+function timeoutsOf(notes: StateNotes, options: EffectKey): VizEffect["timeouts"] {
+  const key = `${localState(options.state)}\u0000${options.effect}`;
+  const supplier = [notes.own, ...notes.lent].find((docs) => docs.effectTimeouts.has(key));
+  return supplier?.effectTimeouts.get(key);
+}
+
 function annotateStates(states: ReadonlyArray<VizState>, notes: StateNotes): VizState[] {
   const groups = groupsOf(states, notes);
   return states.map((state) => {
     const doc = noteOf(localState(state.id), { notes, kind: "stateDocs" }) ?? null;
-    const annotated: VizState = { ...state, doc };
+    const effects = state.effects.map((effect) => {
+      const timeouts = timeoutsOf(notes, { state: state.id, effect: effect.name });
+      return timeouts === undefined ? effect : { ...effect, timeouts };
+    });
+    const annotated: VizState = { ...state, doc, effects };
     delete annotated.group;
     const group = groups.get(state.id);
     if (group !== undefined) annotated.group = group;

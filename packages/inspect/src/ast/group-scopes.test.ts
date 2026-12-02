@@ -53,6 +53,7 @@ function groupsAfterAnnotation(ids: string[], options: Tagging) {
     stateGroups: new Map(Object.entries(tags)),
     eventDocs: new Map(),
     effectDocs: new Map(),
+    effectTimeouts: new Map(),
     eventPayloads: new Map(),
     elsewhere: [],
   };

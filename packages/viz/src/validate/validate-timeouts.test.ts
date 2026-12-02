@@ -1,0 +1,51 @@
+import { describe, expect, test } from "vite-plus/test";
+import { checkoutOf } from "./group-document.ts";
+import { Either } from "@mantaq/utils";
+import { validateViz } from "../validate.ts";
+import { VIZ_SCHEMA_VERSION } from "../schema.ts";
+
+function documentWithEffect(effect: Record<string, unknown>): unknown {
+  const machine = checkoutOf([{ id: "submitting" }]);
+  return {
+    schemaVersion: VIZ_SCHEMA_VERSION,
+    machines: [{ ...machine, states: [{ ...machine.states[0], effects: [effect] }] }],
+  };
+}
+
+describe("validateViz reads effect timeouts", () => {
+  test("a timeout's event and length read back, and an effect without them reads back without", () => {
+    const timed = documentWithEffect({
+      name: "chargeCard",
+      sends: [],
+      timeouts: [
+        { event: "paymentTimeout", ms: 800 },
+        { event: "instant", ms: 0 },
+      ],
+    });
+    const parsed = Either.getRight(validateViz(timed));
+    expect(parsed?.machines[0]?.states[0]?.effects).toEqual([
+      {
+        name: "chargeCard",
+        sends: [],
+        timeouts: [
+          { event: "paymentTimeout", ms: 800 },
+          { event: "instant", ms: 0 },
+        ],
+      },
+    ]);
+    const plain = Either.getRight(validateViz(documentWithEffect({ name: "x", sends: [] })));
+    expect("timeouts" in (plain?.machines[0]?.states[0]?.effects[0] ?? {})).toBe(false);
+  });
+
+  test("a timeout without a finite length is reported at its path", () => {
+    const broken = documentWithEffect({
+      name: "chargeCard",
+      sends: [],
+      timeouts: [{ event: "paymentTimeout" }, { event: "late", ms: Infinity }],
+    });
+    expect(Either.getLeft(validateViz(broken))?.map((issue) => issue.path)).toEqual([
+      "$.machines[0].states[0].effects[0].timeouts[0].ms",
+      "$.machines[0].states[0].effects[0].timeouts[1].ms",
+    ]);
+  });
+});
