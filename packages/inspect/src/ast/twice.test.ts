@@ -11,14 +11,16 @@ describe("the same event twice on one state", () => {
       file: join(EXAMPLE_ROOT, "packages/inspect/src/fixtures/twice.ts"),
       root: EXAMPLE_ROOT,
     });
-    const arrows = machine.edges
-      .filter((edge) => edge.from === "a")
-      .map((edge) => ({
+    const arrows = [];
+    for (const edge of machine.edges) {
+      if (edge.from !== "a") continue;
+      arrows.push({
         from: edge.from,
         to: edge.to,
         doc: edge.doc,
         line: edge.explanation?.location?.line,
-      }));
+      });
+    }
     expect(arrows).toEqual([
       { from: "a", to: "c", doc: "Goes to c instead: this one runs.", line: 17 },
     ]);
