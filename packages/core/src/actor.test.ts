@@ -756,6 +756,75 @@ describe("Actor transition observability", () => {
   });
 });
 
+describe("Actor handler emits its own internal events", () => {
+  test("the internal event is handled after the step, in the same send, with change fired once", () => {
+    const idle = state("idle")();
+    const router = state("router")();
+    const a = state("a")();
+    const begin = event("GO")();
+    const chosen = event("CHOSEN")();
+    const actor = Actor({
+      inputs: [begin],
+      internal: [chosen],
+      states: [idle, router, a],
+      initial: idle,
+      setup: (m) => {
+        m.state(idle).on(begin, {
+          to: [router],
+          handler: () => ({ state: router, emit: [chosen.create()] }),
+        });
+        m.state(router).on(chosen, { to: [a], handler: () => ({ state: a }) });
+      },
+    });
+    const transitions: string[] = [];
+    const changes: string[] = [];
+    actor.on("transition", { fn: (info) => transitions.push(`${info.from}->${info.to}`) });
+    actor.on("change", { fn: (snap) => changes.push(snap.path[0]) });
+    actor.send(begin.create());
+    expect(transitions).toEqual(["idle->router", "router->a"]);
+    // The first change is the snapshot on subscribe; the send fires one more, with the end state.
+    expect(changes).toEqual(["idle", "a"]);
+    expect(actor.state.name).toBe("a");
+  });
+
+  test("an output emitted by the internal event's handler arrives after the step", () => {
+    const idle = state("idle")();
+    const router = state("router")();
+    const begin = event("GO")();
+    const chosen = event("CHOSEN")();
+    const done = event("DONE")();
+    const actor = Actor({
+      inputs: [begin],
+      internal: [chosen],
+      outputs: [done],
+      states: [idle, router],
+      initial: idle,
+      setup: (m) => {
+        m.state(idle).on(begin, {
+          to: [router],
+          handler: () => ({ state: router, emit: [chosen.create()] }),
+        });
+        m.state(router).on(chosen, {
+          to: [],
+          handler: () => ({ emit: [done.create()] }),
+        });
+      },
+    });
+    const seen: string[] = [];
+    actor.on("output", { fn: (e) => seen.push(e.type) });
+    actor.on("transition", { fn: (info) => seen.push(`${info.from}->${info.to}`) });
+    actor.on("change", { fn: (snap) => seen.push(`change:${snap.path[0]}`) });
+    actor.send(begin.create());
+    expect(seen).toEqual([
+      "change:idle",
+      "idle->router",
+      "router->router",
+      "DONE",
+      "change:router",
+    ]);
+  });
+});
+
 describe("Actor handler state", () => {
   test("an on handler carries the current payload into the next state without a guard", () => {
     const pending = state("pending")<{ id: string }>();

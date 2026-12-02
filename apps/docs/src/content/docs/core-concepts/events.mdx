@@ -116,7 +116,7 @@ const fraudMonitor = Actor({
 
 ### Internal events
 
-Declared in `internal`, emitted by effects. `send()`'s type does not accept them. Processed after the current transition.
+Declared in `internal`, emitted by effects or by a transition handler. `send()`'s type does not accept them. Processed after the current transition, in the same send.
 
 ```ts
 const paymentOk = event("paymentOk")<{ orderId: string }>();

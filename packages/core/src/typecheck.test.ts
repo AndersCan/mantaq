@@ -121,6 +121,31 @@ describe("API type safety", () => {
   });
 });
 
+describe("handler emit typing", () => {
+  test("a handler may emit its machine's internal events, not its inputs", () => {
+    const begin = event("GO")();
+    const chosen = event("CHOSEN")();
+    const idle = state("idle")();
+    const router = state("router")();
+    const actor = Actor({
+      inputs: [begin],
+      internal: [chosen],
+      states: [idle, router],
+      initial: idle,
+      setup: (m) => {
+        m.state(idle).on(begin, {
+          to: [router],
+          handler: () => ({ state: router, emit: [chosen.create()] }),
+        });
+        // @ts-expect-error an input is not an internal event, so a handler cannot emit it
+        // suppressed: emit accepts outputs and internal events only
+        m.state(router).on(chosen, { to: [idle], handler: () => ({ emit: [begin.create()] }) });
+      },
+    });
+    expect(actor.state.name).toBe("idle");
+  });
+});
+
 describe("type level contract — type = behavior", () => {
   test("send validates its argument against the declared inputs", () => {
     const clicked = event("CLICKED")<{ x: number }>();
