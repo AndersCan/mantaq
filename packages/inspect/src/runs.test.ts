@@ -455,6 +455,7 @@ describe("foundSteps", () => {
       { kind: "event" as const, event: "go", payload: {} },
       { kind: "advance" as const, ms: 500 },
     ];
+    expect(recordedSteps(stampedTarget, { steps })).toEqual(Either.left("payload is not JSON"));
     expect(foundSteps(stampedTarget, { steps })).toBe(steps);
   });
 
