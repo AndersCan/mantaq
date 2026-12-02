@@ -1,6 +1,6 @@
 # Testing Mantaq
 
-Deterministic tests with the VirtualClock + vitest. Harness and coverage from `@mantaq/test` (`npm install @mantaq/test`) and `@mantaq/traversal`. Check exact signatures against the installed types.
+Deterministic tests with the VirtualClock + vitest (`npm install -D vitest`). Harness and coverage from `@mantaq/test` (`npm install @mantaq/test`) and `@mantaq/traversal`. Check exact signatures against the installed types.
 
 ## Deterministic Tests (VirtualClock)
 
@@ -180,22 +180,32 @@ After you change a machine, run every test file that imports its file, whole fil
 
 ## Design Gate
 
+A test file next to the machine's other tests:
+
 <!-- docs-check: skip -->
 
 ```ts
 import { expectAllStatesReached, expectNoDesignErrors, expectReached } from "@mantaq/inspect";
-import { join } from "node:path";
+import { test } from "vitest";
 import { invite } from "./invite.machine.ts";
 
 const target = {
   machine: invite,
-  source: { file: join(import.meta.dirname, "invite-link.ts"), root: import.meta.dirname },
+  // The machine's own file, from the folder you run the tests in.
+  source: { file: "src/invite.machine.ts", root: "." },
 };
-expectNoDesignErrors(target); // fuzzes: handler throws, unhandled effect sends, dead ends, unreachable states, events no state handles; with `source`: vague or undocumented names, handlers and effects
-expectAllStatesReached(target);
-expectReached(target, { transitions: [{ from: "waitingForAnswer", event: "ACCEPT" }] });
-expectNoDesignErrors({ ...target, fuzz: false }); // structure only, no fuzzing
+
+// Fuzzes: handler throws, unhandled effect sends, dead ends, unreachable states, events no state handles.
+// With `source`: vague or undocumented names, handlers and effects.
+test("the invite has no design errors", () => expectNoDesignErrors(target));
+
+test("every invite state is reached", () => {
+  expectAllStatesReached(target);
+  expectReached(target, { transitions: [{ from: "waitingForAnswer", event: "ACCEPT" }] });
+});
 ```
+
+`expectNoDesignErrors({ ...target, fuzz: false })` checks the structure only.
 
 Fuzz throws in app code are real findings: fix them, never suppress.
 

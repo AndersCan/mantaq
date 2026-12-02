@@ -10,6 +10,8 @@
  *          packages/<pkg>/README.md and skills/mantaq/*.md compiles against the workspace packages.
  *          Opt out (rare: intentionally partial snippets) with
  *          `<!-- docs-check: skip -->` on the line before the fence.
+ *          Skill blocks, skipped ones included, may not use Node-only names:
+ *          a fresh Vite project has no Node types.
  *
  * Narrative pages: all of apps/docs/src/content/docs except reference/*.
  * Reference pages are exempt from Gate A but still checked by Gate B.
@@ -23,6 +25,7 @@ import {
   extractTsBlocks,
   extractIds,
   extractImports,
+  nodeOnlyName,
   read,
   walkFiles,
 } from "./lib/docs-extract.mjs";
@@ -181,6 +184,12 @@ let skipped = 0;
 for (const readme of readmes) {
   const slug = relative(ROOT, readme).replace(/[^\w]+/g, "_");
   for (const block of extractTsBlocks(read(readme))) {
+    const nodeName = readme.startsWith(SKILL_DIR) ? nodeOnlyName(block.code) : undefined;
+    if (nodeName) {
+      fail(
+        `${relative(ROOT, readme)}:${block.line} uses ${nodeName}: a fresh Vite project has no Node types`,
+      );
+    }
     if (block.skip) {
       skipped++;
       continue;

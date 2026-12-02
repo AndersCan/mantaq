@@ -24,10 +24,7 @@ Each helper takes an inspect target: a `machine`, which builds a fresh actor on 
 ```ts
 const target = {
   machine: checkoutMachine,
-  source: {
-    file: join(import.meta.dirname, "checkout.ts"),
-    root: import.meta.dirname,
-  },
+  source: { file: "src/checkout.ts", root: "." }, // from the folder you run the tests in
 };
 ```
 
