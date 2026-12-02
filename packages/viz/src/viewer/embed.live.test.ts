@@ -1534,6 +1534,35 @@ describe("live effect reports", () => {
       );
     });
 
+    test("the length goes only on the answer the timer sends", () => {
+      const machine: VizMachine = {
+        ...fetcher,
+        states: fetcher.states.map((each) =>
+          each.id === "fetching"
+            ? {
+                ...each,
+                effects: [
+                  {
+                    name: "fetchList",
+                    sends: ["listFetched", "fetchFailed"],
+                    timeouts: [{ event: "fetchFailed", ms: 800 }],
+                  },
+                ],
+              }
+            : each,
+        ),
+      };
+      const root = mountFetcher({ mode: "held", machine });
+      expect(root.querySelector('[data-waiting="fetchList"]')?.textContent).toBe(
+        "fetchList waits, not run on this page. Click its answer: listFetched or fetchFailed (after 800 ms).",
+      );
+    });
+
+    test("an effect held twice is one line", () => {
+      const root = mountFetcher({ mode: "held", held: ["fetchList", "fetchList"] });
+      expect(root.querySelectorAll("[data-waiting]")).toHaveLength(1);
+    });
+
     test("an effect that declares no sends is named alone", () => {
       const machine: VizMachine = {
         ...fetcher,

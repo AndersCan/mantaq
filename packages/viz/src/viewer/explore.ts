@@ -237,7 +237,7 @@ function waitingSection(doc: Document, options: LivePartsOptions): HTMLElement[]
   if (state.waiting.length === 0) return [];
   const current = machine.states.find((each) => each.id === state.state);
   const moves = movesFrom(machine, state.state);
-  const rows = state.waiting.map((name) => {
+  const rows = [...new Set(state.waiting)].map((name) => {
     const effect = current?.effects.find((each) => each.name === name);
     const timeouts = effect?.timeouts ?? [];
     const events = [...new Set([...(effect?.sends ?? []), ...timeouts.map((each) => each.event)])];
