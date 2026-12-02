@@ -369,6 +369,17 @@ namespace N {
     expect(squash(out)).toContain("m.state(idle).on(go,{handler:()=>m.build()})");
   });
 
+  test("groups adjacent calls at module level", () => {
+    const text = `${HEADER}import type { ActorBuilder } from "@mantaq/core";
+declare const b: ActorBuilder<[typeof idle], [typeof go, typeof stop], [], [], unknown>;
+b.on(idle, { event: go, handler: () => ({}) });
+b.on(idle, { event: stop, handler: () => ({}) });
+`;
+    expect(squash(run(text, [chainApi]))).toContain(
+      "b.state(idle).on(go,{handler:()=>({})}).on(stop,{handler:()=>({})});",
+    );
+  });
+
   test("keeps calls on two builders in one block apart", () => {
     const text = `${HEADER}import type { ActorBuilder } from "@mantaq/core";
 type Builder = ActorBuilder<[typeof idle, typeof busy], [typeof go, typeof stop], [], [], unknown>;
