@@ -1,7 +1,7 @@
 /** A checkout whose payment deadline is a timer, and a payment machine that never hears the timeout. */
-import { Actor, machine, event, state } from "@mantaq/core";
-import type { AnyActor } from "@mantaq/core";
+import { Actor, event, machine, state } from "@mantaq/core";
 import { onOutput, withTimeout } from "@mantaq/sugar";
+import type { AnyActor } from "@mantaq/core";
 
 /** The shopper is looking at the cart. */
 const browsing = state("browsing")();
@@ -49,7 +49,7 @@ export const checkout = machine("checkout", {
         m.on(charging, { event: cardCharged, to: [ready], handler: () => ({ state: ready }) });
       },
     });
-    const checkout = Actor({
+    const till = Actor({
       inputs: [payClicked],
       internal: [waitedTooLong],
       outputs: [paymentStarted, paymentTimedOut],
@@ -77,10 +77,10 @@ export const checkout = machine("checkout", {
         });
       },
     });
-    onOutput(checkout, (out) => {
+    onOutput(till, (out) => {
       if (out.type === paymentStarted.type) payment.send(paymentStarted.create());
       if (out.type === paymentTimedOut.type) payment.send(paymentTimedOut.create());
     });
-    return { actor: checkout, payment };
+    return { actor: till, payment };
   },
 });

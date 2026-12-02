@@ -187,7 +187,7 @@ export function recordedSteps(
     recorded.push(step);
     for (const each of foundAfter(step, taken).filter((one) => internal.has(one.type))) {
       const payload = plainJson(each.payload);
-      if (Either.isLeft(payload)) failure = payload[1];
+      if (Either.isLeft(payload)) failure = payload[0];
       else recorded.push({ kind: "event", event: each.type, payload: payload[1] });
     }
   }
