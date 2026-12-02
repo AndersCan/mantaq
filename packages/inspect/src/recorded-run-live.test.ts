@@ -1,50 +1,33 @@
 // @vitest-environment happy-dom
-import { Actor, event, machine, state, VirtualClock } from "@mantaq/core";
-import { withTimeout } from "@mantaq/sugar";
+import { VirtualClock } from "@mantaq/core";
 import { serializeViz } from "@mantaq/viz";
 import { join } from "node:path";
 import { expect, test } from "vite-plus/test";
+import { ticker } from "./fixtures/ticker.ts";
 import { timed as timedMachine } from "./fixtures/timed.ts";
 import { inspect, inspectModule, vizDocument } from "./index.ts";
 import { mountDriven } from "./live-page.ts";
-
-const idle = state("idle")();
-const counting = state("counting")();
-const start = event("start")();
-const ticked = event("ticked")();
-
-const ticker = machine("ticker", {
-  create: ({ clock }) =>
-    Actor({
-      inputs: [start],
-      internal: [ticked],
-      states: [idle, counting],
-      initial: idle,
-      clock,
-      setup: (m) => {
-        m.on(idle, { event: start, to: [counting], handler: () => ({ state: counting }) });
-        m.on(counting, { event: ticked, to: [counting], handler: () => ({ state: counting }) });
-        m.effect(counting, {
-          name: "tick",
-          sends: [ticked],
-          fn: (input) => withTimeout(1000, { input, event: () => ticked.create() }),
-        });
-      },
-    }),
-});
 
 function rowsOf(root: HTMLElement): string[] {
   return [...root.querySelectorAll("[data-step]")].map((each) => each.textContent?.trim() ?? "");
 }
 
-function open(text: string, options: { run: string; effectMode?: "real" }): HTMLElement {
-  history.replaceState(null, "", "?");
+interface Opened {
+  run?: string;
+  effectMode?: "real";
+  /** The page's address; default: one that names no run. */
+  address?: string;
+}
+
+function open(text: string, options: Opened): HTMLElement {
+  const { address, ...shown } = options;
+  history.replaceState({}, "", address ?? "?");
   const root = document.createElement("div");
   document.body.append(root);
   mountDriven(root, {
     source: "test",
     text,
-    ...options,
+    ...shown,
     targets: {
       timed: () => {
         const clock = VirtualClock();
@@ -81,7 +64,10 @@ test("a page that runs effects plays each tick once; a held page plays the recor
   const { machine: shown } = inspect({
     machine: ticker,
     fuzz: false,
-    tests: [{ name: "twice", steps }],
+    tests: [
+      { name: "started", steps: [go] },
+      { name: "twice", steps },
+    ],
   });
   const text = serializeViz(vizDocument([shown]));
   const held = rowsOf(open(text, { run: "twice" }));
@@ -92,6 +78,14 @@ test("a page that runs effects plays each tick once; a held page plays the recor
   expect(real).toHaveLength(3);
   expect(real[1]).toContain("ticker took ticked on its own: counting → counting");
   expect(real[2]).toContain("ticker took ticked on its own: counting → counting");
+  const linked = open(text, { address: "?machine=ticker&run=twice", effectMode: "real" });
+  expect(rowsOf(linked)).toEqual(real);
+  const started = open(text, {
+    address: "?machine=ticker&run=started",
+    run: "twice",
+    effectMode: "real",
+  });
+  expect(rowsOf(started)).toHaveLength(1);
 });
 
 test("a recorded run the page cannot replay is shown as recorded", () => {

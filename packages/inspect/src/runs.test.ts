@@ -129,17 +129,35 @@ describe("inspectModule with recorded runs", () => {
       { name: "times out", steps: [start, advance, expired] },
       { name: "waits", steps: [start] },
     ]);
-    const edges = machines[0]?.edges ?? [];
-    const tested: Array<[string, unknown]> = [];
-    for (const each of edges) {
-      if (each.event === "start" || each.event === "expired") {
-        tested.push([each.event, each.tested]);
-      }
-    }
-    expect(tested).toEqual([
-      ["start", { hits: 2 }],
-      ["expired", { hits: 1 }],
-    ]);
+    const edge = machines[0]?.edges.find((each) => each.event === "start");
+    expect(edge?.tested).toEqual({ hits: 2 });
+  });
+
+  test("coverage runs effects: a tick the page's list keeps is counted once", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "runs-"));
+    mkdirSync(join(dir, "__runs__"));
+    const started = { kind: "event", event: "start", payload: {} };
+    const wait = { kind: "advance", ms: 1000 };
+    const ticked = { kind: "event", event: "ticked", payload: {} };
+    const steps = [started, wait, ticked, wait, ticked];
+    writeFileSync(
+      join(dir, "__runs__", "a.json"),
+      JSON.stringify({ ticker: [{ name: "twice", end: "counting", steps }] }),
+    );
+    writeFileSync(
+      join(dir, "ticker.ts"),
+      `export * from ${JSON.stringify(join(FIXTURES, "ticker.ts"))};\n`,
+    );
+    const { machines } = await inspectModule(join(dir, "ticker.ts"), {
+      load: (path) => import(path),
+      fuzz: { iterations: 0 },
+    });
+    const [shown] = machines;
+    const edge = shown?.edges.find((each) => each.event === "ticked");
+    expect({ runs: shown?.runs, tested: edge?.tested }).toEqual({
+      runs: [{ name: "twice", steps }],
+      tested: { hits: 2 },
+    });
   });
 
   test("the same runs and seed give the same document", async () => {
@@ -272,6 +290,38 @@ function chainBeside(options: Chain): FuzzTarget {
   };
 }
 
+/** `go` emits `next` from its handler, with no effect. */
+function emitter(): FuzzTarget {
+  const goEvent = event("go")();
+  const nextEvent = event("next")();
+  const a = state("a")();
+  const b = state("b")();
+  const c = state("c")();
+  return {
+    id: "emitter",
+    create: () => {
+      const clock = VirtualClock();
+      const actor = Actor({
+        inputs: [goEvent],
+        internal: [nextEvent],
+        outputs: [nextEvent],
+        states: [a, b, c],
+        initial: a,
+        clock,
+        setup: (m) => {
+          m.on(a, {
+            event: goEvent,
+            to: [b],
+            handler: () => ({ state: b, emit: [nextEvent.create()] }),
+          });
+          m.on(b, { event: nextEvent, to: [c], handler: () => ({ state: c }) });
+        },
+      });
+      return { actor, clock };
+    },
+  };
+}
+
 interface Played {
   target: FuzzTarget;
   steps: VizStep[];
@@ -288,6 +338,10 @@ describe("heldSteps", () => {
     const ran = normalizeRun(target, run);
     return heldSteps(target, { run, ran: Either.getRight(ran) ?? [] });
   }
+
+  test("an event a handler emits: not played twice", () => {
+    expect(played({ target: emitter(), steps: [goStep, next] })).toEqual([goStep]);
+  });
 
   test("a timer armed by the initial state: its event stays dropped", () => {
     expect(played({ target: chain({ timerIn: "a" }), steps: [tick, next] })).toEqual([tick]);

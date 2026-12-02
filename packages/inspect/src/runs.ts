@@ -37,17 +37,17 @@ export function normalizeRun(target: FuzzTarget, run: RecordedRun): Either<strin
       );
 }
 
-/**
- * The steps a page that holds effects plays: `ran` (the list `normalizeRun`
- * made) unless it dropped something and a held replay of the recording still
- * ends where the test did.
- */
 /** A recording and the steps `normalizeRun` kept of it. */
 interface HeldInput {
   run: RecordedRun;
   ran: VizStep[];
 }
 
+/**
+ * The steps a page that holds effects plays: `ran` (the list `normalizeRun`
+ * made) unless it dropped something and a held replay of the recording still
+ * ends where the test did.
+ */
 export function heldSteps(target: FuzzTarget, input: HeldInput): VizStep[] {
   const { run, ran } = input;
   if (ran.length === run.steps.length) return ran;
