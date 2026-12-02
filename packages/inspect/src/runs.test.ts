@@ -7,10 +7,11 @@ import { Either } from "@mantaq/utils";
 import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
 import { EXAMPLE_ROOT } from "./examples.ts";
+import { checkout as checkoutAfterTimer } from "./fixtures/lost-after-timer.ts";
 import { renamedCheckout } from "./fixtures/renamed-wire.ts";
 import { timed as timedMachine } from "./fixtures/timed.ts";
 import { inspect, inspectModule } from "./inspect.ts";
-import { heldSteps, normalizeRun, readRuns } from "./runs.ts";
+import { foundSteps, heldSteps, normalizeRun, readRuns } from "./runs.ts";
 import type { FuzzTarget } from "./fuzz/run.ts";
 
 const FIXTURES = join(EXAMPLE_ROOT, "packages/inspect/src/fixtures");
@@ -377,5 +378,82 @@ describe("heldSteps", () => {
     const ran = [goStep, tick];
     const run = { name: "r", end: "b", steps: [goStep, tick, next] };
     expect(heldSteps(chain({ timerIn: "b" }), { run, ran })).toBe(ran);
+  });
+});
+
+describe("foundSteps", () => {
+  const target: FuzzTarget = {
+    id: "checkout",
+    create: () => {
+      const clock = VirtualClock();
+      const made = checkoutAfterTimer.create({ clock });
+      return { actor: made.actor, clock, made };
+    },
+  };
+  const click = { kind: "event" as const, event: "PAY_CLICKED", payload: {} };
+  const timeout = { kind: "event" as const, event: "WAITED_TOO_LONG", payload: {} };
+  const wait = { kind: "advance" as const, ms: 5000 };
+
+  test("an advance past the deadline gains the timer's event", () => {
+    expect(foundSteps(target, { steps: [click, wait] })).toEqual([click, wait, timeout]);
+  });
+
+  test("a timer's event is written in after its own advance only", () => {
+    expect(foundSteps(target, { steps: [click, wait, wait] })).toEqual([
+      click,
+      wait,
+      timeout,
+      wait,
+    ]);
+  });
+
+  test("a timer's event the fuzzer injected is not written in twice", () => {
+    expect(foundSteps(target, { steps: [click, timeout] })).toEqual([click, timeout]);
+  });
+
+  test("a run with no timer comes back as the same array", () => {
+    const steps = [click];
+    expect(foundSteps(target, { steps })).toBe(steps);
+  });
+
+  test("a run the machine cannot replay comes back as the same array", () => {
+    const steps = [{ kind: "event" as const, event: "NOPE", payload: {} }];
+    expect(foundSteps(target, { steps })).toBe(steps);
+  });
+
+  test("a timer's event whose payload is not JSON leaves the fuzzer's steps", () => {
+    const goEvent = event("go")();
+    const stamped = event("stamped")<{ at: bigint }>();
+    const a = state("a")();
+    const b = state("b")();
+    const c = state("c")();
+    const stampedTarget: FuzzTarget = {
+      id: "stamped",
+      create: () => {
+        const clock = VirtualClock();
+        const actor = Actor({
+          inputs: [goEvent],
+          internal: [stamped],
+          states: [a, b, c],
+          initial: a,
+          clock,
+          setup: (m) => {
+            m.on(a, { event: goEvent, to: [b], handler: () => ({ state: b }) });
+            m.on(b, { event: stamped, to: [c], handler: () => ({ state: c }) });
+            m.effect(b, {
+              name: "timer",
+              sends: [stamped],
+              fn: (input) => withTimeout(500, { input, event: () => stamped.create({ at: 1n }) }),
+            });
+          },
+        });
+        return { actor, clock };
+      },
+    };
+    const steps = [
+      { kind: "event" as const, event: "go", payload: {} },
+      { kind: "advance" as const, ms: 500 },
+    ];
+    expect(foundSteps(stampedTarget, { steps })).toBe(steps);
   });
 });

@@ -19,7 +19,7 @@ import { existsSync } from "node:fs";
 import { fuzz } from "./fuzz/fuzz.ts";
 import { fuzzedMachine } from "./fuzz/to-viz.ts";
 import { guidance } from "./fuzz/guided.ts";
-import { heldSteps, normalizeRun, readRuns, RUN_DROPPED } from "./runs.ts";
+import { foundSteps, heldSteps, normalizeRun, readRuns, RUN_DROPPED } from "./runs.ts";
 import { routingWarnings, unhandledSends, VIZ_SCHEMA_VERSION } from "@mantaq/viz";
 import { mapWarnings, toVizMachine } from "./structure.ts";
 
@@ -296,7 +296,10 @@ function inspectWith(target: InspectTarget, options: InspectWithOptions = {}): I
   const quiet = target.fuzz === false && target.tests === undefined;
   const unanalyzed =
     analysis === undefined ? [] : [Either.getLeft(analysis)].filter((each) => each !== undefined);
-  const lostRuns = lost.map((each) => ({ name: lostRunName(each), steps: each.steps }));
+  const lostRuns = lost.map((each) => ({
+    name: lostRunName(each),
+    steps: Either.isRight(run) ? foundSteps(run[1], { steps: each.steps }) : each.steps,
+  }));
   const annotated = annotate({
     ...machine,
     runs: [...(options.runs ?? target.tests ?? []), ...lostRuns],

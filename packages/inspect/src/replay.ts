@@ -1,11 +1,17 @@
 import { Either } from "@mantaq/utils";
 import type { AnyActor, VirtualClock } from "@mantaq/core";
-import type { VizStep } from "@mantaq/viz";
+import type { VizJson, VizStep } from "@mantaq/viz";
 import { holdEffects } from "./drive.ts";
 import { applyStep, eventCatalog, otherActorsOf, targetOf } from "./fuzz/run.ts";
 import type { FuzzTarget } from "./fuzz/run.ts";
 import { actorMapsOf } from "./maps.ts";
 import type { ActorMapLike } from "./maps.ts";
+
+/** An event the root took: its type and payload. */
+interface EventLike {
+  type: string;
+  payload?: unknown;
+}
 
 interface Parts {
   maps: Readonly<Record<string, ActorMapLike>>;
@@ -108,6 +114,15 @@ interface ReplayRun {
   effectMode: "held" | "real";
 }
 
+function begin(target: FuzzTarget, steps: ReadonlyArray<VizStep>): Either<string, Play> {
+  const { actor, clock, made } = target.create();
+  const parts = { maps: actorMapsOf(made).maps, actors: otherActorsOf(made, actor) };
+  const problem = firstProblem(actor, steps, parts);
+  if (problem === null) return Either.right({ actor, clock, parts });
+  release(actor, parts);
+  return Either.left(problem);
+}
+
 /**
  * Replay a recording on a fresh actor and keep only the steps it cannot
  * reproduce: an internal event the replay already produced is dropped.
@@ -117,19 +132,66 @@ export function replaySteps(
   target: FuzzTarget,
   run: ReplayRun,
 ): Either<string, { steps: VizStep[]; end: string }> {
-  const { actor, clock, made } = target.create();
-  const actors = otherActorsOf(made, actor);
-  const parts = { maps: actorMapsOf(made).maps, actors };
-  const problem = firstProblem(actor, run.steps, parts);
-  if (problem !== null) {
-    release(actor, parts);
-    return Either.left(problem);
-  }
+  const begun = begin(target, run.steps);
+  if (Either.isLeft(begun)) return begun;
+  const play = begun[1];
   if (run.effectMode === "held") {
-    for (const each of [actor, ...Object.values(actors)]) holdEffects(each, []);
+    for (const each of [play.actor, ...Object.values(play.parts.actors)]) holdEffects(each, []);
   }
-  const steps = keptSteps(run.steps, { actor, clock, parts });
+  const steps = keptSteps(run.steps, play);
+  const end = play.actor.state.name;
+  release(play.actor, play.parts);
+  return Either.right({ steps, end });
+}
+
+function plainJson(payload: unknown): Either<string, VizJson> {
+  const text = Either.from(() => JSON.stringify(payload));
+  return Either.isLeft(text)
+    ? Either.left("payload is not JSON")
+    : Either.right(JSON.parse(text[1]));
+}
+
+/** The internal events the root took while one step played, other than the one the step is. */
+function foundAfter(step: VizStep, taken: ReadonlyArray<EventLike>): EventLike[] {
+  const own = step.kind === "event" && step.actor === undefined ? step.event : undefined;
+  const at = taken.findIndex((each) => each.type === own);
+  return taken.filter((_, index) => index !== at);
+}
+
+/** The steps `recordedSteps` plays. */
+interface RecordedRun {
+  steps: ReadonlyArray<VizStep>;
+}
+
+/**
+ * `steps` played with effects running, with each internal event the root took
+ * on its own (a timer's) written in after the step that caused it, as a test
+ * recording notes it. Left when a step cannot be replayed or a payload is not JSON.
+ */
+export function recordedSteps(
+  target: FuzzTarget,
+  run: RecordedRun,
+): Either<string, { steps: VizStep[]; end: string }> {
+  const { steps } = run;
+  const begun = begin(target, steps);
+  if (Either.isLeft(begun)) return begun;
+  const { actor, clock, parts } = begun[1];
+  const internal = new Set(eventCatalog(actor).internal);
+  let taken: EventLike[] = [];
+  actor.on("transition", { fn: ({ event }) => void taken.push(event) });
+  const recorded: VizStep[] = [];
+  let failure: string | undefined;
+  for (const step of steps) {
+    taken = [];
+    applyStep(actor, { step, clock, internal, maps: parts.maps, actors: parts.actors });
+    recorded.push(step);
+    for (const each of foundAfter(step, taken).filter((one) => internal.has(one.type))) {
+      const payload = plainJson(each.payload);
+      if (Either.isLeft(payload)) failure = payload[1];
+      else recorded.push({ kind: "event", event: each.type, payload: payload[1] });
+    }
+  }
   const end = actor.state.name;
   release(actor, parts);
-  return Either.right({ steps, end });
+  return failure === undefined ? Either.right({ steps: recorded, end }) : Either.left(failure);
 }
