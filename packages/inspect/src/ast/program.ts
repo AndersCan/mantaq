@@ -6,7 +6,7 @@ import ts from "typescript";
 import type { ProgramStore } from "./programs/program-store.ts";
 
 export interface AnalysisSource {
-  /** Absolute path of the file that registers the handlers (`m.on` / `m.onAny`). */
+  /** Path of the file that registers the handlers (`m.on` / `m.onAny`): absolute, or relative to the folder the tests run in. */
   file: string;
   /** Locations are reported relative to this directory. */
   root: string;

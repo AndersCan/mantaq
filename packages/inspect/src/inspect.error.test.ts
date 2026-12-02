@@ -15,12 +15,14 @@ const load = async (file: string): Promise<Record<string, unknown>> => import(fi
 describe("inspect: what cannot be done is a warning, never a guess", () => {
   test("a source that cannot be analyzed leaves handler edges not_analyzed", () => {
     const missing = join(FIXTURES, "missing.ts");
-    const { machine, warnings } = inspect({
+    const { machine, warnings, unreadSource } = inspect({
       machine: doorMachine,
       source: { file: missing, root: EXAMPLE_ROOT },
       fuzz: false,
     });
     expect(warnings).toEqual([`source not found: ${missing}`]);
+    expect(unreadSource).toBe(`source not found: ${missing}`);
+    expect(inspect({ machine: doorMachine, fuzz: false }).unreadSource).toBeNull();
     const open = machine.edges.find((edge) => edge.event === "open");
     expect(open?.explanation?.status).toBe("not_analyzed");
   });
