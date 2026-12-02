@@ -108,6 +108,12 @@ describe("expectNoDesignErrors", () => {
 
 describe("names", () => {
   const source = { file: join(FIXTURES, "vague-names.ts"), root: FIXTURES };
+  const vagueErrors = [
+    "vagueNames has 3 design errors:",
+    "  - ready is a vague name. Every word in ready (ready) is a generic status word, so the diagram does not say what happens there. Name what the person sees, like showingPhotos.",
+    "  - DONE is a vague name. Every word in DONE (done) is a generic status word, so the diagram does not say what happened. Name what happened, like photosLoaded.",
+    '  - showingCart has no description. There is no /** */ comment above state("showingCart"), so the page shows nothing under its name. Add /** what the person sees here */ above state("showingCart").',
+  ].join("\n");
 
   test("with source, a vague name and a missing comment fail the gate, in order", () => {
     expect(() =>
@@ -116,14 +122,7 @@ describe("names", () => {
         source,
         fuzz: false,
       }),
-    ).toThrow(
-      [
-        "vagueNames has 3 design errors:",
-        "  - ready is a vague name. Every word in ready (ready) is a generic status word, so the diagram does not say what happens there. Name what the person sees, like showingPhotos.",
-        "  - DONE is a vague name. Every word in DONE (done) is a generic status word, so the diagram does not say what happened. Name what happened, like photosLoaded.",
-        '  - showingCart has no description. There is no /** */ comment above state("showingCart"), so the page shows nothing under its name. Add /** what the person sees here */ above state("showingCart").',
-      ].join("\n"),
-    );
+    ).toThrow(new Error(vagueErrors));
   });
 
   test("a source that cannot be read fails the gate, naming the path and the folder", () => {
@@ -135,7 +134,9 @@ describe("names", () => {
         fuzz: false,
       }),
     ).toThrow(
-      `vagueNames: source not found: src/nope.ts. Pass the machine's own file: an absolute path, or one relative to ${folder}.`,
+      new Error(
+        `vagueNames: source not found: src/nope.ts. Pass the machine's own file: an absolute path, or one relative to ${folder}.`,
+      ),
     );
   });
 
@@ -143,7 +144,7 @@ describe("names", () => {
     const file = relative(process.cwd(), join(FIXTURES, "vague-names.ts"));
     expect(() =>
       expectNoDesignErrors({ machine: vagueNames, source: { file, root: "." }, fuzz: false }),
-    ).toThrow(/^vagueNames has 3 design errors:/);
+    ).toThrow(new Error(vagueErrors));
   });
 
   test("without source, the same machine passes", () => {
