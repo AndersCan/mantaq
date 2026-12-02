@@ -45,6 +45,13 @@ export function property(
   );
 }
 
+/** True when a `x.method(...)` call's receiver is an `ActorBuilder`, aliases included. */
+function receiverIsBuilder(node: ts.PropertyAccessExpression, checker: ts.TypeChecker): boolean {
+  const receiver = checker.getTypeAtLocation(node.expression);
+  const names = [receiver.getSymbol(), receiver.aliasSymbol].map((symbol) => symbol?.getName());
+  return names.includes("ActorBuilder");
+}
+
 /** Options object of a builder `m.on(state, {...})` / `m.onAny({...})` call. */
 export function builderOptions(
   node: ts.Node,
@@ -57,7 +64,24 @@ export function builderOptions(
   const argument = method === "on" ? node.arguments[1] : node.arguments[0];
   if (method !== "on" && method !== "onAny") return undefined;
   if (argument === undefined || !ts.isObjectLiteralExpression(argument)) return undefined;
-  const receiver = checker.getTypeAtLocation(node.expression.expression);
-  const names = [receiver.getSymbol(), receiver.aliasSymbol].map((symbol) => symbol?.getName());
-  return names.includes("ActorBuilder") ? argument : undefined;
+  return receiverIsBuilder(node.expression, checker) ? argument : undefined;
+}
+
+/** A call of the old builder API: `m.on(state, opts)`, `m.onAny(opts)` or `m.effect(state, def)`. */
+export interface BuilderCall {
+  method: "on" | "onAny" | "effect";
+  /** The state argument; absent for `onAny`. */
+  state: ts.Expression | undefined;
+  /** Options of `on` / `onAny`, definition of `effect`. */
+  argument: ts.Expression | undefined;
+}
+
+export function builderCall(node: ts.Node, checker: ts.TypeChecker): BuilderCall | undefined {
+  if (!ts.isCallExpression(node)) return undefined;
+  if (!ts.isPropertyAccessExpression(node.expression)) return undefined;
+  const method = node.expression.name.text;
+  const isBuilderMethod = method === "on" || method === "onAny" || method === "effect";
+  if (!isBuilderMethod || !receiverIsBuilder(node.expression, checker)) return undefined;
+  if (method === "onAny") return { method, state: undefined, argument: node.arguments[0] };
+  return { method, state: node.arguments[0], argument: node.arguments[1] };
 }

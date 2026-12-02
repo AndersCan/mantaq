@@ -1,6 +1,12 @@
 import { describe, expect, test } from "vite-plus/test";
 import { HEADER, machine, run, squash } from "./fixture.ts";
+import { chainApi } from "./transforms/chain-api.ts";
+import { declareTargets } from "./transforms/declare-targets.ts";
 import { eventKey } from "./transforms/event-key.ts";
+
+function declare(text: string): string {
+  return run(text, [eventKey, declareTargets]);
+}
 
 describe("event-key", () => {
   test("renames eventRef on builder calls", () => {
@@ -42,12 +48,14 @@ config.on({ eventRef: go });
 
 describe("declare-targets", () => {
   test("lists the single returned state", () => {
-    const out = run(machine(`    m.on(idle, { eventRef: go, handler: () => ({ state: busy }) });`));
+    const out = declare(
+      machine(`    m.on(idle, { eventRef: go, handler: () => ({ state: busy }) });`),
+    );
     expect(squash(out)).toContain("{event:go,to:[busy],handler");
   });
 
   test("lists every branch in declaration order", () => {
-    const out = run(
+    const out = declare(
       machine(`    m.on(busy, {
       eventRef: go,
       handler: (_e, { context }) => {
@@ -60,14 +68,14 @@ describe("declare-targets", () => {
   });
 
   test("reads the nested { state, payload } form", () => {
-    const out = run(
+    const out = declare(
       machine(`    m.on(idle, { eventRef: go, handler: () => ({ state: { state: busy } }) });`),
     );
     expect(squash(out)).toContain("to:[busy]");
   });
 
   test("follows a handler declared elsewhere", () => {
-    const out = run(
+    const out = declare(
       machine(`    const back = () => ({ state: idle });
     m.on(busy, { eventRef: stop, handler: back });
     m.onAny({ eventRef: go, handler: back });`),
@@ -81,7 +89,7 @@ describe("declare-targets", () => {
       `    m.on(idle, { eventRef: go, handler: () => ({ state: done }) });`,
       "all",
     ).replace("export const actor", "const all = [idle, busy, done];\nexport const actor");
-    expect(squash(run(text))).toContain("to:[done]");
+    expect(squash(declare(text))).toContain("to:[done]");
   });
 
   test("reuses returned expressions when no states array is in reach", () => {
@@ -90,19 +98,245 @@ export function part(m: ActorBuilder<[typeof idle, typeof busy], [typeof go], []
   m.on(idle, { eventRef: go, handler: () => ({ state: busy }) });
 }
 `;
-    expect(squash(run(text))).toContain("to:[busy]");
+    expect(squash(declare(text))).toContain("to:[busy]");
   });
 
   test("adds nothing to a handler that only stays", () => {
-    const out = run(machine(`    m.on(idle, { eventRef: go, handler: () => ({}) });`));
+    const out = declare(machine(`    m.on(idle, { eventRef: go, handler: () => ({}) });`));
     expect(squash(out)).toContain("{event:go,handler");
     expect(out).not.toContain("to:");
   });
 
   test("is idempotent", () => {
+    const once = declare(
+      machine(`    m.on(idle, { eventRef: go, handler: () => ({ state: busy }) });`),
+    );
+    expect(declare(once)).toBe(once);
+  });
+});
+
+describe("chain-api", () => {
+  test("turns on(state, { event }) into state(s).on(event, …)", () => {
+    const out = run(machine(`    m.on(idle, { event: go, to: [busy], handler: h });`), [chainApi]);
+    expect(squash(out)).toContain("m.state(idle).on(go,{to:[busy],handler:h})");
+  });
+
+  test("keeps the binding of a shorthand event", () => {
+    const out = run(machine(`    const event = go;\n    m.on(idle, { event, handler: h });`), [
+      chainApi,
+    ]);
+    expect(squash(out)).toContain("m.state(idle).on(event,{handler:h})");
+  });
+
+  test("turns onAny({ event }) into any().on(event, …)", () => {
+    const out = run(machine(`    m.onAny({ event: stop, handler: h });`), [chainApi]);
+    expect(squash(out)).toContain("m.any().on(stop,{handler:h})");
+  });
+
+  test("turns effect(state, def) into state(s).effect(def)", () => {
+    const out = run(machine(`    m.effect(busy, { name: "work", fn });`), [chainApi]);
+    expect(squash(out)).toContain('m.state(busy).effect({name:"work",fn})');
+  });
+
+  test("groups adjacent statements on one state, in first-appearance order", () => {
+    const out = run(
+      machine(`    m.on(idle, { event: go, handler: h1 });
+    m.on(busy, { event: go, handler: h2 });
+    m.on(idle, { event: stop, handler: h3 });`),
+      [chainApi],
+    );
+    expect(squash(out)).toContain(
+      "m.state(idle).on(go,{handler:h1}).on(stop,{handler:h3});m.state(busy).on(go,{handler:h2});",
+    );
+  });
+
+  test("keeps a statement of another kind between two calls apart", () => {
+    const out = run(
+      machine(`    m.on(idle, { event: go, handler: h1 });
+    const count = 1;
+    m.on(idle, { event: stop, handler: h2 });`),
+      [chainApi],
+    );
+    expect(squash(out)).toContain(
+      "m.state(idle).on(go,{handler:h1});constcount=1;m.state(idle).on(stop,{handler:h2});",
+    );
+  });
+
+  test("keeps a doc comment above its own link", () => {
+    const out = run(
+      machine(
+        `    m.on(idle, { event: go, handler: h1 }).on(idle, { event: stop, handler: h2 }); // two`,
+      ),
+      [chainApi],
+    );
+    expect(out).toContain("m.state(idle)\n");
+    expect(out).toContain("// two");
+    expect(squash(out)).toContain("m.state(idle).on(go,{handler:h1}).on(stop,{handler:h2});");
+  });
+
+  test("moves a doc comment written between chained calls onto its link", () => {
+    const out = run(
+      machine(`    m.on(idle, { event: go, handler: h1 })
+      /** second link */
+      .on(idle, { event: stop, handler: h2 });`),
+      [chainApi],
+    );
+    expect(out).toMatch(/\/\*\* second link \*\/\n\s+\.on\(stop,/);
+  });
+
+  test("puts the doc comment of each statement above its link", () => {
+    const out = run(
+      machine(`    /** first */
+    m.on(idle, { event: go, handler: h1 });`),
+      [chainApi],
+    );
+    expect(out).toMatch(/m\.state\(idle\)\n\s+\/\*\* first \*\/\n\s+\.on\(go,/);
+  });
+
+  test("rewrites a call under @ts-expect-error in place and keeps the directive", () => {
+    const out = run(
+      machine(`    // @ts-expect-error
+    m.on(idle, { event: go, handler: h1 });`),
+      [chainApi],
+    );
+    expect(out).toMatch(
+      /\/\/ @ts-expect-error\n {4}m\.state\(idle\)\.on\(go, \{ handler: h1 \}\);/,
+    );
+  });
+
+  test("rewrites a single call in expression position", () => {
+    const text = `${HEADER}export const actor = Actor({
+  inputs: [go, stop],
+  states: [idle, busy, done],
+  initial: idle,
+  setup: (m) => m.on(idle, { event: go, handler: () => ({}) }),
+});
+`;
+    expect(squash(run(text, [chainApi]))).toContain(
+      "setup:(m)=>m.state(idle).on(go,{handler:()=>({})})",
+    );
+  });
+
+  test("rewrites calls on a builder alias", () => {
+    const text = `${HEADER}import type { ActorBuilder } from "@mantaq/core";
+type Builder = ActorBuilder<[typeof idle], [typeof go], [], [], unknown>;
+export function part(m: Builder) {
+  m.on(idle, { event: go, handler: () => ({}) });
+}
+`;
+    expect(squash(run(text, [chainApi]))).toContain("m.state(idle).on(go,{handler:()=>({})});");
+  });
+
+  test("leaves other objects with an on method alone", () => {
+    const text = `${HEADER}export const config = { on: (x: object, y: object) => x };
+config.on(go, { event: go });
+`;
+    expect(run(text, [chainApi])).toBe(text);
+  });
+
+  test("is idempotent", () => {
+    const once = run(machine(`    m.on(idle, { event: go, handler: h1 });`), [chainApi]);
+    expect(run(once, [chainApi])).toBe(once);
+  });
+
+  test("full pipeline turns an eventRef call into the chain form", () => {
     const once = run(
       machine(`    m.on(idle, { eventRef: go, handler: () => ({ state: busy }) });`),
     );
+    expect(squash(once)).toContain("m.state(idle).on(go,{to:[busy],handler:()=>({state:busy})})");
     expect(run(once)).toBe(once);
+  });
+
+  test("writes the chain with the statement's indentation and doc comments", () => {
+    const out = run(
+      machine(`    /**
+     * first
+     */
+    m.on(idle, { event: go, handler: h1 });
+    m.on(idle, { event: stop, handler: h2 });`),
+      [chainApi],
+    );
+    expect(out).toBe(
+      machine(`    m.state(idle)
+      /**
+       * first
+       */
+      .on(go, { handler: h1 })
+      .on(stop, { handler: h2 });`),
+    );
+  });
+
+  test("keeps a same-line comment after a chained call on the link after it", () => {
+    const out = run(
+      machine(`    m.on(idle, { event: go, handler: h1 }) // after go
+      .on(idle, { event: stop, handler: h2 });`),
+      [chainApi],
+    );
+    expect(squash(out)).toContain(
+      "m.state(idle).on(go,{handler:h1})//aftergo.on(stop,{handler:h2});",
+    );
+  });
+
+  test("moves an event written last out of the options", () => {
+    const out = run(machine(`    m.on(idle, { handler: h1, event: go });`), [chainApi]);
+    expect(squash(out)).toContain("m.state(idle).on(go,{handler:h1});");
+  });
+
+  test("rewrites calls in a switch case and default", () => {
+    const out = run(
+      machine(`    switch (1) {
+      case 1:
+        m.on(idle, { event: go, handler: h1 });
+        break;
+      default:
+        m.on(busy, { event: stop, handler: h2 });
+    }`),
+      [chainApi],
+    );
+    expect(squash(out)).toContain(
+      "case1:m.state(idle).on(go,{handler:h1});break;default:m.state(busy).on(stop,{handler:h2});",
+    );
+  });
+
+  test("keeps a directive statement as its own run", () => {
+    const out = run(
+      machine(`    m.on(idle, { event: go, handler: h1 });
+    // @ts-expect-error
+    m.on(idle, { event: stop, handler: h2 });
+    m.on(idle, { event: go, handler: h3 });`),
+      [chainApi],
+    );
+    expect(squash(out)).toContain(
+      "m.state(idle).on(go,{handler:h1});//@ts-expect-errorm.state(idle).on(stop,{handler:h2});m.state(idle).on(go,{handler:h3});",
+    );
+  });
+
+  test("rewrites a call inside a handler and leaves the outer call as it was", () => {
+    const out = run(
+      machine(
+        `    m.on(idle, { event: go, handler: () => { m.on(busy, { event: stop, handler: h }); return {}; } });`,
+      ),
+      [chainApi],
+    );
+    expect(squash(out)).toContain(
+      "m.on(idle,{event:go,handler:()=>{m.state(busy).on(stop,{handler:h});return{};}});",
+    );
+  });
+
+  test("writes no semicolon where the statements had none", () => {
+    const out = run(
+      machine(`    m.on(idle, { event: go, handler: h1 })
+    m.on(idle, { event: stop, handler: h2 })`),
+      [chainApi],
+    );
+    expect(squash(out)).toContain("m.state(idle).on(go,{handler:h1}).on(stop,{handler:h2})}");
+  });
+
+  test("rewrites a call on a builder at module level", () => {
+    const text = `${HEADER}import type { ActorBuilder } from "@mantaq/core";
+declare const b: ActorBuilder<[typeof idle], [typeof go], [], [], unknown>;
+b.on(idle, { event: go, handler: () => ({}) });
+`;
+    expect(squash(run(text, [chainApi]))).toContain("b.state(idle).on(go,{handler:()=>({})});");
   });
 });
