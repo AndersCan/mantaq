@@ -277,6 +277,93 @@ config.on(go, { event: go });
     );
   });
 
+  test("keeps a same-line comment after a statement inside a run", () => {
+    const out = run(
+      machine(`    m.on(idle, { event: go, handler: h1 }); // why go
+    m.on(busy, { event: stop, handler: h2 });`),
+      [chainApi],
+    );
+    expect(squash(out)).toContain(
+      "m.state(idle).on(go,{handler:h1});m.state(busy)//whygo.on(stop,{handler:h2});",
+    );
+  });
+
+  test("keeps a comment written after the event value", () => {
+    const out = run(machine(`    m.on(idle, { event: go /* the go */, handler: h1 });`), [
+      chainApi,
+    ]);
+    expect(squash(out)).toContain("m.state(idle).on(go,{/*thego*/handler:h1})");
+  });
+
+  test("rewrites a call that is the body of an if, else or for", () => {
+    const out = run(
+      machine(`    if (Number("1") > 0) m.on(idle, { event: go, handler: h1 });
+    else m.onAny({ event: stop, handler: h2 });
+    for (const at of [busy]) m.effect(at, { name: "work", fn });`),
+      [chainApi],
+    );
+    expect(squash(out)).toContain(
+      'if(Number("1")>0)m.state(idle).on(go,{handler:h1});elsem.any().on(stop,{handler:h2});for(constatof[busy])m.state(at).effect({name:"work",fn});',
+    );
+  });
+
+  test("rewrites calls inside a namespace", () => {
+    const text = `${HEADER}import type { ActorBuilder } from "@mantaq/core";
+declare const b: ActorBuilder<[typeof idle], [typeof go], [], [], unknown>;
+namespace N {
+  b.on(idle, { event: go, handler: () => ({}) });
+}
+`;
+    expect(squash(run(text, [chainApi]))).toContain("b.state(idle).on(go,{handler:()=>({})});");
+  });
+
+  test("keeps calls on two builders in one block apart", () => {
+    const text = `${HEADER}import type { ActorBuilder } from "@mantaq/core";
+type Builder = ActorBuilder<[typeof idle, typeof busy], [typeof go, typeof stop], [], [], unknown>;
+export function two(m: Builder, n: Builder) {
+  m.on(idle, { event: go, handler: () => ({}) });
+  n.on(busy, { event: stop, handler: () => ({}) });
+}
+`;
+    expect(squash(run(text, [chainApi]))).toContain(
+      "m.state(idle).on(go,{handler:()=>({})});n.state(busy).on(stop,{handler:()=>({})});",
+    );
+  });
+
+  test("keeps a @ts-ignore statement on its own line next to a run", () => {
+    const out = run(
+      machine(`    m.on(idle, { event: go, handler: h1 });
+    // @ts-ignore
+    m.on(busy, { event: stop, handler: h2 });`),
+      [chainApi],
+    );
+    expect(squash(out)).toContain(
+      "m.state(idle).on(go,{handler:h1});//@ts-ignorem.state(busy).on(stop,{handler:h2});",
+    );
+  });
+
+  test("writes a directive statement without a semicolon with none", () => {
+    const out = run(
+      machine(`    // @ts-expect-error
+    m.on(idle, { event: go, handler: h1 })
+    const count = 1;`),
+      [chainApi],
+    );
+    expect(squash(out)).toContain(
+      "//@ts-expect-errorm.state(idle).on(go,{handler:h1})constcount=1;",
+    );
+  });
+
+  test("rewrites an effect call in expression position", () => {
+    const text = `${HEADER}import type { ActorBuilder } from "@mantaq/core";
+declare const b: ActorBuilder<[typeof idle], [typeof go], [], [], unknown>;
+export const part = (m: typeof b) => m.effect(idle, { name: "work", fn: () => {} });
+`;
+    expect(squash(run(text, [chainApi]))).toContain(
+      'm.state(idle).effect({name:"work",fn:()=>{}})',
+    );
+  });
+
   test("moves an event written last out of the options", () => {
     const out = run(machine(`    m.on(idle, { handler: h1, event: go });`), [chainApi]);
     expect(squash(out)).toContain("m.state(idle).on(go,{handler:h1});");

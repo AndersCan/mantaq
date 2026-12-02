@@ -55,7 +55,25 @@ function statementsOf(node: ts.Node): readonly ts.Statement[] | undefined {
   if (ts.isBlock(node)) return node.statements;
   if (ts.isCaseClause(node)) return node.statements;
   if (ts.isDefaultClause(node)) return node.statements;
+  if (ts.isModuleBlock(node)) return node.statements;
   return undefined;
+}
+
+/** Comments inside `text`, each as written. A line comment ends with a newline so the code after it stays code. */
+function commentsOf(text: string): string[] {
+  const scanner = ts.createScanner(
+    ts.ScriptTarget.Latest,
+    false,
+    ts.LanguageVariant.Standard,
+    text,
+  );
+  const found: string[] = [];
+  for (let kind = scanner.scan(); kind !== ts.SyntaxKind.EndOfFileToken; kind = scanner.scan()) {
+    const token = scanner.getTokenText();
+    if (kind === ts.SyntaxKind.SingleLineCommentTrivia) found.push(`${token}\n`);
+    if (kind === ts.SyntaxKind.MultiLineCommentTrivia) found.push(`${token} `);
+  }
+  return found;
 }
 
 /** Comments on lines of their own before `pos`. */
@@ -127,7 +145,11 @@ function withoutProperty(container: ts.ObjectLiteralExpression, options: Removal
   }
   const head = file.text.slice(container.getStart(file), start);
   const tail = file.text.slice(end, container.end);
-  return head + tail;
+  const comments = commentsOf(file.text.slice(start, end)).join("");
+  if (comments === "") return head + tail;
+  return previous !== undefined && next === undefined
+    ? `${head} ${comments}${tail}`
+    : `${head}${comments}${tail}`;
 }
 
 function eventSource(element: ts.ObjectLiteralElementLike, options: Scope): string | undefined {
@@ -211,14 +233,14 @@ function emitRun(run: readonly Member[], options: Scope): Edit {
   const indent = lineIndent(first.statement.getStart(file), options);
   const semi = file.text.charAt(last.statement.end - 1) === ";" ? ";" : "";
   const groups = new Map<string, Group>();
-  for (const member of run) {
+  for (const [memberIndex, member] of run.entries()) {
     for (let index = 0; index < member.links.length; index++) {
       const link = member.links[index];
       const previous = member.nodes[index - 1];
-      const comments =
-        previous === undefined
-          ? leadingComments(member.statement.pos, options)
-          : gapComments(previous.end, options);
+      let comments: string[];
+      if (previous !== undefined) comments = gapComments(previous.end, options);
+      else if (memberIndex === 0) comments = leadingComments(member.statement.pos, options);
+      else comments = gapComments(member.statement.pos, options);
       const group = groups.get(link.key) ?? { head: link.head, entries: [] };
       group.entries.push({ link, comments });
       groups.set(link.key, group);
@@ -278,10 +300,10 @@ function runEdits(statements: readonly ts.Statement[], options: Scope): Edit[] {
   ];
 }
 
-/** True when a call is a statement itself or a link of a longer chain. */
+/** True when a call is a statement of a statement list (a run handles it) or a link of a longer chain. */
 function isChainPart(node: ts.CallExpression): boolean {
   const parent = node.parent;
-  if (ts.isExpressionStatement(parent)) return true;
+  if (ts.isExpressionStatement(parent)) return statementsOf(parent.parent) !== undefined;
   return ts.isPropertyAccessExpression(parent) && parent.expression === node;
 }
 
