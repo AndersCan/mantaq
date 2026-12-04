@@ -68,7 +68,6 @@ interface WireInput {
   text: string;
   back: boolean;
   points: Point[];
-  label: Point;
 }
 
 function polyline(points: ReadonlyArray<Point>): string {
@@ -85,6 +84,12 @@ function boxWidth(text: string): number {
   return Math.ceil(textWidth(text) + 2 * PART_PAD);
 }
 
+/** The label sits just above the middle of its arrow. */
+function labelAt(points: ReadonlyArray<Point>): Point {
+  const middle = points[Math.floor(points.length / 2)] ?? { x: 0, y: 0 };
+  return { x: middle.x, y: middle.y - 6 };
+}
+
 function wireOf(input: WireInput): PlacedWire {
   return {
     from: input.handoff.from,
@@ -95,7 +100,7 @@ function wireOf(input: WireInput): PlacedWire {
     path: polyline(input.points),
     points: input.points,
     dotGap: dotGapFor(pathLength(input.points)),
-    label: input.label,
+    label: labelAt(input.points),
   };
 }
 
@@ -140,7 +145,6 @@ function wiredBlock(input: WiredInput): Block {
       text: back ? backText : handoff.event,
       back,
       points: edge.points,
-      label: { x: edge.x, y: edge.y - 6 },
     });
   });
   const blockHeight = graph.graph().height ?? 0;
