@@ -7,14 +7,16 @@ const waitingForAnswer = state("waitingForAnswer")();
 const answerTimedOut = state("answerTimedOut")();
 const waitedTooLong = event("WAITED_TOO_LONG")();
 const askAgain = event("ASK_AGAIN")();
+const giveUp = event("GIVE_UP")();
+const expired = state("expired")().final();
 
 const timedInvite = machine("timedInvite", {
   create: ({ clock }) =>
     Actor({
       clock,
-      inputs: [askAgain],
+      inputs: [askAgain, giveUp],
       internal: [waitedTooLong],
-      states: [waitingForAnswer, answerTimedOut],
+      states: [waitingForAnswer, answerTimedOut, expired],
       initial: waitingForAnswer,
       setup: (m) => {
         m.state(waitingForAnswer)
@@ -27,10 +29,15 @@ const timedInvite = machine("timedInvite", {
             sends: [waitedTooLong],
             fn: (input) => withTimeout(900_000, { input, event: () => waitedTooLong.create() }),
           });
-        m.state(answerTimedOut).on(askAgain, {
-          to: [waitingForAnswer],
-          handler: () => ({ state: waitingForAnswer }),
-        });
+        m.state(answerTimedOut)
+          .on(askAgain, {
+            to: [waitingForAnswer],
+            handler: () => ({ state: waitingForAnswer }),
+          })
+          .on(giveUp, {
+            to: [expired],
+            handler: () => ({ state: expired }),
+          });
       },
     }),
 });
@@ -72,4 +79,15 @@ test("designing.md timer template: asking again while already waiting leaves the
     matches: matches(actor, "answerTimedOut"),
     done: actor.snapshot().done,
   }).toEqual({ matches: true, done: undefined });
+});
+
+test("designing.md timer template: giving up after the timeout ends the journey in a final state", () => {
+  const clock = VirtualClock();
+  const actor = timedInvite.create({ clock });
+  clock.advance(900_000);
+  actor.send(giveUp.create());
+  expect({
+    matches: matches(actor, "expired"),
+    done: actor.snapshot().done,
+  }).toEqual({ matches: true, done: true });
 });
