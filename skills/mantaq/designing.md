@@ -103,7 +103,7 @@ Skip what is already there: `@mantaq/core` in package.json, `mantaqViz` in the v
                fn: (input) => withTimeout(900_000, { input, event: () => waitedTooLong.create() }),
              });
            m.state(answerTimedOut)
-             /** Asked again: the wait starts over. */
+             /** Placeholder, not decided: the person is asked again and the wait starts over, or the journey ends here instead. */
              .on(askAgain, {
                to: [waitingForAnswer],
                handler: () => ({ state: waitingForAnswer }),
