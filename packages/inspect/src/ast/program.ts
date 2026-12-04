@@ -386,7 +386,7 @@ export function literalProperty(
   property: string,
 ): string | null {
   const values = literalValues({ checker, expr, name: property });
-  return values?.length === 1 ? (values[0] ?? null) : null;
+  return values?.length === 1 ? values[0] : null;
 }
 
 function property(literal: ts.ObjectLiteralExpression, name: string): ts.Expression | undefined {

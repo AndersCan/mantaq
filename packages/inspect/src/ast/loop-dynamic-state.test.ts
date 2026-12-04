@@ -14,6 +14,7 @@ describe("a loop over states with a state name that is not a literal", () => {
     for (const site of analysis?.sites ?? []) {
       if (site.event === "GO") goSites.push(site.state);
     }
-    expect(goSites).toEqual([null]);
+    expect(goSites).toHaveLength(1);
+    expect(goSites[0]).toBeNull();
   });
 });
