@@ -240,18 +240,17 @@ describe("the wires of a board", () => {
   };
   const message = (from: string, to: string): VizFuzzMessage => ({ from, event: `to_${to}`, to });
 
-  test("a one-way pair has an arrowhead at one end, a two-way pair at both", () => {
-    const one = mount(["p", "q"], withMessages([message("p.one", "q.one")]));
-    const wire = one.querySelector("g.message path");
-    expect(wire?.getAttribute("marker-end")).toBe("url(#viz-arrow)");
-    expect(wire?.hasAttribute("marker-start")).toBe(false);
+  test("each handoff is one arrow, its head at the machine it goes to", () => {
     const both = mount(
       ["p", "q"],
       withMessages([message("p.one", "q.one"), message("q.one", "p.one")]),
     );
-    expect(both.querySelector("g.message path")?.getAttribute("marker-start")).toBe(
-      "url(#viz-arrow)",
-    );
+    const wires = [...both.querySelectorAll("g.message path")];
+    expect(wires).toHaveLength(2);
+    for (const wire of wires) {
+      expect(wire.getAttribute("marker-end")).toBe("url(#viz-arrow)");
+      expect(wire.hasAttribute("marker-start")).toBe(false);
+    }
   });
 });
 
