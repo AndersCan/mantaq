@@ -5,11 +5,7 @@
 <sub>2026-12-02</sub>
 
 - _(patch)_
-  Breaking: the machine builder has one form, grouped by state. `m.on(state, { event, to, handler })` is `m.state(state).on(event, { to, handler })`; `m.onAny({ event, … })` is `m.any().on(event, …)`; `m.effect(state, def)` is `m.state(state).effect(def)`. Each state's links sit on one chain, and each link keeps its own JSDoc above it. The old forms are removed, with no alias. Migrate a repo with `node <mantaq checkout>/packages/codemod/src/cli.ts <tsconfig>… --dry-run`, then without `--dry-run`, then format and typecheck.
-
-  Breaking for sugar parts: `definePart`, `use` and `withParts` receive the new builder.
-
-  Breaking for inspect: it reads only the chain form, so upgrade core, sugar and inspect together.
+  The findings and the routing warnings name the chain form when they point at a handler: `m.state(s).on` and `.effect` under `m.state(s)`, and `m.any().on`. Viz has no breaking change in this release; its API is the same.
 
 ## 0.43.0
 
