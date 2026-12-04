@@ -657,38 +657,52 @@ export function renderGraph(
 /** Board pixels per unit: a canvas of `w` px is laid out `w / 0.9` units wide, so names read at 10.8 px or more. */
 export const BOARD_PX_PER_UNIT = 0.9;
 
-/** The machines of a big board as named boxes, dotted wires between those that message each other. */
+/** The machines of a big board as numbered boxes in hand-over order, arrows for the handoffs between them. */
 export function renderBoard(
   doc: Document,
   machine: VizMachine,
   context: { width: number; open: (part: string) => void },
 ): SVGSVGElement {
   const board = placeBoard(machine, context.width);
-  const wires = board.wires.map((wire) =>
-    svg(
+  const wires = board.wires.map((wire) => {
+    const kind = wire.back ? "Back handoff" : "Handoff";
+    const aria = `${kind}: ${wire.from} to ${wire.to} on ${wire.event}`;
+    const sends = `${wire.from} sends ${wire.event} to ${wire.to}, seen in replayed runs`;
+    return svg(
       doc,
       "g",
       {
         class: "message",
-        "aria-hidden": "true",
-        "data-message-from": wire.from,
-        "data-message-to": wire.to,
+        "data-from": wire.from,
+        "data-to": wire.to,
+        "data-event": wire.event,
+        "data-back": wire.back ? "true" : null,
+        "aria-label": aria,
       },
       [
+        svg(doc, "title", {}, [sends]),
         svg(doc, "path", {
           d: wire.path,
           "marker-end": "url(#viz-arrow)",
-          "marker-start": wire.both ? "url(#viz-arrow)" : null,
+          "stroke-dasharray": wire.back ? "4 3" : null,
           style: `--viz-dot-gap: ${wire.dotGap}`,
         }),
+        svg(doc, "text", { x: wire.label.x, y: wire.label.y, "text-anchor": "middle" }, [
+          wire.text,
+        ]),
       ],
-    ),
-  );
+    );
+  });
   const boxes = board.parts.map((placed) => {
     const group = svg(
       doc,
       "g",
-      { class: "part", "data-part": placed.part, "aria-label": `machine ${placed.name}` },
+      {
+        class: "part",
+        "data-part": placed.part,
+        "data-order": placed.order ?? null,
+        "aria-label": `machine ${placed.name}`,
+      },
       [
         svg(doc, "rect", {
           x: placed.x - placed.width / 2,
@@ -697,7 +711,9 @@ export function renderBoard(
           height: placed.height,
           rx: 10,
         }),
-        svg(doc, "text", { x: placed.x, y: placed.y + 4, "text-anchor": "middle" }, [placed.name]),
+        svg(doc, "text", { x: placed.x, y: placed.y + 4, "text-anchor": "middle" }, [
+          placed.order === undefined ? placed.name : `${placed.order} ${placed.name}`,
+        ]),
       ],
     );
     activatable(group, () => context.open(placed.part));

@@ -1,8 +1,10 @@
 import type { VizFuzzMessage, VizMachine } from "../schema.ts";
 import { placeBoard } from "./board.ts";
 import type { BoardLayout, PlacedPart } from "./board.ts";
+import { renderBoard } from "./graph.ts";
 import { partsOf } from "./parts.ts";
 import { readFileSync } from "node:fs";
+import { Window } from "happy-dom";
 import { expect, test } from "vite-plus/test";
 
 function reference(name: string): VizMachine {
@@ -55,7 +57,7 @@ test("the whole app's wires do not pass through other boxes", () => {
         const x = from.x + ((to.x - from.x) * step) / steps;
         const y = from.y + ((to.y - from.y) * step) / steps;
         for (const box of board.parts) {
-          if (box.part === wire.from || box.part === wire.to) continue;
+          if (box.name === wire.from || box.name === wire.to) continue;
           expect(inside(box, x, y, 2), `${wire.from}>${wire.to} at ${box.name}`).toBe(false);
         }
       }
@@ -91,7 +93,7 @@ test("without wires the boxes are rows only", () => {
   expect(board.parts[0]?.y).toBe(board.parts[1]?.y);
 });
 
-test("a pair that messages both ways is one wire", () => {
+test("a pair that messages both ways is one forward arrow and one back arrow", () => {
   const fuzz = whole.fuzz;
   if (fuzz === null) throw new Error("reference is fuzzed");
   const board = placeBoard(
@@ -104,11 +106,13 @@ test("a pair that messages both ways is one wire", () => {
     },
     702,
   );
-  expect(board.wires).toHaveLength(1);
-  expect(board.wires[0]).toMatchObject({ from: "join", to: "sync", both: true });
+  expect(board.wires.map((wire) => [wire.from, wire.to, wire.back])).toEqual([
+    ["join", "sync", false],
+    ["sync", "join", true],
+  ]);
 });
 
-test("a one-way pair and a message inside one part", () => {
+test("a message inside one part is not drawn", () => {
   const fuzz = whole.fuzz;
   if (fuzz === null) throw new Error("reference is fuzzed");
   const board = placeBoard(
@@ -121,8 +125,7 @@ test("a one-way pair and a message inside one part", () => {
     },
     702,
   );
-  expect(board.wires).toHaveLength(1);
-  expect(board.wires[0]).toMatchObject({ from: "join", to: "sync", both: false });
+  expect(board.wires.map((wire) => [wire.from, wire.to])).toEqual([["join", "sync"]]);
 });
 
 test("a width narrower than the wired block still fills rows to the block's width", () => {
@@ -134,15 +137,18 @@ test("a width narrower than the wired block still fills rows to the block's widt
   for (const box of board.parts) expect(box.x + box.width / 2).toBeLessThanOrEqual(board.width);
 });
 
-test("the whole app fits the width asked for, with its five wires drawn as they run", () => {
+test("the whole app fits the width asked for, with its handoffs drawn as they run", () => {
   const board = placeBoard(whole, 702);
   expect(board.width).toBeLessThanOrEqual(702);
-  expect(board.wires.map((wire) => `${wire.from}${wire.both ? "<>" : ">"}${wire.to}`)).toEqual([
-    "folders<>sync",
-    "folders>join",
-    "onboarding>folders",
-    "people>requests",
-    "sync>reach",
+  expect(board.wires.map((wire) => `${wire.from}>${wire.to}:${wire.text}`)).toEqual([
+    "onboarding>folders:NAME_SEEN",
+    "folders>join:namesHeard",
+    "folders>join:whoMustUpdateChanged",
+    "folders>sync:STATUS_SEEN",
+    "sync>reach:REACHED",
+    "sync>reach:UNREACHABLE",
+    "people>requests:REFRESH",
+    "sync>folders:back to 2: NAME_SEEN",
   ]);
 });
 
@@ -150,4 +156,71 @@ test("a box wider than the board still takes the first row", () => {
   const board = placeBoard({ ...whole, fuzz: null }, 10);
   expect(board.parts[0]?.y).toBe(12 + 28 / 2);
   expect(new Set(board.parts.map((box) => box.y)).size).toBe(board.parts.length);
+});
+
+const checkoutFlow: VizFuzzMessage[] = [
+  { from: "cart", event: "checkedOut", to: "payment" },
+  { from: "payment", event: "paid", to: "packing" },
+  { from: "packing", event: "packed", to: "shipping" },
+  { from: "payment", event: "declined", to: "cart" },
+];
+
+function checkoutBoard(): VizMachine {
+  const fuzz = whole.fuzz;
+  if (fuzz === null) throw new Error("reference is fuzzed");
+  return {
+    ...whole,
+    id: "checkout",
+    actors: ["cart", "payment", "packing", "shipping"],
+    fuzz: { ...fuzz, messages: checkoutFlow },
+  };
+}
+
+test("the checkout board numbers its machines in hand-over order and labels each arrow", () => {
+  const board = placeBoard(checkoutBoard(), 702);
+  const numbered = board.parts.map((box) => [box.name, box.order]);
+  expect(numbered).toEqual([
+    ["checkout", undefined],
+    ["cart", 1],
+    ["payment", 2],
+    ["packing", 3],
+    ["shipping", 4],
+  ]);
+  expect(board.wires.map((wire) => [wire.event, wire.text, wire.back])).toEqual([
+    ["checkedOut", "checkedOut", false],
+    ["paid", "paid", false],
+    ["packed", "packed", false],
+    ["declined", "back to 1: declined", true],
+  ]);
+});
+
+test("the checkout board draws numbered boxes, labelled arrows and the back arrow dashed", async () => {
+  const window = new Window();
+  const svg = renderBoard(window.document as unknown as Document, checkoutBoard(), {
+    width: 702,
+    open: () => {},
+  });
+  const declined = svg.querySelector('g.message[data-event="declined"]');
+  const drawn = {
+    boxes: [...svg.querySelectorAll(".part text")].map((node) => node.textContent),
+    arrows: [...svg.querySelectorAll("g.message")].map((node) => [
+      node.getAttribute("data-event"),
+      node.hasAttribute("data-back"),
+    ]),
+    declined: [
+      declined?.querySelector("path")?.getAttribute("stroke-dasharray"),
+      declined?.querySelector("text")?.textContent,
+    ],
+  };
+  await window.happyDOM.close();
+  expect(drawn).toEqual({
+    boxes: ["checkout", "1 cart", "2 payment", "3 packing", "4 shipping"],
+    arrows: [
+      ["checkedOut", false],
+      ["paid", false],
+      ["packed", false],
+      ["declined", true],
+    ],
+    declined: ["4 3", "back to 1: declined"],
+  });
 });

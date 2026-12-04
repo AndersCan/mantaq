@@ -1,0 +1,118 @@
+import { expect, test } from "vite-plus/test";
+import type { Flow, Handoff } from "./flow.ts";
+import { flowOrder } from "./flow.ts";
+
+interface Edges {
+  machines: string[];
+  pairs: Array<[string, string, string]>;
+}
+
+function flowOf(edges: Edges): Flow {
+  const handoffs: Handoff[] = edges.pairs.map(([from, to, event]) => ({ from, to, event }));
+  return { machines: edges.machines, handoffs };
+}
+
+interface Shuffle<T> {
+  items: T[];
+  seed: number;
+}
+
+/** A permutation of the items from a seed: the same seed always gives the same order. */
+function shuffled<T>(input: Shuffle<T>): T[] {
+  const keyed: Array<{ item: T; key: number }> = [];
+  for (const [index, item] of input.items.entries()) {
+    keyed.push({ item, key: (index * 2654435761 + input.seed * 40503) % 4294967296 });
+  }
+  keyed.sort((a, b) => a.key - b.key);
+  const result: T[] = [];
+  for (const entry of keyed) result.push(entry.item);
+  return result;
+}
+
+const checkout = flowOf({
+  machines: ["cart", "payment", "packing", "shipping", "reach"],
+  pairs: [
+    ["cart", "payment", "checkedOut"],
+    ["payment", "packing", "paid"],
+    ["packing", "shipping", "packed"],
+    ["payment", "cart", "declined"],
+  ],
+});
+
+test("the checkout flow numbers the chain and draws the decline back", () => {
+  expect(flowOrder(checkout)).toEqual({
+    numbered: ["cart", "payment", "packing", "shipping"],
+    apart: ["reach"],
+    forward: [
+      { from: "cart", to: "payment", event: "checkedOut" },
+      { from: "payment", to: "packing", event: "paid" },
+      { from: "packing", to: "shipping", event: "packed" },
+    ],
+    back: [{ from: "payment", to: "cart", event: "declined" }],
+  });
+});
+
+test("a branch and a join number in document order", () => {
+  const order = flowOrder(
+    flowOf({
+      machines: ["a", "b", "c", "d"],
+      pairs: [
+        ["a", "b", "go"],
+        ["a", "c", "go"],
+        ["b", "d", "done"],
+        ["c", "d", "done"],
+      ],
+    }),
+  );
+  expect({ numbered: order.numbered, back: order.back }).toEqual({
+    numbered: ["a", "b", "c", "d"],
+    back: [],
+  });
+});
+
+test("a pure cycle numbers from its first machine in document order", () => {
+  const order = flowOrder(
+    flowOf({
+      machines: ["a", "b", "c"],
+      pairs: [
+        ["b", "c", "next"],
+        ["c", "a", "next"],
+        ["a", "b", "next"],
+      ],
+    }),
+  );
+  expect({ numbered: order.numbered, back: order.back }).toEqual({
+    numbered: ["a", "b", "c"],
+    back: [{ from: "c", to: "a", event: "next" }],
+  });
+});
+
+test("the onboarding chain numbers 1, 2, 3", () => {
+  const order = flowOrder(
+    flowOf({
+      machines: ["onboarding", "folders", "sync"],
+      pairs: [
+        ["onboarding", "folders", "start"],
+        ["folders", "sync", "chosen"],
+      ],
+    }),
+  );
+  expect(order.numbered).toEqual(["onboarding", "folders", "sync"]);
+});
+
+test("a board with no handoffs draws every machine apart, in document order", () => {
+  expect(flowOrder(flowOf({ machines: ["b", "a"], pairs: [] }))).toEqual({
+    numbered: [],
+    apart: ["b", "a"],
+    forward: [],
+    back: [],
+  });
+});
+
+test("the order ignores the order the handoffs are listed in", () => {
+  const expected = flowOrder(checkout);
+  for (let seed = 1; seed <= 100; seed++) {
+    const handoffs = shuffled({ items: checkout.handoffs, seed });
+    expect(flowOrder({ ...checkout, handoffs })).toEqual(expected);
+  }
+});
