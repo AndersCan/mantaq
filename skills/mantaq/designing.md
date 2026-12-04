@@ -72,26 +72,22 @@ Skip what is already there: `@mantaq/core` in package.json, `mantaqViz` in the v
    import { Actor, event, machine, state } from "@mantaq/core";
    import { withTimeout } from "@mantaq/sugar";
 
-   /** Placeholder, not decided: the invite was sent and nobody has answered. The 15 minutes run out into `answerTimedOut`, which can be asked again, or the person can give up into `expired`, which ends the journey. */
+   /** Placeholder, not decided: the invite was sent and nobody has answered. The 15 minutes run out into `answerTimedOut`, which can be asked again, or the person can give up, which ends the journey. */
    const waitingForAnswer = state("waitingForAnswer")();
    /** Nobody answered in time. The invitee can be asked again. */
    const answerTimedOut = state("answerTimedOut")();
-   /** Nobody answered in time and the journey ends. */
-   const expired = state("expired")().final();
    /** The 15 minutes ran out. */
    const waitedTooLong = event("WAITED_TOO_LONG")();
    /** The person asks again. */
    const askAgain = event("ASK_AGAIN")();
-   /** The person gives up on the invitee. */
-   const giveUp = event("GIVE_UP")();
 
    export const timedInvite = machine("timedInvite", {
      create: ({ clock }) =>
        Actor({
          clock,
-         inputs: [askAgain, giveUp],
+         inputs: [askAgain],
          internal: [waitedTooLong],
-         states: [waitingForAnswer, answerTimedOut, expired],
+         states: [waitingForAnswer, answerTimedOut],
          initial: waitingForAnswer,
          setup: (m) => {
            m.state(waitingForAnswer)
@@ -111,11 +107,6 @@ Skip what is already there: `@mantaq/core` in package.json, `mantaqViz` in the v
              .on(askAgain, {
                to: [waitingForAnswer],
                handler: () => ({ state: waitingForAnswer }),
-             })
-             /** Given up: the journey ends. */
-             .on(giveUp, {
-               to: [expired],
-               handler: () => ({ state: expired }),
              });
          },
        }),
