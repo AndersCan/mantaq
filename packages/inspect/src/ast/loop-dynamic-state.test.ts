@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
-import { join } from "node:path";
-import { EXAMPLE_ROOT } from "../examples.ts";
 import { analyzeModule } from "./annotate.ts";
+import { EXAMPLE_ROOT } from "../examples.ts";
+import { join } from "node:path";
 
 describe("a loop over states with a state name that is not a literal", () => {
   test("its one registration has no state name, as before", () => {
