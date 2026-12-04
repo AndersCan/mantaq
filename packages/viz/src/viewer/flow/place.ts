@@ -10,6 +10,7 @@ const MIN_GAP = 48;
 const LABEL_PAD = 16;
 const CHANNEL_TOP = 16;
 const LEVEL_STEP = 14;
+const LANE_STEP = 8;
 const EMPTY_CHANNEL = 24;
 const ELLIPSIS = "…";
 
@@ -45,16 +46,6 @@ export interface FlowLayout {
   arrows: FlowArrow[];
 }
 
-export interface FlowOptions {
-  /** The canvas width, in board units. */
-  width: number;
-}
-
-interface FitInput {
-  text: string;
-  room: number;
-}
-
 /** The edges of one box, and the free gutter on its left. */
 interface Spot {
   left: number;
@@ -76,6 +67,9 @@ interface ArrowInput {
   /** The channel line under the source's row, or the back lane. */
   lineY: number;
   laneY: number;
+  /** A back arrow's runs: down from the source's row to the lane, up to the target. */
+  down: number;
+  up: number;
 }
 
 /** A handoff's ends, as indexes into the box list, and the channel line and lane it takes. */
@@ -102,6 +96,11 @@ function polyline(points: ReadonlyArray<Point>): string {
   return steps.join(" ");
 }
 
+interface FitInput {
+  text: string;
+  room: number;
+}
+
 /** The text, cut with `…` until it fits in the room. */
 function fitText(input: FitInput): string {
   if (textWidth(input.text) <= input.room) return input.text;
@@ -112,19 +111,6 @@ function fitText(input: FitInput): string {
 
 function channelHeight(count: number): number {
   return count === 0 ? EMPTY_CHANNEL : CHANNEL_TOP + LEVEL_STEP * count;
-}
-
-function arrowOf(input: ArrowInput): FlowArrow {
-  const points = pointsOf(input);
-  return {
-    handoff: input.handoff,
-    back: input.back,
-    text: input.text,
-    points,
-    path: polyline(points),
-    dotGap: dotGapFor(pathLength(points)),
-    label: labelOf(input),
-  };
 }
 
 /**
@@ -153,10 +139,10 @@ function pointsOf(input: ArrowInput): Point[] {
   return [
     start,
     { x: from.centerX, y: input.lineY },
-    { x: from.gutter, y: input.lineY },
-    { x: from.gutter, y: input.laneY },
-    { x: target.gutter, y: input.laneY },
-    { x: target.gutter, y: target.midY },
+    { x: input.down, y: input.lineY },
+    { x: input.down, y: input.laneY },
+    { x: input.up, y: input.laneY },
+    { x: input.up, y: target.midY },
     { x: target.left, y: target.midY },
   ];
 }
@@ -165,7 +151,7 @@ function labelOf(input: ArrowInput): Point {
   const { from, target } = input;
   if (input.straight) return { x: (from.right + target.left) / 2, y: from.midY - 6 };
   if (!input.back) return { x: (from.centerX + target.gutter) / 2, y: input.lineY - 4 };
-  return { x: (from.gutter + target.gutter) / 2, y: input.laneY - 4 };
+  return { x: (input.down + input.up) / 2, y: input.laneY - 4 };
 }
 
 /** The sizes of the boxes and the gaps, the rows and columns they fill, and where each sits in them. */
@@ -175,6 +161,8 @@ interface Measure {
   box: number;
   gap: number;
   originX: number;
+  /** The room right of the last column for the back lanes' outer runs. */
+  rightTracks: number;
   cols: number;
   rowCount: number;
   rows: number[];
@@ -182,24 +170,28 @@ interface Measure {
   lefts: number[];
 }
 
-interface Leg {
-  handoff: Handoff;
-  back: boolean;
-}
-
 interface Layout {
   tops: number[];
   lanesTop: number;
   spots: Spot[];
+  /** The x where back lanes turn down on the right: the gutter past the last column. */
+  outerX: number;
 }
 
 interface ArrowsInput {
   plans: Plan[];
   layout: Layout;
   numbered: string[];
+  /** The canvas width the labels are kept inside. */
+  width: number;
 }
 
-function measureOf(order: FlowOrder, options: FlowOptions): Measure {
+/** The canvas width the flow is laid out for, in board units. */
+export interface PlaceOptions {
+  width: number;
+}
+
+function measureOf(order: FlowOrder, options: PlaceOptions): Measure {
   const names = [...order.numbered, ...order.apart];
   const texts = names.map((name, index) => {
     const number = index + 1;
@@ -208,12 +200,18 @@ function measureOf(order: FlowOrder, options: FlowOptions): Measure {
   let widest = 0;
   for (const text of texts) widest = Math.max(widest, textWidth(text));
   let widestLabel = 0;
-  for (const handoff of order.forward)
+  for (const handoff of order.forward) {
     widestLabel = Math.max(widestLabel, textWidth(handoff.event));
+  }
   const box = Math.min(BOX_MAX, widest + 2 * BOX_PAD);
   const gap = Math.max(MIN_GAP, widestLabel + LABEL_PAD);
-  const originX = MARGIN + gap / 2;
-  const fitting = Math.floor((options.width - 2 * MARGIN - gap / 2 + gap) / (box + gap));
+  // Back lanes need room on both sides: the ways up sit left of the first column, the runs down right of the last.
+  const leftTracks = LANE_STEP * order.back.length;
+  const rightTracks = order.back.length === 0 ? 0 : gap / 2 + LANE_STEP * (order.back.length - 1);
+  const originX = MARGIN + gap / 2 + leftTracks;
+  const fitting = Math.floor(
+    (options.width - 2 * MARGIN - gap / 2 - leftTracks - rightTracks + gap) / (box + gap),
+  );
   const cols = Math.min(names.length, Math.max(1, fitting));
   const rowCount = Math.ceil(names.length / cols);
   const perRow = Math.floor(names.length / rowCount);
@@ -229,20 +227,17 @@ function measureOf(order: FlowOrder, options: FlowOptions): Measure {
   }
   const lefts: number[] = [];
   for (let col = 0; col < cols; col++) lefts.push(originX + col * (box + gap));
-  return { names, texts, box, gap, originX, cols, rowCount, rows, columns, lefts };
-}
-
-function legsOf(order: FlowOrder): Leg[] {
-  return [
-    ...order.forward.map((handoff) => ({ handoff, back: false })),
-    ...order.back.map((handoff) => ({ handoff, back: true })),
-  ];
+  return { names, texts, box, gap, originX, rightTracks, cols, rowCount, rows, columns, lefts };
 }
 
 /** Each handoff's ends, and the channel line (or lane) it takes. */
 function plansOf(measure: Measure, order: FlowOrder): Plan[] {
+  const legs = [
+    ...order.forward.map((handoff) => ({ handoff, back: false })),
+    ...order.back.map((handoff) => ({ handoff, back: true })),
+  ];
   const plans: Plan[] = [];
-  for (const leg of legsOf(order)) {
+  for (const leg of legs) {
     const from = measure.names.indexOf(leg.handoff.from);
     const target = measure.names.indexOf(leg.handoff.to);
     const sameRow = measure.rows[from] === measure.rows[target];
@@ -305,7 +300,8 @@ function layoutOf(input: LayoutInput): Layout {
       bottom: top + BOX_HEIGHT,
     };
   });
-  return { tops, lanesTop, spots };
+  const rightEdge = measure.originX + measure.cols * measure.box + (measure.cols - 1) * measure.gap;
+  return { tops, lanesTop, spots, outerX: rightEdge + measure.gap / 2 };
 }
 
 interface BoxesInput {
@@ -338,7 +334,8 @@ function arrowsOf(input: ArrowsInput): FlowArrow[] {
     const laneY = input.layout.lanesTop + CHANNEL_TOP + LEVEL_STEP * plan.lane;
     const number = input.numbered.indexOf(plan.handoff.to) + 1;
     const text = plan.back ? `back to ${number}: ${plan.handoff.event}` : plan.handoff.event;
-    return arrowOf({
+    // Back lanes nest: a deeper lane runs further out on both sides, so no two of their runs cross.
+    const arrow: ArrowInput = {
       handoff: plan.handoff,
       back: plan.back,
       straight: plan.straight,
@@ -347,7 +344,23 @@ function arrowsOf(input: ArrowsInput): FlowArrow[] {
       target,
       lineY,
       laneY,
-    });
+      down: input.layout.outerX + LANE_STEP * plan.lane,
+      up: target.gutter - LANE_STEP * (1 + plan.lane),
+    };
+    const points = pointsOf(arrow);
+    const label = labelOf(arrow);
+    // The label stays on the canvas, its left edge first: a label wider than the canvas starts at 0.
+    const half = textWidth(text) / 2;
+    const x = Math.max(half, Math.min(label.x, input.width - half));
+    return {
+      handoff: plan.handoff,
+      back: plan.back,
+      text,
+      points,
+      path: polyline(points),
+      dotGap: dotGapFor(pathLength(points)),
+      label: { x, y: label.y },
+    };
   });
 }
 
@@ -355,19 +368,24 @@ function arrowsOf(input: ArrowsInput): FlowArrow[] {
  * Lays the boxes out in rows, numbered boxes first in reading order, rows balanced and as many
  * columns as the width holds. Each arrow takes its own channel line or lane, so labels never overlap.
  */
-export function placeFlow(order: FlowOrder, options: FlowOptions): FlowLayout {
+export function placeFlow(order: FlowOrder, options: PlaceOptions): FlowLayout {
   const measure = measureOf(order, options);
   if (measure.names.length === 0) return { width: 0, height: 0, boxes: [], arrows: [] };
   const plans = plansOf(measure, order);
   const layout = layoutOf({ measure, plans });
-  const backCount = order.back.length;
-  const lastLane = layout.lanesTop + CHANNEL_TOP + LEVEL_STEP * (backCount - 1);
   const lastRowBottom = layout.tops[measure.rowCount - 1] + BOX_HEIGHT;
-  const bottomEdge = backCount === 0 ? lastRowBottom : lastLane;
+  const rightEdge = measure.originX + measure.cols * measure.box + (measure.cols - 1) * measure.gap;
+  const width = rightEdge + measure.rightTracks + MARGIN;
+  const arrows = arrowsOf({ plans, layout, numbered: order.numbered, width });
+  // The canvas ends below the lowest box, channel or back lane any arrow reaches.
+  let bottom = lastRowBottom;
+  for (const arrow of arrows) {
+    for (const point of arrow.points) bottom = Math.max(bottom, point.y);
+  }
   return {
-    width: measure.originX + measure.cols * measure.box + (measure.cols - 1) * measure.gap + MARGIN,
-    height: bottomEdge + MARGIN,
+    width,
+    height: bottom + MARGIN,
     boxes: boxesOf({ measure, order, layout }),
-    arrows: arrowsOf({ plans, layout, numbered: order.numbered }),
+    arrows,
   };
 }
