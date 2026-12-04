@@ -658,6 +658,14 @@ test("a canvas narrower than one column still stacks the machines one per row", 
   expect(rowsOf(layout)).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
 });
 
+test("a box wider than the canvas still takes the first row, at the top margin", () => {
+  const layout = placeFlow(checkout, { width: 10 });
+  const first = boxNamed({ layout, name: "cart" });
+  expect(first.width).toBeGreaterThan(10);
+  expect(rectOf(first).top).toBe(MARGIN);
+  expect(rowsOf(layout)).toEqual([1, 1, 1, 1]);
+});
+
 test("back lanes move the forward boxes right by one lane, and keep their spacing", () => {
   /** One back lane's step, in board units (`LANE_STEP` in place.ts). */
   const LANE = 8;

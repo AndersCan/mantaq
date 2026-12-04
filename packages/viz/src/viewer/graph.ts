@@ -670,11 +670,12 @@ function boardAria(board: FlowLayout): string {
 /** A box's name: its number, its machine, and where its outgoing handoffs go. */
 function boxAria(box: FlowBox, board: FlowLayout): string {
   if (box.order === undefined) return `Machine ${box.name}.`;
+  const orderOf = new Map(board.boxes.map((other) => [other.name, other.order]));
   let hands = "";
   for (const arrow of board.arrows) {
     if (arrow.handoff.from !== box.name) continue;
-    const target = board.boxes.find((other) => other.name === arrow.handoff.to);
-    hands += ` Hands to ${target?.order} ${arrow.handoff.to} on ${arrow.handoff.event}.`;
+    const targetOrder = orderOf.get(arrow.handoff.to);
+    hands += ` Hands to ${targetOrder} ${arrow.handoff.to} on ${arrow.handoff.event}.`;
   }
   return `Machine ${box.order}: ${box.name}.${hands}`;
 }
@@ -726,7 +727,7 @@ export function renderBoard(doc: Document, options: BoardOptions): SVGSVGElement
   const partOfName = new Map(partsOf(machine).map((part) => [partName(machine, part), part]));
   const wires = board.arrows.map((arrow) => arrowGroup(doc, arrow));
   const boxes = board.boxes.map((box) => {
-    const part = partOfName.get(box.name) ?? box.name;
+    const part = partOfName.get(box.name) ?? "";
     const group = svg(
       doc,
       "g",
