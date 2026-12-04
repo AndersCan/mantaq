@@ -1,5 +1,5 @@
-import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
+import { join } from "node:path";
 import { EXAMPLE_ROOT } from "../examples.ts";
 import { analyzeModule } from "./annotate.ts";
 

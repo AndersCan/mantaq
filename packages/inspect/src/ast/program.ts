@@ -194,7 +194,9 @@ function chainRoot(call: ts.CallExpression): ts.Expression {
 function rootOf(
   checker: ts.TypeChecker,
   call: ts.CallExpression,
-): { kind: "on" | "onAny"; state: string | undefined } | undefined {
+):
+  | { kind: "on" | "onAny"; state: string | undefined; stateArg: ts.Expression | undefined }
+  | undefined {
   const root = chainRoot(call);
   if (!ts.isCallExpression(root) || !ts.isPropertyAccessExpression(root.expression)) {
     return undefined;
@@ -202,9 +204,13 @@ function rootOf(
   const [stateArg] = root.arguments;
   const builder = root.expression.name.text;
   if (builder === "state" && stateArg !== undefined) {
-    return { kind: "on", state: literalProperty(checker, stateArg, "name") ?? undefined };
+    return {
+      kind: "on",
+      state: literalProperty(checker, stateArg, "name") ?? undefined,
+      stateArg,
+    };
   }
-  return builder === "any" ? { kind: "onAny", state: undefined } : undefined;
+  return builder === "any" ? { kind: "onAny", state: undefined, stateArg: undefined } : undefined;
 }
 
 /**
@@ -379,10 +385,8 @@ export function literalProperty(
   expr: ts.Expression,
   property: string,
 ): string | null {
-  const symbol = checker.getTypeAtLocation(expr).getProperty(property);
-  if (symbol === undefined) return null;
-  const type = checker.getTypeOfSymbolAtLocation(symbol, expr);
-  return type.isStringLiteral() ? type.value : null;
+  const values = literalValues({ checker, expr, name: property });
+  return values?.length === 1 ? (values[0] ?? null) : null;
 }
 
 function property(literal: ts.ObjectLiteralExpression, name: string): ts.Expression | undefined {
@@ -435,15 +439,7 @@ function literalValues(options: LiteralValuesOptions): string[] | undefined {
   return values;
 }
 
-/** The state names a `m.state(s)` link can be: one per state of a loop over states (`for (const from of [a, b])`). */
-function stateNamesOf(checker: ts.TypeChecker, call: ts.CallExpression): string[] | undefined {
-  const root = chainRoot(call);
-  const stateArg = ts.isCallExpression(root) ? root.arguments[0] : undefined;
-  if (stateArg === undefined) return undefined;
-  return literalValues({ checker, expr: stateArg, name: "name" });
-}
-
-/** One registration per state name a loop over states can give; one with a null state when the name is not a literal. */
+/** One registration per state name a loop over states can give; one with a null state when a name is not a literal. */
 function toRegistrations(checker: ts.TypeChecker, call: ts.CallExpression): Registration[] {
   if (linkMethod(call) !== "on") return [];
   const root = rootOf(checker, call);
@@ -464,8 +460,11 @@ function toRegistrations(checker: ts.TypeChecker, call: ts.CallExpression): Regi
     at,
     doc: callDoc(call),
   };
-  const names = root.kind === "on" ? stateNamesOf(checker, call) : undefined;
-  if (names === undefined) return [{ ...base, state: root.state ?? null }];
+  const names =
+    root.stateArg === undefined
+      ? undefined
+      : literalValues({ checker, expr: root.stateArg, name: "name" });
+  if (names === undefined) return [{ ...base, state: null }];
   return names.map((state) => ({ ...base, state }));
 }
 
