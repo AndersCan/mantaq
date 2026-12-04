@@ -17,7 +17,7 @@ export interface AnalysisSource {
 /** One `m.state(s).on(event, { handler })` or `m.any().on(event, { handler })` link. */
 export interface Registration {
   kind: "on" | "onAny";
-  /** Resolved state name; null for onAny or when the type has no literal name. */
+  /** Resolved state name; null for onAny or when the type has no literal name. A loop over states gives one registration per state. */
   state: string | null;
   event: string | null;
   /** Regex source for an event whose type is a template literal (`${N}.ITEM_ARRIVED`); null otherwise. */
@@ -194,7 +194,9 @@ function chainRoot(call: ts.CallExpression): ts.Expression {
 function rootOf(
   checker: ts.TypeChecker,
   call: ts.CallExpression,
-): { kind: "on" | "onAny"; state: string | undefined } | undefined {
+):
+  | { kind: "on" | "onAny"; state: string | undefined; stateArg: ts.Expression | undefined }
+  | undefined {
   const root = chainRoot(call);
   if (!ts.isCallExpression(root) || !ts.isPropertyAccessExpression(root.expression)) {
     return undefined;
@@ -202,9 +204,13 @@ function rootOf(
   const [stateArg] = root.arguments;
   const builder = root.expression.name.text;
   if (builder === "state" && stateArg !== undefined) {
-    return { kind: "on", state: literalProperty(checker, stateArg, "name") ?? undefined };
+    return {
+      kind: "on",
+      state: literalProperty(checker, stateArg, "name") ?? undefined,
+      stateArg,
+    };
   }
-  return builder === "any" ? { kind: "onAny", state: undefined } : undefined;
+  return builder === "any" ? { kind: "onAny", state: undefined, stateArg: undefined } : undefined;
 }
 
 /**
@@ -379,10 +385,8 @@ export function literalProperty(
   expr: ts.Expression,
   property: string,
 ): string | null {
-  const symbol = checker.getTypeAtLocation(expr).getProperty(property);
-  if (symbol === undefined) return null;
-  const type = checker.getTypeOfSymbolAtLocation(symbol, expr);
-  return type.isStringLiteral() ? type.value : null;
+  const values = literalValues({ checker, expr, name: property });
+  return values?.length === 1 ? values[0] : null;
 }
 
 function property(literal: ts.ObjectLiteralExpression, name: string): ts.Expression | undefined {
@@ -414,18 +418,39 @@ function eventDocOf(checker: ts.TypeChecker, eventRef: ts.Expression): string | 
   return text === "" ? null : text;
 }
 
-function toRegistration(checker: ts.TypeChecker, call: ts.CallExpression): Registration | null {
-  if (linkMethod(call) !== "on") return null;
+interface LiteralValuesOptions {
+  checker: ts.TypeChecker;
+  expr: ts.Expression;
+  name: string;
+}
+
+/** Every literal string the `expr.name` can be: one for a literal, one per member of a union; undefined if a member is not a literal. */
+function literalValues(options: LiteralValuesOptions): string[] | undefined {
+  const { checker, expr, name } = options;
+  const symbol = checker.getTypeAtLocation(expr).getProperty(name);
+  if (symbol === undefined) return undefined;
+  const type = checker.getTypeOfSymbolAtLocation(symbol, expr);
+  const members = type.isUnion() ? type.types : [type];
+  const values: string[] = [];
+  for (const member of members) {
+    if (!member.isStringLiteral()) return undefined;
+    values.push(member.value);
+  }
+  return values;
+}
+
+/** One registration per state name a loop over states can give; one with a null state when a name is not a literal. */
+function toRegistrations(checker: ts.TypeChecker, call: ts.CallExpression): Registration[] {
+  if (linkMethod(call) !== "on") return [];
   const root = rootOf(checker, call);
   const [eventRef, options] = call.arguments;
-  if (root === undefined || eventRef === undefined || options === undefined) return null;
+  if (root === undefined || eventRef === undefined || options === undefined) return [];
   if (!ts.isObjectLiteralExpression(options) || !ts.isPropertyAccessExpression(call.expression)) {
-    return null;
+    return [];
   }
   const { name: at } = call.expression;
-  return {
+  const base = {
     kind: root.kind,
-    state: root.state ?? null,
     event: literalProperty(checker, eventRef, "type"),
     eventPattern: templatePattern(checker, eventRef),
     eventDoc: eventDocOf(checker, eventRef),
@@ -435,6 +460,12 @@ function toRegistration(checker: ts.TypeChecker, call: ts.CallExpression): Regis
     at,
     doc: callDoc(call),
   };
+  const names =
+    root.stateArg === undefined
+      ? undefined
+      : literalValues({ checker, expr: root.stateArg, name: "name" });
+  if (names === undefined) return [{ ...base, state: null }];
+  return names.map((state) => ({ ...base, state }));
 }
 
 export function locationOf(node: ts.Node, root: string): VizLocation {
@@ -511,8 +542,7 @@ function readFile(checker: ts.TypeChecker, sourceFile: ts.SourceFile): FileRead 
     ts.forEachChild(node, visit);
     // After the children, so a chain's links are read in source order: a later link of the same event wins.
     if (!ts.isCallExpression(node)) return;
-    const found = toRegistration(checker, node);
-    if (found) registrations.push(found);
+    registrations.push(...toRegistrations(checker, node));
     collectEffectDoc(checker, node, effectDocs);
     collectEffectTimeouts({ checker, call: node, armed });
   }
