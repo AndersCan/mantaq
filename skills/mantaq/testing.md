@@ -190,7 +190,7 @@ import { invite } from "./invite.machine.ts";
 
 const target = {
   machine: invite,
-  // The machine's own file, from the folder you run the tests in. A wrong path fails expectNoDesignErrors; the reach checks do not read it.
+  // The machine's own file, from the folder you run the tests in. A wrong path fails expectNoDesignErrors; the reach checks pass with it.
   source: { file: "src/invite.machine.ts", root: "." },
 };
 
