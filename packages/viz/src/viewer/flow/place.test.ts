@@ -647,3 +647,33 @@ test("the checkout board draws numbered boxes, labelled arrows and the decline d
     declined: ["4 3", "back to 1: declined"],
   });
 });
+
+test("an empty order lays out no canvas", () => {
+  const layout = placeFlow(orderOf({ machines: [], handoffs: [] }), { width: CANVAS_632 });
+  expect(layout).toEqual({ width: 0, height: 0, boxes: [], arrows: [] });
+});
+
+test("a canvas narrower than one column still stacks the machines one per row", () => {
+  const layout = placeFlow(chainOf(10), { width: 100 });
+  expect(rowsOf(layout)).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
+});
+
+test("back lanes move the forward boxes right by one lane, and keep their spacing", () => {
+  /** One back lane's step, in board units (`LANE_STEP` in place.ts). */
+  const LANE = 8;
+  const forward = orderOf({
+    machines: ["cart", "payment", "packing", "shipping"],
+    handoffs: [
+      { from: "cart", to: "payment", event: "checkedOut" },
+      { from: "payment", to: "packing", event: "paid" },
+      { from: "packing", to: "shipping", event: "packed" },
+    ],
+  });
+  const withBack = placeFlow(checkout, { width: CANVAS_1280 });
+  const alone = placeFlow(forward, { width: CANVAS_1280 });
+  const shifts = alone.boxes.map((box) => {
+    const moved = withBack.boxes.find((other) => other.name === box.name);
+    return { name: box.name, dx: (moved?.x ?? NaN) - box.x, dy: (moved?.y ?? NaN) - box.y };
+  });
+  expect(shifts).toEqual(alone.boxes.map((box) => ({ name: box.name, dx: LANE, dy: 0 })));
+});

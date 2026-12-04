@@ -19,6 +19,7 @@ const headings = [
   { depth: 2, slug: "code-blocks", text: "Code blocks" },
   { depth: 2, slug: "buttons-and-cards", text: "Buttons and cards" },
   { depth: 2, slug: "diagram", text: "Diagram" },
+  { depth: 2, slug: "flow-board", text: "Flow board: wrapped rows and back lanes" },
   { depth: 2, slug: "tutorial-step", text: "Tutorial step: start marker and self-transitions" },
   { depth: 2, slug: "send-form", text: "Send form and Context tab" },
   { depth: 2, slug: "ai-page-label", text: "AI-written page label" },
@@ -133,6 +134,14 @@ const headings = [
     New: each live child is a chip with its key on its state, shown at once with no sliding. The Step tab lists every child as a row; click a row or a chip to follow that child, and a click on an arrow sends to it.
   </p>
   <Machine src="src/design/pool.ts" />
+
+  <h2 id="flow-board">Flow board: wrapped rows and back lanes</h2>
+  <p><strong>Awaiting approval</strong></p>
+  <p>
+    Changed: the board's boxes wrap into balanced rows that fit the canvas. A hand-back is a dashed
+    lane under the flow, labelled with its number and event.
+  </p>
+  <Machine src="src/design/talking-machines.ts" />
 
   <h2 id="tutorial-step">Tutorial step: start marker and self-transitions</h2>
   <p><strong>Awaiting approval</strong></p>

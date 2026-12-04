@@ -1,6 +1,13 @@
 import { expect, test } from "vite-plus/test";
 import type { Flow, Handoff } from "./flow.ts";
-import { flowOrder } from "./flow.ts";
+import { flowOfBoard, flowOrder } from "./flow.ts";
+import { join } from "node:path";
+import { readFileSync } from "node:fs";
+import type { VizMachine } from "../../schema.ts";
+
+const whole: VizMachine = JSON.parse(
+  readFileSync(join(import.meta.dirname, "..", "reference", "justus-whole-app.json"), "utf8"),
+);
 
 interface Edges {
   machines: string[];
@@ -115,4 +122,17 @@ test("the order ignores the order the handoffs are listed in", () => {
     const handoffs = shuffled({ items: checkout.handoffs, seed });
     expect(flowOrder({ ...checkout, handoffs })).toEqual(expected);
   }
+});
+
+test("a machine that hands to itself is not a handoff", () => {
+  const fuzz = whole.fuzz;
+  if (fuzz === null) throw new Error("reference is fuzzed");
+  const [first] = fuzz.messages;
+  if (first === undefined) throw new Error("reference has messages");
+  const base = flowOfBoard({ ...whole, fuzz: { ...fuzz, messages: [] } });
+  const withSelf = flowOfBoard({
+    ...whole,
+    fuzz: { ...fuzz, messages: [{ ...first, to: first.from }] },
+  });
+  expect(withSelf.handoffs).toEqual(base.handoffs);
 });
