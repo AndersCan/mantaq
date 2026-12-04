@@ -72,7 +72,7 @@ Skip what is already there: `@mantaq/core` in package.json, `mantaqViz` in the v
    import { Actor, event, machine, state } from "@mantaq/core";
    import { withTimeout } from "@mantaq/sugar";
 
-   /** Placeholder, not decided: the invite was sent and nobody has answered. The 15 minutes run out into `answerTimedOut`, which can be asked again, or the person can give up, which ends the journey. */
+   /** Placeholder, not decided: the invite was sent and nobody has answered. The 15 minutes run out into `answerTimedOut`, which can be asked again. Whether the person can give up, and what that ends, is not decided yet and is not wired below. */
    const waitingForAnswer = state("waitingForAnswer")();
    /** Nobody answered in time. The invitee can be asked again. */
    const answerTimedOut = state("answerTimedOut")();
