@@ -1,6 +1,5 @@
 import { activatable, html, onButtonPress, svg } from "./dom.ts";
 import { ARROW_SIZE, FINAL_INSET } from "./geometry.ts";
-import type { BoardLayout, PlacedPart, PlacedWire } from "./board.ts";
 import {
   canTurn,
   currentRowText,
@@ -25,11 +24,14 @@ import type {
   PlacedUnknown,
   WalkInside,
 } from "./layout.ts";
+import type { FlowArrow, FlowBox, FlowLayout } from "./flow/place.ts";
+import { flowOfBoard, flowOrder } from "./flow/flow.ts";
+import { partName, partsOf } from "./parts.ts";
 import type { VizEdge, VizMachine } from "../schema.ts";
 import { drawnNodeName } from "./groups/fold-groups.ts";
 import { Either } from "@mantaq/utils";
 import { isNever } from "../is-never.ts";
-import { placeBoard } from "./board.ts";
+import { placeFlow } from "./flow/place.ts";
 import type { Point } from "@dagrejs/dagre";
 
 export type Selection = { kind: "edge"; id: string } | { kind: "state"; id: string };
@@ -658,31 +660,58 @@ export function renderGraph(
 /** Board pixels per unit: a canvas of `w` px is laid out `w / 0.9` units wide, so names read at 10.8 px or more. */
 export const BOARD_PX_PER_UNIT = 0.9;
 
-/** The machines of a big board as numbered boxes in hand-over order, arrows for the handoffs between them. */
 /** The board's name for screen readers: its order when machines hand over, else that none do. */
-function boardAria(board: BoardLayout): string {
-  const count = board.parts.length;
-  if (board.wires.length === 0) return `${count} machines, no handoffs between them`;
+function boardAria(board: FlowLayout): string {
+  const count = board.boxes.length;
+  if (board.arrows.length === 0) return `${count} machines, no handoffs between them`;
   return `Flow of ${count} machines, in order`;
 }
 
-interface BoxAriaInput {
-  placed: PlacedPart;
-  wires: ReadonlyArray<PlacedWire>;
-  orderOf: ReadonlyMap<string, number | undefined>;
+/** A box's name: its number, its machine, and where its outgoing handoffs go. */
+function boxAria(box: FlowBox, board: FlowLayout): string {
+  if (box.order === undefined) return `Machine ${box.name}.`;
+  let hands = "";
+  for (const arrow of board.arrows) {
+    if (arrow.handoff.from !== box.name) continue;
+    const target = board.boxes.find((other) => other.name === arrow.handoff.to);
+    hands += ` Hands to ${target?.order} ${arrow.handoff.to} on ${arrow.handoff.event}.`;
+  }
+  return `Machine ${box.order}: ${box.name}.${hands}`;
 }
 
-/** A box's name: its number, its machine, and where its outgoing handoffs go. */
-function boxAria(input: BoxAriaInput): string {
-  const { placed, wires, orderOf } = input;
-  if (placed.order === undefined) return `Machine ${placed.name}.`;
-  let hands = "";
-  for (const wire of wires) {
-    if (wire.from !== placed.name) continue;
-    const target = orderOf.get(wire.to);
-    hands += ` Hands to ${target} ${wire.to} on ${wire.event}.`;
-  }
-  return `Machine ${placed.order}: ${placed.name}.${hands}`;
+function arrowAria(arrow: FlowArrow): string {
+  const { from, to, event } = arrow.handoff;
+  const kind = arrow.back ? "Back handoff" : "Handoff";
+  return `${kind}: ${from} to ${to} on ${event}`;
+}
+
+function arrowGroup(doc: Document, arrow: FlowArrow): SVGElement {
+  const { from, to, event } = arrow.handoff;
+  const sends = `${from} sends ${event} to ${to}, seen in replayed runs`;
+  return svg(
+    doc,
+    "g",
+    {
+      class: "message",
+      "data-from": from,
+      "data-to": to,
+      "data-event": event,
+      "data-back": arrow.back ? "true" : null,
+      "aria-label": arrowAria(arrow),
+    },
+    [
+      svg(doc, "title", {}, [sends]),
+      svg(doc, "path", {
+        d: arrow.path,
+        "marker-end": "url(#viz-arrow)",
+        "stroke-dasharray": arrow.back ? "4 3" : null,
+        style: `--viz-dot-gap: ${arrow.dotGap}`,
+      }),
+      svg(doc, "text", { x: arrow.label.x, y: arrow.label.y, "text-anchor": "middle" }, [
+        arrow.text,
+      ]),
+    ],
+  );
 }
 
 export function renderBoard(
@@ -690,61 +719,33 @@ export function renderBoard(
   machine: VizMachine,
   context: { width: number; open: (part: string) => void },
 ): SVGSVGElement {
-  const board = placeBoard(machine, context.width);
-  const wires = board.wires.map((wire) => {
-    const kind = wire.back ? "Back handoff" : "Handoff";
-    const aria = `${kind}: ${wire.from} to ${wire.to} on ${wire.event}`;
-    const sends = `${wire.from} sends ${wire.event} to ${wire.to}, seen in replayed runs`;
-    return svg(
-      doc,
-      "g",
-      {
-        class: "message",
-        "data-from": wire.from,
-        "data-to": wire.to,
-        "data-event": wire.event,
-        "data-back": wire.back ? "true" : null,
-        "aria-label": aria,
-      },
-      [
-        svg(doc, "title", {}, [sends]),
-        svg(doc, "path", {
-          d: wire.path,
-          "marker-end": "url(#viz-arrow)",
-          "stroke-dasharray": wire.back ? "4 3" : null,
-          style: `--viz-dot-gap: ${wire.dotGap}`,
-        }),
-        svg(doc, "text", { x: wire.label.x, y: wire.label.y, "text-anchor": "middle" }, [
-          wire.text,
-        ]),
-      ],
-    );
-  });
-  const orderOf = new Map(board.parts.map((placed) => [placed.name, placed.order]));
-  const boxes = board.parts.map((placed) => {
+  const board = placeFlow(flowOrder(flowOfBoard(machine)), { width: context.width });
+  const partOfName = new Map(partsOf(machine).map((part) => [partName(machine, part), part]));
+  const wires = board.arrows.map((arrow) => arrowGroup(doc, arrow));
+  const boxes = board.boxes.map((box) => {
+    const part = partOfName.get(box.name) ?? box.name;
     const group = svg(
       doc,
       "g",
       {
         class: "part",
-        "data-part": placed.part,
-        "data-order": placed.order ?? null,
-        "aria-label": boxAria({ placed, wires: board.wires, orderOf }),
+        "data-part": part,
+        "data-order": box.order ?? null,
+        "aria-label": boxAria(box, board),
       },
       [
+        svg(doc, "title", {}, [box.name]),
         svg(doc, "rect", {
-          x: placed.x - placed.width / 2,
-          y: placed.y - placed.height / 2,
-          width: placed.width,
-          height: placed.height,
+          x: box.x - box.width / 2,
+          y: box.y - box.height / 2,
+          width: box.width,
+          height: box.height,
           rx: 10,
         }),
-        svg(doc, "text", { x: placed.x, y: placed.y + 4, "text-anchor": "middle" }, [
-          placed.order === undefined ? placed.name : `${placed.order} ${placed.name}`,
-        ]),
+        svg(doc, "text", { x: box.x, y: box.y + 4, "text-anchor": "middle" }, [box.text]),
       ],
     );
-    activatable(group, () => context.open(placed.part));
+    activatable(group, () => context.open(part));
     return group;
   });
   return svg(
