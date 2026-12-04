@@ -224,3 +224,90 @@ test("the checkout board draws numbered boxes, labelled arrows and the back arro
     declined: ["4 3", "back to 1: declined"],
   });
 });
+
+/** The centre of each numbered box, in hand-over order. */
+function spotsOf(board: BoardLayout): Array<[string, number, number]> {
+  const spots: Array<[string, number, number]> = [];
+  for (const box of board.parts) {
+    if (box.order !== undefined) spots.push([box.name, box.x, box.y]);
+  }
+  return spots;
+}
+
+test("a back handoff does not move the boxes of the forward flow", () => {
+  const base = checkoutBoard();
+  const fuzz = base.fuzz;
+  if (fuzz === null) throw new Error("reference is fuzzed");
+  const forwardOnly = placeBoard(
+    { ...base, fuzz: { ...fuzz, messages: checkoutFlow.filter((m) => m.event !== "declined") } },
+    702,
+  );
+  const withBack = placeBoard(base, 702);
+  expect(spotsOf(withBack)).toEqual(spotsOf(forwardOnly));
+});
+
+test("the checkout board's boxes and arrows say their order, their ends and their events", async () => {
+  const window = new Window();
+  const svg = renderBoard(window.document as unknown as Document, checkoutBoard(), {
+    width: 702,
+    open: () => {},
+  });
+  const drawn = {
+    board: svg.getAttribute("aria-label"),
+    boxes: [...svg.querySelectorAll("g.part")].map((node) => [
+      node.getAttribute("data-part"),
+      node.getAttribute("data-order") ?? undefined,
+      node.getAttribute("aria-label"),
+    ]),
+    arrows: [...svg.querySelectorAll("g.message")].map((node) => [
+      node.getAttribute("data-from"),
+      node.getAttribute("data-to"),
+      node.getAttribute("data-event"),
+      node.querySelector("title")?.textContent,
+      node.getAttribute("aria-label"),
+    ]),
+  };
+  await window.happyDOM.close();
+  expect(drawn.board).toBe("Flow of 5 machines, in order");
+  expect(drawn.boxes).toEqual([
+    ["", undefined, "Machine checkout."],
+    ["cart", "1", "Machine 1: cart. Hands to 2 payment on checkedOut."],
+    [
+      "payment",
+      "2",
+      "Machine 2: payment. Hands to 3 packing on paid. Hands to 1 cart on declined.",
+    ],
+    ["packing", "3", "Machine 3: packing. Hands to 4 shipping on packed."],
+    ["shipping", "4", "Machine 4: shipping."],
+  ]);
+  expect(drawn.arrows).toEqual([
+    [
+      "cart",
+      "payment",
+      "checkedOut",
+      "cart sends checkedOut to payment, seen in replayed runs",
+      "Handoff: cart to payment on checkedOut",
+    ],
+    [
+      "payment",
+      "packing",
+      "paid",
+      "payment sends paid to packing, seen in replayed runs",
+      "Handoff: payment to packing on paid",
+    ],
+    [
+      "packing",
+      "shipping",
+      "packed",
+      "packing sends packed to shipping, seen in replayed runs",
+      "Handoff: packing to shipping on packed",
+    ],
+    [
+      "payment",
+      "cart",
+      "declined",
+      "payment sends declined to cart, seen in replayed runs",
+      "Back handoff: payment to cart on declined",
+    ],
+  ]);
+});

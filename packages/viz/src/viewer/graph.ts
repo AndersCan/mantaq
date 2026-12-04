@@ -1,5 +1,6 @@
 import { activatable, html, onButtonPress, svg } from "./dom.ts";
 import { ARROW_SIZE, FINAL_INSET } from "./geometry.ts";
+import type { BoardLayout, PlacedPart, PlacedWire } from "./board.ts";
 import {
   canTurn,
   currentRowText,
@@ -658,6 +659,32 @@ export function renderGraph(
 export const BOARD_PX_PER_UNIT = 0.9;
 
 /** The machines of a big board as numbered boxes in hand-over order, arrows for the handoffs between them. */
+/** The board's name for screen readers: its order when machines hand over, else that none do. */
+function boardAria(board: BoardLayout): string {
+  const count = board.parts.length;
+  if (board.wires.length === 0) return `${count} machines, no handoffs between them`;
+  return `Flow of ${count} machines, in order`;
+}
+
+interface BoxAriaInput {
+  placed: PlacedPart;
+  wires: ReadonlyArray<PlacedWire>;
+  orderOf: ReadonlyMap<string, number | undefined>;
+}
+
+/** A box's name: its number, its machine, and where its outgoing handoffs go. */
+function boxAria(input: BoxAriaInput): string {
+  const { placed, wires, orderOf } = input;
+  if (placed.order === undefined) return `Machine ${placed.name}.`;
+  let hands = "";
+  for (const wire of wires) {
+    if (wire.from !== placed.name) continue;
+    const target = orderOf.get(wire.to);
+    hands += ` Hands to ${target} ${wire.to} on ${wire.event}.`;
+  }
+  return `Machine ${placed.order}: ${placed.name}.${hands}`;
+}
+
 export function renderBoard(
   doc: Document,
   machine: VizMachine,
@@ -693,6 +720,7 @@ export function renderBoard(
       ],
     );
   });
+  const orderOf = new Map(board.parts.map((placed) => [placed.name, placed.order]));
   const boxes = board.parts.map((placed) => {
     const group = svg(
       doc,
@@ -701,7 +729,7 @@ export function renderBoard(
         class: "part",
         "data-part": placed.part,
         "data-order": placed.order ?? null,
-        "aria-label": `machine ${placed.name}`,
+        "aria-label": boxAria({ placed, wires: board.wires, orderOf }),
       },
       [
         svg(doc, "rect", {
@@ -729,7 +757,7 @@ export function renderBoard(
       height: Math.ceil(board.height),
       style: graphWidth(board.width),
       role: "group",
-      "aria-label": `machine ${machine.id}: ${board.parts.length} machines`,
+      "aria-label": boardAria(board),
     },
     [defs(doc), ...wires, ...boxes],
   );

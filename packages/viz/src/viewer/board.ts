@@ -11,6 +11,8 @@ const PART_PAD = 12;
 const PART_GAP = 12;
 const BOARD_MARGIN = 12;
 const RANK_GAP = 48;
+const BACK_LANE_GAP = 24;
+const BACK_LANE_STEP = 18;
 
 /** A part's box; x and y are its centre. */
 export interface PlacedPart {
@@ -25,7 +27,7 @@ export interface PlacedPart {
 }
 
 /** One handoff drawn as an arrow; `back` arrows go to a machine earlier in the order. */
-interface PlacedWire {
+export interface PlacedWire {
   from: string;
   to: string;
   event: string;
@@ -90,7 +92,7 @@ function labelAt(points: ReadonlyArray<Point>): Point {
   return { x: middle.x, y: middle.y - 6 };
 }
 
-function wireOf(input: WireInput): PlacedWire {
+function wireOf(input: WireInput, label?: Point): PlacedWire {
   return {
     from: input.handoff.from,
     to: input.handoff.to,
@@ -100,11 +102,76 @@ function wireOf(input: WireInput): PlacedWire {
     path: polyline(input.points),
     points: input.points,
     dotGap: dotGapFor(pathLength(input.points)),
-    label: labelAt(input.points),
+    label: label ?? labelAt(input.points),
   };
 }
 
-/** The machines that hand over to each other, placed by their handoffs, back handoffs included. */
+interface BackInput {
+  placed: PlacedPart[];
+  handoffs: Handoff[];
+  numbered: string[];
+}
+
+interface BackSpan {
+  handoff: Handoff;
+  source: PlacedPart;
+  target: PlacedPart;
+  sourceGutter: number;
+  targetGutter: number;
+  span: number;
+}
+
+/** Half the gap the layout leaves between two ranks: a back arrow runs down it, clear of every box. */
+const RANK_GUTTER = RANK_GAP / 2;
+
+/** The left edge of the rank (the boxes sharing `box`'s x) that `box` sits in. */
+function rankLeft(placed: PlacedPart[], box: PlacedPart): number {
+  let left = Number.POSITIVE_INFINITY;
+  for (const other of placed) {
+    if (Math.abs(other.x - box.x) < 0.5) left = Math.min(left, other.x - other.width / 2);
+  }
+  return left;
+}
+
+/**
+ * A back handoff leaves its source by the gutter on the left of the source's rank, drops to a
+ * lane under the whole board, runs along it to the gutter left of the target's rank, rises and
+ * enters the target from the left. Shorter spans take the higher lanes.
+ */
+function backWires(input: BackInput): PlacedWire[] {
+  const floor = Math.max(...input.placed.map((box) => box.y + box.height / 2));
+  const boxByName = new Map(input.placed.map((box) => [box.name, box]));
+  const spans: BackSpan[] = input.handoffs.flatMap((handoff) => {
+    const source = boxByName.get(handoff.from);
+    const target = boxByName.get(handoff.to);
+    if (source === undefined || target === undefined) return [];
+    const sourceGutter = rankLeft(input.placed, source) - RANK_GUTTER;
+    const targetGutter = rankLeft(input.placed, target) - RANK_GUTTER;
+    const span = Math.abs(sourceGutter - targetGutter);
+    return [{ handoff, source, target, sourceGutter, targetGutter, span }];
+  });
+  const byLength = [...spans].sort((first, second) => first.span - second.span);
+  return spans.map((back) => {
+    const lane = byLength.indexOf(back);
+    const laneY = floor + BACK_LANE_GAP + lane * BACK_LANE_STEP;
+    const sourceY = back.source.y + 6;
+    const targetY = back.target.y + 6;
+    const points = [
+      { x: back.source.x - back.source.width / 2, y: sourceY },
+      { x: back.sourceGutter, y: sourceY },
+      { x: back.sourceGutter, y: laneY },
+      { x: back.targetGutter, y: laneY },
+      { x: back.targetGutter, y: targetY },
+      { x: back.target.x - back.target.width / 2, y: targetY },
+    ];
+    const label = { x: (back.sourceGutter + back.targetGutter) / 2, y: laneY - 5 };
+    const target = input.numbered.indexOf(back.handoff.to) + 1;
+    const text = `back to ${target}: ${back.handoff.event}`;
+    return wireOf({ handoff: back.handoff, text, back: true, points }, label);
+  });
+}
+
+/** The machines that hand over to each other, placed by their forward handoffs; back handoffs are routed after. */
 function wiredBlock(input: WiredInput): Block {
   const { boxes, order } = input;
   const graph = new Graph<GraphLabel, NodeLabel, EdgeLabel>({ multigraph: true });
@@ -118,8 +185,7 @@ function wiredBlock(input: WiredInput): Block {
   for (const box of boxes) {
     graph.setNode(box.name, { width: boxWidth(boxText(box)), height: PART_HEIGHT });
   }
-  const handoffs = [...order.forward, ...order.back];
-  for (const [index, handoff] of handoffs.entries()) {
+  for (const [index, handoff] of order.forward.entries()) {
     graph.setEdge(handoff.from, handoff.to, { width: 0, height: 0 }, String(index));
   }
   layout(graph);
@@ -135,24 +201,23 @@ function wiredBlock(input: WiredInput): Block {
       height: node.height,
     };
   });
-  const wires = handoffs.map((handoff, index) => {
+  const forward = order.forward.map((handoff, index) => {
     const edge = graph.edge({ v: handoff.from, w: handoff.to, name: String(index) });
-    const back = index >= order.forward.length;
-    const target = order.numbered.indexOf(handoff.to) + 1;
-    const backText = `back to ${target}: ${handoff.event}`;
-    return wireOf({
-      handoff,
-      text: back ? backText : handoff.event,
-      back,
-      points: edge.points,
-    });
+    return wireOf({ handoff, text: handoff.event, back: false, points: edge.points });
   });
-  const blockHeight = graph.graph().height ?? 0;
+  const back = backWires({ placed, handoffs: order.back, numbered: order.numbered });
+  const lanesBottom =
+    back.length === 0
+      ? 0
+      : Math.max(...placed.map((box) => box.y + box.height / 2)) +
+        BACK_LANE_GAP +
+        (back.length - 1) * BACK_LANE_STEP +
+        BOARD_MARGIN;
   return {
     placed,
-    wires,
+    wires: [...forward, ...back],
     width: graph.graph().width ?? 0,
-    height: blockHeight,
+    height: Math.max(graph.graph().height ?? 0, lanesBottom),
   };
 }
 
