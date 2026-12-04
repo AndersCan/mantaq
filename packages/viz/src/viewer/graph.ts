@@ -714,12 +714,15 @@ function arrowGroup(doc: Document, arrow: FlowArrow): SVGElement {
   );
 }
 
-export function renderBoard(
-  doc: Document,
-  machine: VizMachine,
-  context: { width: number; open: (part: string) => void },
-): SVGSVGElement {
-  const board = placeFlow(flowOrder(flowOfBoard(machine)), { width: context.width });
+export interface BoardOptions {
+  machine: VizMachine;
+  width: number;
+  open: (part: string) => void;
+}
+
+export function renderBoard(doc: Document, options: BoardOptions): SVGSVGElement {
+  const { machine } = options;
+  const board = placeFlow(flowOrder(flowOfBoard(machine)), { width: options.width });
   const partOfName = new Map(partsOf(machine).map((part) => [partName(machine, part), part]));
   const wires = board.arrows.map((arrow) => arrowGroup(doc, arrow));
   const boxes = board.boxes.map((box) => {
@@ -745,7 +748,7 @@ export function renderBoard(
         svg(doc, "text", { x: box.x, y: box.y + 4, "text-anchor": "middle" }, [box.text]),
       ],
     );
-    activatable(group, () => context.open(part));
+    activatable(group, () => options.open(part));
     return group;
   });
   return svg(

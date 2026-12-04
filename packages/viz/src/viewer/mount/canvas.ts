@@ -169,7 +169,7 @@ export function canvasOf(options: CanvasOptions): Canvas {
     drawnUnits = canvasUnits();
     const focus = options.focus();
     if (focus.canvas === "board") {
-      return [renderBoard(doc, focus.machine, { width: drawnUnits, open })];
+      return [renderBoard(doc, { machine: focus.machine, width: drawnUnits, open })];
     }
     const graph = renderGraph(doc, focus.drawn, {
       ...options.callbacks(),
