@@ -60,3 +60,16 @@ test("designing.md timer template: asking again restarts the wait", () => {
     done: actor.snapshot().done,
   }).toEqual({ matches: true, done: undefined });
 });
+
+test("designing.md timer template: asking again while already waiting leaves the wait running", () => {
+  const clock = VirtualClock();
+  const actor = timedInvite.create({ clock });
+  clock.advance(400_000);
+  actor.send(askAgain.create());
+  expect(matches(actor, "waitingForAnswer")).toBe(true);
+  clock.advance(500_000);
+  expect({
+    matches: matches(actor, "answerTimedOut"),
+    done: actor.snapshot().done,
+  }).toEqual({ matches: true, done: undefined });
+});
