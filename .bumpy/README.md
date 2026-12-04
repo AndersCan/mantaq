@@ -44,7 +44,7 @@ pnpm bumpy generate
 
 ### Empty bump files
 
-For PRs that intentionally don't need a release (docs, CI, etc.):
+For PRs that change a published package but intentionally release nothing:
 
 ```bash
 pnpm bumpy add --empty --name "docs-update"

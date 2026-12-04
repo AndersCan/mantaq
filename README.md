@@ -130,7 +130,7 @@ with SLSA provenance (`.github/workflows/release.yml`).
    `bumpy ci check` step fails with "No bump files found in this PR".
    Expected. Add an empty bump to satisfy it:
    `vp exec bumpy add --empty --name "version-packages-v0-3-0"` (use the
-   new version number). Same applies to docs-only PRs with no releases.
+   new version number).
 4. The publish job builds every package and publishes the versioned ones.
    Publishing uses npm trusted publishing (OIDC). No token secrets.
 
