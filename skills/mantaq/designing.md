@@ -72,33 +72,41 @@ Skip what is already there: `@mantaq/core` in package.json, `mantaqViz` in the v
    import { Actor, event, machine, state } from "@mantaq/core";
    import { withTimeout } from "@mantaq/sugar";
 
-   /** The invite was sent and nobody has answered. */
+   /** Placeholder, not decided: the invite was sent and nobody has answered. The 15 minutes run out into `answerTimedOut`, which can be asked again. */
    const waitingForAnswer = state("waitingForAnswer")();
-   /** Nobody answered in time. */
-   const expired = state("expired")().final();
+   /** Nobody answered in time. The invitee can be asked again. */
+   const answerTimedOut = state("answerTimedOut")();
    /** The 15 minutes ran out. */
    const waitedTooLong = event("WAITED_TOO_LONG")();
+   /** The person asks again. */
+   const askAgain = event("ASK_AGAIN")();
 
    export const timedInvite = machine("timedInvite", {
      create: ({ clock }) =>
        Actor({
          clock,
-         inputs: [],
+         inputs: [askAgain],
          internal: [waitedTooLong],
-         states: [waitingForAnswer, expired],
+         states: [waitingForAnswer, answerTimedOut],
          initial: waitingForAnswer,
          setup: (m) => {
            m.state(waitingForAnswer)
-             /** Nobody answered: the invite expires. */
+             /** Nobody answered: the invitee can be asked again. */
              .on(waitedTooLong, {
-               to: [expired],
-               handler: () => ({ state: expired }),
+               to: [answerTimedOut],
+               handler: () => ({ state: answerTimedOut }),
              })
              /** Gives the invitee 15 minutes. */
              .effect({
                name: "answerDeadline",
                sends: [waitedTooLong],
                fn: (input) => withTimeout(900_000, { input, event: () => waitedTooLong.create() }),
+             });
+           m.state(answerTimedOut)
+             /** Asked again: the wait starts over. */
+             .on(askAgain, {
+               to: [waitingForAnswer],
+               handler: () => ({ state: waitingForAnswer }),
              });
          },
        }),
