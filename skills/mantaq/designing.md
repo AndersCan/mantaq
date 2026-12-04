@@ -74,7 +74,7 @@ Skip what is already there: `@mantaq/core` in package.json, `mantaqViz` in the v
 
    /** Placeholder, not decided: the invite was sent and nobody has answered. The 15 minutes run out into `answerTimedOut`, which can be asked again, or the journey ends there. */
    const waitingForAnswer = state("waitingForAnswer")();
-   /** Nobody answered in time. Placeholder: the invitee can be asked again, if that is the decided outcome. */
+   /** Nobody answered in time. Placeholder, not decided: the invitee can be asked again, or the journey ends there. */
    const answerTimedOut = state("answerTimedOut")();
    /** The 15 minutes ran out. */
    const waitedTooLong = event("WAITED_TOO_LONG")();
