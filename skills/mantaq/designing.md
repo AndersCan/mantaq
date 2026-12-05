@@ -85,7 +85,7 @@ Skip what is already there: `@mantaq/core` in package.json, `mantaqViz` in the v
    /** The person closes the invite. */
    const giveUp = event("GIVE_UP")();
 
-   /** Placeholder, not decided: no final state yet. Each timeout asks again, so this actor is reused for every ask and stays non-final. */
+   /** Placeholder, not decided: each timeout can ask again, so this actor is reused for every ask. Closing the invite ends it in `inviteClosed`, the only final state. */
    export const timedInvite = machine("timedInvite", {
      create: ({ clock }) =>
        Actor({
