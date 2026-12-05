@@ -95,7 +95,7 @@ Skip what is already there: `@mantaq/core` in package.json, `mantaqViz` in the v
          initial: waitingForAnswer,
          setup: (m) => {
            m.state(waitingForAnswer)
-             /** Placeholder, not decided: nobody answered, so the invitee can be asked again, or the journey ends. */
+             /** Placeholder, not decided: nobody answered, so the invitee can be asked again, or the person closes the invite. */
              .on(waitedTooLong, {
                to: [answerTimedOut],
                handler: () => ({ state: answerTimedOut }),
