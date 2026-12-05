@@ -80,7 +80,7 @@ Skip what is already there: `@mantaq/core` in package.json, `mantaqViz` in the v
    const inviteClosed = state("inviteClosed")().final();
    /** Placeholder, not decided: the wait ran out, after 15 minutes for now. */
    const waitedTooLong = event("WAITED_TOO_LONG")();
-   /** Placeholder, not decided: the person asks again and the wait starts over, or the journey ends here instead. */
+   /** Placeholder, not decided: the person is asked again and the wait starts over. */
    const askAgain = event("ASK_AGAIN")();
    /** The person closes the invite. */
    const giveUp = event("GIVE_UP")();
