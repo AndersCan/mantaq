@@ -1,6 +1,6 @@
 # Testing Mantaq
 
-Deterministic tests with the VirtualClock + vitest (`npm install -D vitest`). Harness and coverage from `@mantaq/test` (`npm install @mantaq/test`) and `@mantaq/traversal`. Check exact signatures against the installed types.
+Deterministic tests with the VirtualClock + vitest (`npm install -D vitest`). Harness and coverage from `@mantaq/test` (`npm install @mantaq/test`), `@mantaq/traversal` and `@mantaq/inspect` (`npm install -D @mantaq/traversal @mantaq/inspect`). Check exact signatures against the installed types.
 
 ## Deterministic Tests (VirtualClock)
 
