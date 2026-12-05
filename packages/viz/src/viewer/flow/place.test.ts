@@ -4,9 +4,9 @@ import { expect, test } from "vite-plus/test";
 import type { Flow, FlowOrder } from "./flow.ts";
 import type { FlowArrow, FlowBox, FlowLayout } from "./place.ts";
 import { flowOfBoard, flowOrder } from "./flow.ts";
+import { placeFlow, strictlyBetween } from "./place.ts";
 import type { VizFuzzMessage, VizMachine } from "../../schema.ts";
 import { join } from "node:path";
-import { placeFlow, strictlyBetween } from "./place.ts";
 import { readFileSync } from "node:fs";
 import { textWidth } from "../layout.ts";
 
@@ -309,6 +309,24 @@ test("every point of every arrow has a finite place, back arrows on their lanes 
       expect(Number.isFinite(point.y)).toBe(true);
     }
   }
+});
+
+test("back arrows into one box take their entry by lane, not by source: the shallower lane enters higher", () => {
+  const names = ["a", "b", "c", "d", "e", "f", "g"].map(
+    (letter) => `station-${letter}-line-workflow`,
+  );
+  const handoffs = [];
+  for (let index = 0; index < names.length - 1; index++) {
+    handoffs.push({ from: names[index], to: names[index + 1], event: "next" });
+  }
+  handoffs.push({ from: names[4], to: names[0], event: "reset" });
+  handoffs.push({ from: names[2], to: names[0], event: "retry" });
+  const layout = placeFlow(orderOf({ machines: names, handoffs }), { width: CANVAS_632 });
+  const reset = layout.arrows.find((arrow) => arrow.text === "back to 1: reset");
+  const retry = layout.arrows.find((arrow) => arrow.text === "back to 1: retry");
+  // The reset arrow runs its lane above the retry arrow's, so it must also enter the box above.
+  expect(reset?.points[3]?.y).toBeLessThan(retry?.points[3]?.y ?? Number.NaN);
+  expect(reset?.points.at(-2)?.y).toBeLessThan(retry?.points.at(-2)?.y ?? Number.NaN);
 });
 
 test("a value counts as strictly between two ends only clear of each end by EDGE", () => {
