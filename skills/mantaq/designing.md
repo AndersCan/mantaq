@@ -72,23 +72,27 @@ Skip what is already there: `@mantaq/core` in package.json, `mantaqViz` in the v
    import { Actor, event, machine, state } from "@mantaq/core";
    import { withTimeout } from "@mantaq/sugar";
 
-   /** Placeholder, not decided: the invite was sent and nobody has answered. The 15 minutes run out into `answerTimedOut`, which can be asked again. */
+   /** Placeholder, not decided: the invite was sent and nobody has answered. The 15 minutes run out into `answerTimedOut`, which the person can ask again or close into `inviteClosed`, which ends the journey. */
    const waitingForAnswer = state("waitingForAnswer")();
-   /** Placeholder, not decided: nobody answered in time, so the invitee can be asked again. */
+   /** Placeholder, not decided: nobody answered in time, so the invitee can be asked again, or the person closes the invite. */
    const answerTimedOut = state("answerTimedOut")();
+   /** Placeholder, not decided: the person closed the invite. The journey ends. */
+   const inviteClosed = state("inviteClosed")().final();
    /** Placeholder, not decided: the wait ran out, after 15 minutes for now. */
    const waitedTooLong = event("WAITED_TOO_LONG")();
    /** Placeholder, not decided: the person asks again and the wait starts over, or the journey ends here instead. */
    const askAgain = event("ASK_AGAIN")();
+   /** The person closes the invite. */
+   const giveUp = event("GIVE_UP")();
 
    /** Placeholder, not decided: no final state yet. Each timeout asks again, so this actor is reused for every ask and stays non-final. */
    export const timedInvite = machine("timedInvite", {
      create: ({ clock }) =>
        Actor({
          clock,
-         inputs: [askAgain],
+         inputs: [askAgain, giveUp],
          internal: [waitedTooLong],
-         states: [waitingForAnswer, answerTimedOut],
+         states: [waitingForAnswer, answerTimedOut, inviteClosed],
          initial: waitingForAnswer,
          setup: (m) => {
            m.state(waitingForAnswer)
@@ -108,6 +112,11 @@ Skip what is already there: `@mantaq/core` in package.json, `mantaqViz` in the v
              .on(askAgain, {
                to: [waitingForAnswer],
                handler: () => ({ state: waitingForAnswer }),
+             })
+             /** Placeholder, not decided: the person closes the invite instead, and the journey ends. */
+             .on(giveUp, {
+               to: [inviteClosed],
+               handler: () => ({ state: inviteClosed }),
              });
          },
        }),
