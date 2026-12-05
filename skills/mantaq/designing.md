@@ -78,7 +78,7 @@ Skip what is already there: `@mantaq/core` in package.json, `mantaqViz` in the v
    const answerTimedOut = state("answerTimedOut")();
    /** Placeholder, not decided: the wait ran out, after 15 minutes for now. */
    const waitedTooLong = event("WAITED_TOO_LONG")();
-   /** The person asks again. */
+   /** Placeholder, not decided: the person asks again and the wait starts over, or the journey ends here instead. */
    const askAgain = event("ASK_AGAIN")();
 
    export const timedInvite = machine("timedInvite", {
