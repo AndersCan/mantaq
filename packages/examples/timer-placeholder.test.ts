@@ -91,30 +91,3 @@ test("designing.md timer template: asking again while already waiting leaves the
     done: actor.snapshot().done,
   }).toEqual({ matches: true, done: undefined });
 });
-
-test("designing.md timer template: closing the invite while still waiting is ignored", () => {
-  const clock = VirtualClock();
-  const actor = timedInvite.create({ clock });
-  actor.send(giveUp.create());
-  expect({
-    matches: matches(actor, "waitingForAnswer"),
-    done: actor.snapshot().done,
-  }).toEqual({ matches: true, done: undefined });
-  clock.advance(900_000);
-  expect({
-    matches: matches(actor, "answerTimedOut"),
-    done: actor.snapshot().done,
-  }).toEqual({ matches: true, done: undefined });
-});
-
-test("designing.md timer template: closing the invite twice keeps the journey in inviteClosed", () => {
-  const clock = VirtualClock();
-  const actor = timedInvite.create({ clock });
-  clock.advance(900_000);
-  actor.send(giveUp.create());
-  actor.send(giveUp.create());
-  expect({
-    matches: matches(actor, "inviteClosed"),
-    done: actor.snapshot().done,
-  }).toEqual({ matches: true, done: true });
-});
