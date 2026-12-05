@@ -96,7 +96,7 @@ Skip what is already there: `@mantaq/core` in package.json, `mantaqViz` in the v
                to: [answerTimedOut],
                handler: () => ({ state: answerTimedOut }),
              })
-             /** Gives the invitee 15 minutes. */
+             /** Placeholder, not decided: the invitee gets 15 minutes to answer. */
              .effect({
                name: "answerDeadline",
                sends: [waitedTooLong],
