@@ -72,15 +72,16 @@ Skip what is already there: `@mantaq/core` in package.json, `mantaqViz` in the v
    import { Actor, event, machine, state } from "@mantaq/core";
    import { withTimeout } from "@mantaq/sugar";
 
-   /** Placeholder, not decided: the invite was sent and nobody has answered. The 15 minutes run out into `answerTimedOut`, which can be asked again, or into an outcome that ends the journey. */
+   /** Placeholder, not decided: the invite was sent and nobody has answered. The 15 minutes run out into `answerTimedOut`, which can be asked again. */
    const waitingForAnswer = state("waitingForAnswer")();
-   /** Placeholder, not decided: nobody answered in time, so the invitee can be asked again, or the journey ends. */
+   /** Placeholder, not decided: nobody answered in time, so the invitee can be asked again. */
    const answerTimedOut = state("answerTimedOut")();
    /** Placeholder, not decided: the wait ran out, after 15 minutes for now. */
    const waitedTooLong = event("WAITED_TOO_LONG")();
    /** Placeholder, not decided: the person asks again and the wait starts over, or the journey ends here instead. */
    const askAgain = event("ASK_AGAIN")();
 
+   /** Placeholder, not decided: no final state yet. Each timeout asks again, so this actor is reused for every ask and stays non-final. */
    export const timedInvite = machine("timedInvite", {
      create: ({ clock }) =>
        Actor({
@@ -91,7 +92,7 @@ Skip what is already there: `@mantaq/core` in package.json, `mantaqViz` in the v
          initial: waitingForAnswer,
          setup: (m) => {
            m.state(waitingForAnswer)
-             /** Placeholder, not decided: nobody answered, so the invitee can be asked again, or the journey ends. */
+             /** Placeholder, not decided: nobody answered, so the invitee can be asked again. */
              .on(waitedTooLong, {
                to: [answerTimedOut],
                handler: () => ({ state: answerTimedOut }),
@@ -103,7 +104,7 @@ Skip what is already there: `@mantaq/core` in package.json, `mantaqViz` in the v
                fn: (input) => withTimeout(900_000, { input, event: () => waitedTooLong.create() }),
              });
            m.state(answerTimedOut)
-             /** Placeholder, not decided: the person is asked again and the wait starts over, or the journey ends here instead. */
+             /** Placeholder, not decided: the person is asked again and the wait starts over. */
              .on(askAgain, {
                to: [waitingForAnswer],
                handler: () => ({ state: waitingForAnswer }),
