@@ -68,6 +68,22 @@ test("designing.md timer template: asking again restarts the wait", () => {
   }).toEqual({ matches: true, done: undefined });
 });
 
+test("designing.md timer template: asking again while still waiting is ignored, the deadline stands", () => {
+  const clock = VirtualClock();
+  const actor = timedInvite.create({ clock });
+  clock.advance(400_000);
+  actor.send(askAgain.create());
+  expect({
+    matches: matches(actor, "waitingForAnswer"),
+    done: actor.snapshot().done,
+  }).toEqual({ matches: true, done: undefined });
+  clock.advance(500_000);
+  expect({
+    matches: matches(actor, "answerTimedOut"),
+    done: actor.snapshot().done,
+  }).toEqual({ matches: true, done: undefined });
+});
+
 test("designing.md timer template: closing the invite ends the journey in inviteClosed", () => {
   const clock = VirtualClock();
   const actor = timedInvite.create({ clock });
