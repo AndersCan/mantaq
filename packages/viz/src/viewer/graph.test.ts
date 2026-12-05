@@ -1,13 +1,15 @@
 // @vitest-environment happy-dom
 import * as shopMachines from "./groups/shop-machines.ts";
 import { describe, expect, test } from "vite-plus/test";
+import { flowOfBoard, flowOrder } from "./flow/flow.ts";
 import type { EnteredGroup, Selection } from "./graph.ts";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
-import type { VizMachine, VizState } from "../schema.ts";
+import type { VizFuzzMessage, VizMachine, VizState } from "../schema.ts";
 import { markExplore } from "./explore.ts";
-import { renderGraph } from "./graph.ts";
+import { renderBoard, renderGraph } from "./graph.ts";
 import { foldGroups } from "./groups/fold-groups.ts";
+import { placeFlow } from "./flow/place.ts";
 import { groupMachine } from "./groups/group-machine.ts";
 import { ARROW_SIZE } from "./geometry.ts";
 import { HELP_SLOT, LOCK_SLOT, placeMachine, textWidth } from "./layout.ts";
@@ -556,5 +558,65 @@ describe("group node styles", () => {
     root.remove();
     style.remove();
     expect(shown).toBe("11px");
+  });
+});
+
+/** Six long machines in a chain, with a retry from station 4 to 2 and from station 6 to 3. */
+function crossingBoard(): VizMachine {
+  const whole: VizMachine = JSON.parse(
+    readFileSync(join(import.meta.dirname, "reference", "justus-whole-app.json"), "utf8"),
+  );
+  if (whole.fuzz === null) throw new Error("reference is fuzzed");
+  const names: string[] = [];
+  for (let index = 1; index <= 6; index++) {
+    const number = String(index).padStart(2, "0");
+    names.push(`station-${number}-line-workflow`);
+  }
+  const messages: VizFuzzMessage[] = [];
+  for (let index = 0; index < names.length - 1; index++) {
+    messages.push({ from: names[index] ?? "", event: "next", to: names[index + 1] ?? "" });
+  }
+  messages.push({ from: names[3] ?? "", event: "retry", to: names[1] ?? "" });
+  messages.push({ from: names[5] ?? "", event: "retry", to: names[2] ?? "" });
+  return { ...whole, id: "line", actors: names, fuzz: { ...whole.fuzz, messages } };
+}
+
+describe("the flow board's halos", () => {
+  test("a forward arrow that a back arrow crosses gets a halo just before its path, and no other does", () => {
+    const board = crossingBoard();
+    const svg = renderBoard(document, { machine: board, width: 702.2222, open: () => undefined });
+    const groups = [...svg.querySelectorAll("g.message")];
+    const haloed: string[] = [];
+    const order: boolean[] = [];
+    for (const group of groups) {
+      const children = [...group.children];
+      const halo = children.findIndex((child) => child.classList.contains("halo"));
+      const path = children.findIndex(
+        (child) => child.tagName === "path" && !child.classList.contains("halo"),
+      );
+      if (halo >= 0) haloed.push(group.getAttribute("data-event") ?? "");
+      order.push(halo < 0 || halo < path);
+    }
+    const layout = placeFlow(flowOrder(flowOfBoard(board)), { width: 702.2222 });
+    const crossed: string[] = [];
+    for (const arrow of layout.arrows) {
+      if (!arrow.back && arrow.crossings.length > 0) crossed.push(arrow.handoff.event);
+    }
+    expect({ haloed, halosFirst: order.every(Boolean) }).toEqual({
+      haloed: crossed,
+      halosFirst: true,
+    });
+  });
+
+  test("back arrows are drawn before forward ones, so a forward arrow lies over the back arrow it crosses", () => {
+    const svg = renderBoard(document, {
+      machine: crossingBoard(),
+      width: 702.2222,
+      open: () => undefined,
+    });
+    const backs = [...svg.querySelectorAll("g.message")].map((group) =>
+      group.hasAttribute("data-back"),
+    );
+    expect(backs).toEqual([true, true, false, false, false, false, false]);
   });
 });

@@ -440,18 +440,100 @@ test("a branch and a join number in document order and stay clear", () => {
   ]);
 });
 
-test("two arrows into one box meet at its entry, so a join draws one arrowhead", () => {
-  const merging = orderOf({
-    machines: ["a", "b", "c"],
-    handoffs: [
-      { from: "a", to: "c", event: "left-event" },
-      { from: "b", to: "c", event: "right-event" },
-    ],
+const merging = orderOf({
+  machines: ["a", "b", "c"],
+  handoffs: [
+    { from: "a", to: "c", event: "left-event" },
+    { from: "b", to: "c", event: "right-event" },
+  ],
+});
+
+/** Six long machines in a chain, with hand-backs: station 4 retries station 2, station 6 station 3. */
+function chainWithBacks(count: number, backs: Array<[number, number]>): FlowOrder {
+  const names = Array.from({ length: count }, (_, index) => {
+    const number = String(index + 1).padStart(2, "0");
+    return `station-${number}-line-workflow`;
   });
+  const handoffs = [];
+  for (let index = 0; index < names.length - 1; index++) {
+    handoffs.push({ from: names[index], to: names[index + 1], event: "next" });
+  }
+  for (const [from, target] of backs) {
+    handoffs.push({ from: names[from - 1], to: names[target - 1], event: "retry" });
+  }
+  return orderOf({ machines: names, handoffs });
+}
+
+test("two arrows into one box enter at their own points: the straight one above the dropped one", () => {
   const layout = placeFlow(merging, { width: CANVAS_632 });
   expectClear(layout);
-  const [left, right] = layout.arrows;
-  expect(left?.points.at(-1)).toEqual(right?.points.at(-1));
+  const target = rectOf(boxNamed({ layout, name: "c" }));
+  const ends = layout.arrows.map((arrow) => arrow.points.at(-1));
+  expect(ends).toEqual([
+    { x: target.left, y: target.top + (BOX_HEIGHT * 2) / 3 },
+    { x: target.left, y: target.top + BOX_HEIGHT / 3 },
+  ]);
+});
+
+/** The segment pairs of two arrows that run along each other for a length, and that cross at a right angle. */
+function clashesOf(first: FlowArrow, second: FlowArrow): { shared: number; crossed: number } {
+  let shared = 0;
+  let crossed = 0;
+  for (const segment of segmentsOf(first)) {
+    for (const other of segmentsOf(second)) {
+      if (!meets(segment, other)) continue;
+      const sameWay = (segment.from.y === segment.to.y) === (other.from.y === other.to.y);
+      if (sameWay) shared++;
+      else crossed++;
+    }
+  }
+  return { shared, crossed };
+}
+
+test("arrows from different machines share no run, and a forward arrow crosses only back ones, listed", () => {
+  for (const order of [
+    merging,
+    chainOf(10),
+    chainWithBacks(6, [
+      [4, 2],
+      [6, 3],
+    ]),
+  ]) {
+    for (const width of [CANVAS_632, CANVAS_1280]) {
+      const layout = placeFlow(order, { width });
+      expectClear(layout);
+      for (const arrow of layout.arrows) {
+        let listed = 0;
+        for (const other of layout.arrows) {
+          if (other === arrow) continue;
+          const { shared, crossed } = clashesOf(arrow, other);
+          const sameSource = arrow.handoff.from === other.handoff.from;
+          expect(sameSource ? 0 : shared).toBe(0);
+          const bothForward = !arrow.back && !other.back;
+          expect(bothForward ? crossed : 0).toBe(0);
+          if (arrow.back !== other.back) listed += crossed;
+        }
+        expect(arrow.crossings.length).toBe(listed);
+      }
+    }
+  }
+});
+
+test("two back arrows into one box enter in lane order: the shallower lane higher", () => {
+  const twoBacks = orderOf({
+    machines: ["a", "b", "c", "d"],
+    handoffs: [
+      { from: "a", to: "b", event: "next" },
+      { from: "b", to: "c", event: "next" },
+      { from: "c", to: "d", event: "next" },
+      { from: "d", to: "b", event: "reset" },
+      { from: "c", to: "b", event: "retry" },
+    ],
+  });
+  const layout = placeFlow(twoBacks, { width: CANVAS_1280 });
+  const retry = layout.arrows.find((arrow) => arrow.text === "back to 2: retry");
+  const reset = layout.arrows.find((arrow) => arrow.text === "back to 2: reset");
+  expect(retry?.points.at(-1)?.y).toBeLessThan(reset?.points.at(-1)?.y ?? Number.NaN);
 });
 
 test("a pure cycle numbers from its first machine and draws its last handoff back", () => {
@@ -601,10 +683,10 @@ test("the checkout board reads its order in each box and its handoffs in each ar
       "Machine checkout.",
     ],
     arrows: [
+      "Back handoff: payment to cart on declined",
       "Handoff: cart to payment on checkedOut",
       "Handoff: payment to packing on paid",
       "Handoff: packing to shipping on packed",
-      "Back handoff: payment to cart on declined",
     ],
   });
 });
@@ -639,10 +721,10 @@ test("the checkout board draws numbered boxes, labelled arrows and the decline d
   expect(drawn).toEqual({
     boxes: ["1 cart", "2 payment", "3 packing", "4 shipping", "checkout"],
     arrows: [
+      ["declined", true],
       ["checkedOut", false],
       ["paid", false],
       ["packed", false],
-      ["declined", true],
     ],
     declined: ["4 3", "back to 1: declined"],
   });
