@@ -81,6 +81,7 @@ Skip what is already there: `@mantaq/core` in package.json, `mantaqViz` in the v
    /** The person asks again. */
    const askAgain = event("ASK_AGAIN")();
 
+   /** Placeholder, not decided: no final state yet. Each timeout asks again, so this actor is reused for every ask and stays non-final. */
    export const timedInvite = machine("timedInvite", {
      create: ({ clock }) =>
        Actor({
