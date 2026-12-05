@@ -6,8 +6,6 @@
   --muted: #6b6b70;
   --line: #000000;
   --state-bg: #ffffff;
-  /* The canvas colour: a halo under a forward arrow that a back arrow crosses. */
-  ---canvas: #ffffff;
   --state-border: #000000;
   --region-bg: #f2f2f2;
   --grid: #d9d9d9;
@@ -68,7 +66,6 @@
 @media (prefers-color-scheme: dark) {
   .viz {
     --bg: #000000;
-    ---canvas: #000000;
     --fg: #ffffff;
     --muted: #9a9aa3;
     --line: #ffffff;
@@ -339,7 +336,7 @@
 
 .viz .board .halo {
   fill: none;
-  stroke: var(---canvas);
+  stroke: Canvas;
   stroke-width: 6;
   stroke-dasharray: none;
   stroke-linecap: butt;

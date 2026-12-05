@@ -447,7 +447,7 @@ interface BetweenInput {
 }
 
 /** Whether a value lies strictly between two ends, clear of each end by EDGE. */
-function strictlyBetween(input: BetweenInput): boolean {
+export function strictlyBetween(input: BetweenInput): boolean {
   const { value, low, high } = input;
   return value > Math.min(low, high) + EDGE && value < Math.max(low, high) - EDGE;
 }

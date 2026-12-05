@@ -6,7 +6,7 @@ import type { FlowArrow, FlowBox, FlowLayout } from "./place.ts";
 import { flowOfBoard, flowOrder } from "./flow.ts";
 import type { VizFuzzMessage, VizMachine } from "../../schema.ts";
 import { join } from "node:path";
-import { placeFlow } from "./place.ts";
+import { placeFlow, strictlyBetween } from "./place.ts";
 import { readFileSync } from "node:fs";
 import { textWidth } from "../layout.ts";
 
@@ -293,6 +293,32 @@ test("the checkout flow wraps into two rows of two at 632 px, numbered, with the
 test("straight arrows have two points, and every other arrow takes a channel or a lane", () => {
   const layout = placeFlow(checkout, { width: CANVAS_632 });
   expect(layout.arrows.map((arrow) => arrow.points.length)).toEqual([2, 5, 2, 7]);
+});
+
+test("every point of every arrow has a finite place, back arrows on their lanes included", () => {
+  const layout = placeFlow(
+    chainWithBacks(6, [
+      [4, 2],
+      [6, 3],
+    ]),
+    { width: CANVAS_632 },
+  );
+  for (const arrow of layout.arrows) {
+    for (const point of arrow.points) {
+      expect(Number.isFinite(point.x)).toBe(true);
+      expect(Number.isFinite(point.y)).toBe(true);
+    }
+  }
+});
+
+test("a value counts as strictly between two ends only clear of each end by EDGE", () => {
+  expect(strictlyBetween({ value: 5, low: 0, high: 10 })).toBe(true);
+  expect(strictlyBetween({ value: 10 - EDGE - 0.01, low: 0, high: 10 })).toBe(true);
+  expect(strictlyBetween({ value: 0 + EDGE, low: 0, high: 10 })).toBe(false);
+  expect(strictlyBetween({ value: 10 - EDGE, low: 0, high: 10 })).toBe(false);
+  expect(strictlyBetween({ value: 0 + EDGE + 0.01, low: 0, high: 10 })).toBe(true);
+  expect(strictlyBetween({ value: EDGE, low: 10, high: 0 })).toBe(false);
+  expect(strictlyBetween({ value: 10 - EDGE, low: 10, high: 0 })).toBe(false);
 });
 
 test("each label sits beside its own line: above a straight run, above its channel, above its lane", () => {
