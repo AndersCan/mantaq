@@ -336,10 +336,8 @@
 
 .viz .board .halo {
   fill: none;
-  stroke: Canvas;
+  stroke: var(--bg);
   stroke-width: 6;
-  stroke-dasharray: none;
-  stroke-linecap: butt;
 }
 
 .viz .worker-row {

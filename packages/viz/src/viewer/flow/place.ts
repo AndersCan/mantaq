@@ -202,18 +202,24 @@ interface Slot {
   vx: number;
 }
 
-interface LineInput {
-  plan: Plan;
-  layout: Layout;
+/** The y of an arrow's channel run and of its lane run, and the y its run leaves its source on. */
+interface Line {
+  lineY: number;
+  laneY: number;
+  /** The source's middle when straight, its lane when back, else its channel line. */
+  runY: number;
 }
 
-/** The y of the run an arrow leaves its source on: its channel line, its source's middle when straight, its lane when back. */
-function lineOf(input: LineInput): number {
-  const { plan, layout } = input;
-  const from = layout.spots[plan.from];
-  if (plan.back) return layout.lanesTop + CHANNEL_TOP + LEVEL_STEP * plan.lane;
-  if (plan.straight) return from.midY;
-  return from.bottom + CHANNEL_TOP + LEVEL_STEP * plan.level;
+function linesOf(input: ArrowsInput): Line[] {
+  return input.plans.map((plan) => {
+    const from = input.layout.spots[plan.from];
+    const lineY = from.bottom + CHANNEL_TOP + LEVEL_STEP * plan.level;
+    const laneY = input.layout.lanesTop + CHANNEL_TOP + LEVEL_STEP * plan.lane;
+    let runY = lineY;
+    if (plan.straight) runY = from.midY;
+    else if (plan.back) runY = laneY;
+    return { lineY, laneY, runY };
+  });
 }
 
 /**
@@ -221,8 +227,12 @@ function lineOf(input: LineInput): number {
  * run leaves higher enters higher, so a run coming up from below never crosses a straight run
  * into the same box. A forward arrow that enters higher runs its gutter further left.
  */
-function slotsOf(input: ArrowsInput): Slot[] {
-  const { plans, layout } = input;
+interface SlotsInput extends ArrowsInput {
+  lines: Line[];
+}
+
+function slotsOf(input: SlotsInput): Slot[] {
+  const { plans, layout, lines } = input;
   const incoming = new Map<number, number[]>();
   for (const [index, plan] of plans.entries()) {
     incoming.set(plan.target, [...(incoming.get(plan.target) ?? []), index]);
@@ -233,8 +243,7 @@ function slotsOf(input: ArrowsInput): Slot[] {
     const count = indexes.length;
     const byLine = [...indexes].sort(
       (first, second) =>
-        lineOf({ plan: plans[first], layout }) - lineOf({ plan: plans[second], layout }) ||
-        plans[first].from - plans[second].from,
+        lines[first].runY - lines[second].runY || plans[first].from - plans[second].from,
     );
     for (const [slot, index] of byLine.entries()) {
       slots[index].entryY = spot.top + (BOX_HEIGHT * (slot + 1)) / (count + 1);
@@ -394,12 +403,12 @@ function boxesOf(input: BoxesInput): FlowBox[] {
 }
 
 function arrowsOf(input: ArrowsInput): FlowArrow[] {
-  const slots = slotsOf(input);
+  const lines = linesOf(input);
+  const slots = slotsOf({ ...input, lines });
   return input.plans.map((plan, index) => {
     const from = input.layout.spots[plan.from];
     const target = input.layout.spots[plan.target];
-    const lineY = from.bottom + CHANNEL_TOP + LEVEL_STEP * plan.level;
-    const laneY = input.layout.lanesTop + CHANNEL_TOP + LEVEL_STEP * plan.lane;
+    const { lineY, laneY } = lines[index];
     const number = input.numbered.indexOf(plan.handoff.to) + 1;
     const text = plan.back ? `back to ${number}: ${plan.handoff.event}` : plan.handoff.event;
     // Back lanes nest: a deeper lane runs further out on both sides, so no two of their runs cross.

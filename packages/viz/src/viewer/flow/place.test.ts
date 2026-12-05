@@ -11,6 +11,8 @@ import { readFileSync } from "node:fs";
 import { textWidth } from "../layout.ts";
 
 const EDGE = 0.5;
+/** The gutter step between arrows entering one box, in board units (`LANE_STEP` in place.ts). */
+const LANE_STEP = 8;
 const CANVAS_632 = 632 / BOARD_PX_PER_UNIT;
 const CANVAS_1280 = 1280 / BOARD_PX_PER_UNIT;
 const whole: VizMachine = JSON.parse(
@@ -560,6 +562,44 @@ test("arrows from different machines share no run, and a forward arrow crosses o
         expect(arrow.crossings.length).toBe(listed);
       }
     }
+  }
+});
+
+test("back arrows crossing back arrows stay at today's counts: ten-chain 632 px, six-chain 632 and 1280 px", () => {
+  const backs: Array<[number, number]> = [
+    [4, 2],
+    [6, 3],
+  ];
+  const cases: Array<[FlowOrder, number, number]> = [
+    [chainOf(10), CANVAS_632, 1],
+    [chainWithBacks(6, backs), CANVAS_632, 2],
+    [chainWithBacks(6, backs), CANVAS_1280, 1],
+  ];
+  for (const [order, width, most] of cases) {
+    const { arrows } = placeFlow(order, { width });
+    let crossed = 0;
+    for (const [index, arrow] of arrows.entries()) {
+      for (const other of arrows.slice(index + 1)) {
+        if (arrow.back && other.back) crossed += clashesOf(arrow, other).crossed;
+      }
+    }
+    expect(crossed).toBeLessThanOrEqual(most);
+  }
+});
+
+test("a fan-in of twelve into one box keeps every gutter inside the box's left margin", () => {
+  const sources = Array.from({ length: 12 }, (_, index) => `src-${index}`);
+  const order = orderOf({
+    machines: [...sources, "sink"],
+    handoffs: sources.map((from) => ({ from, to: "sink", event: `${from}-done` })),
+  });
+  const { arrows } = placeFlow(order, { width: CANVAS_1280 });
+  const into = arrows.filter((arrow) => arrow.handoff.to === "sink" && !arrow.back);
+  expect(into.length).toBe(12);
+  for (const wire of into.filter((arrow) => arrow.points.length === 5)) {
+    const [, , , gutter, enter] = wire.points;
+    expect(gutter.x).toBeLessThan(enter.x);
+    expect(enter.x - gutter.x).toBeLessThanOrEqual(LANE_STEP * 12);
   }
 });
 
