@@ -1,7 +1,7 @@
 import { BOARD_PX_PER_UNIT, renderBoard } from "../graph.ts";
-import { html } from "../dom.ts";
 import type { VizDocument, VizOutputRoutes } from "../../schema.ts";
 import { flowOfDocument } from "./flow.ts";
+import { html } from "../dom.ts";
 
 /** Board width in units where the board has no size yet (not laid out). */
 const BOARD_UNITS_UNMEASURED = 800;
@@ -17,12 +17,16 @@ export interface FlowBoardOptions {
   focusMachine?: string;
 }
 
+/** The unmount of each root's board, so a second mount on the same root stops the first. */
+const unmountOf = new WeakMap<HTMLElement, () => void>();
+
 /**
  * Draws a flow board of every machine in `options.viz`, one box per machine, numbered in the order
  * the app hands output from one to the next. Returns the unmount, which stops the redraw on
  * width changes.
  */
 export function mountFlowBoard(root: HTMLElement, options: FlowBoardOptions): () => void {
+  unmountOf.get(root)?.();
   const doc = root.ownerDocument;
   const flow = flowOfDocument(options.viz.machines, options.routes ?? {});
   const canvas = html(doc, "div", { class: "canvas" });
@@ -66,5 +70,13 @@ export function mountFlowBoard(root: HTMLElement, options: FlowBoardOptions): ()
           if (unitsNow() !== drawnUnits) draw();
         });
   observer?.observe(canvas);
-  return () => observer?.disconnect();
+  const unmount = disconnectWith(observer);
+  unmountOf.set(root, unmount);
+  return unmount;
+}
+
+function disconnectWith(observer: ResizeObserver | undefined): () => void {
+  return function unmount(): void {
+    observer?.disconnect();
+  };
 }

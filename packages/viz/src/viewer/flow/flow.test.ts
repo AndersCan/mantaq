@@ -177,6 +177,25 @@ test("the same route listed twice is one handoff", () => {
   ]);
 });
 
+test("a machine's route to itself is dropped", () => {
+  const machines = ["cart", "payment"].map(machineNamed);
+  const routes: VizOutputRoutes = {
+    cart: { again: [{ to: "cart", event: "again", at: "cart.ts:4" }] },
+  };
+  expect(flowOfDocument(machines, routes).handoffs).toEqual([]);
+});
+
+test("a machine id listed twice is one machine, and its first listing keeps its place", () => {
+  const machines = ["cart", "payment", "cart"].map(machineNamed);
+  const routes: VizOutputRoutes = {
+    cart: { checkedOut: [{ to: "payment", event: "checkedOut", at: "cart.ts:4" }] },
+  };
+  expect(flowOfDocument(machines, routes)).toEqual({
+    machines: ["cart", "payment"],
+    handoffs: [{ from: "cart", to: "payment", event: "checkedOut" }],
+  });
+});
+
 test("no routes at all draws every machine apart, in document order", () => {
   const machines = ["b", "a"].map(machineNamed);
   expect(flowOrder(flowOfDocument(machines, {}))).toEqual({

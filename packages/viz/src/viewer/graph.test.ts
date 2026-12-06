@@ -581,6 +581,24 @@ function crossingBoard(): VizMachine {
   return { ...whole, id: "line", actors: names, fuzz: { ...whole.fuzz, messages } };
 }
 
+describe("the flow board's box names", () => {
+  test("a box names its own part and opens the part the caller maps it to", () => {
+    const board = crossingBoard();
+    const flow = flowOfBoard(board);
+    const opened: string[] = [];
+    const svg = renderBoard(document, {
+      flow,
+      width: 702.2222,
+      open: (name) => opened.push(name),
+      partKey: (name) => (name === board.id ? "" : `part-${name}`),
+    });
+    const box = svg.querySelector<SVGGElement>(`g.part[data-part="part-${flow.machines[1]}"]`);
+    expect(box).not.toBeNull();
+    box?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(opened).toEqual([flow.machines[1]]);
+  });
+});
+
 describe("the flow board's halos", () => {
   test("a forward arrow that a back arrow crosses gets a halo just before its path, and no other does", () => {
     const board = crossingBoard();
