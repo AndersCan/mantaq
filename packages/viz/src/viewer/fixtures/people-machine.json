@@ -1,0 +1,2999 @@
+[
+  {
+    "id": "people",
+    "initial": null,
+    "regions": [],
+    "maps": [],
+    "actors": [],
+    "states": [
+      {
+        "id": "couldNotLetViewerAddPhotos",
+        "label": "couldNotLetViewerAddPhotos",
+        "region": null,
+        "initial": false,
+        "final": false,
+        "effects": [],
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        },
+        "doc": "It could not be saved; the person stays a Viewer and the sheet says why."
+      },
+      {
+        "id": "couldNotMakeViewer",
+        "label": "couldNotMakeViewer",
+        "region": null,
+        "initial": false,
+        "final": false,
+        "effects": [],
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        },
+        "doc": "It could not be saved; the person stays a Collaborator and the sheet says why."
+      },
+      {
+        "id": "couldNotRemoveMember",
+        "label": "couldNotRemoveMember",
+        "region": null,
+        "initial": false,
+        "final": false,
+        "effects": [],
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        },
+        "doc": "Removing the member failed; the sheet stays open, says why, and the member stays in the album."
+      },
+      {
+        "id": "couldNotTakeBackInvite",
+        "label": "couldNotTakeBackInvite",
+        "region": null,
+        "initial": false,
+        "final": false,
+        "effects": [],
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        },
+        "doc": "The invite could not be taken back; the Invite card says why and the friend stays invited."
+      },
+      {
+        "id": "lettingViewerAddPhotos",
+        "label": "lettingViewerAddPhotos",
+        "region": null,
+        "initial": false,
+        "final": false,
+        "effects": [
+          {
+            "name": "lettingViewerAddPhotos",
+            "sends": ["VIEWER_CAN_ADD_PHOTOS", "LET_VIEWER_ADD_FAILED"]
+          }
+        ],
+        "coverage": null,
+        "tested": {
+          "hits": 1
+        },
+        "doc": "Saving that the Viewer can add photos; the buttons that change members wait."
+      },
+      {
+        "id": "makingViewer",
+        "label": "makingViewer",
+        "region": null,
+        "initial": false,
+        "final": false,
+        "effects": [
+          {
+            "name": "makingViewer",
+            "sends": ["MADE_VIEWER", "MAKE_VIEWER_FAILED"]
+          }
+        ],
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        },
+        "doc": "Saving that the Collaborator is a Viewer now; the sheet's buttons wait."
+      },
+      {
+        "id": "peopleSheetClosed",
+        "label": "peopleSheetClosed",
+        "region": null,
+        "initial": false,
+        "final": false,
+        "effects": [],
+        "coverage": null,
+        "tested": {
+          "hits": 3
+        },
+        "doc": "The People sheet is hidden."
+      },
+      {
+        "id": "puttingAskAway",
+        "label": "puttingAskAway",
+        "region": null,
+        "initial": false,
+        "final": false,
+        "effects": [
+          {
+            "name": "puttingAskAway",
+            "sends": ["ASK_PUT_AWAY_SAVED", "PUT_ASK_AWAY_FAILED"]
+          }
+        ],
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        },
+        "doc": "Saving that a Viewer's ask to add photos is put away; the buttons that change members wait."
+      },
+      {
+        "id": "removingMember",
+        "label": "removingMember",
+        "region": null,
+        "initial": false,
+        "final": false,
+        "effects": [
+          {
+            "name": "removingMember",
+            "sends": ["REMOVED", "REMOVE_FAILED"]
+          }
+        ],
+        "coverage": null,
+        "tested": {
+          "hits": 1
+        },
+        "doc": "The Admin has asked to remove someone and the sheet waits for that to finish."
+      },
+      {
+        "id": "showingPeople",
+        "label": "showingPeople",
+        "region": null,
+        "initial": false,
+        "final": false,
+        "effects": [],
+        "coverage": null,
+        "tested": {
+          "hits": 3
+        },
+        "doc": "The People sheet is showing the album's members and anyone waiting to join."
+      },
+      {
+        "id": "takingBackInvite",
+        "label": "takingBackInvite",
+        "region": null,
+        "initial": false,
+        "final": false,
+        "effects": [
+          {
+            "name": "takingBackInvite",
+            "sends": ["INVITE_TAKEN_BACK", "TAKE_BACK_FAILED"]
+          }
+        ],
+        "coverage": null,
+        "tested": {
+          "hits": 1
+        },
+        "doc": "Taking back a friend's invite; the Take back buttons wait."
+      }
+    ],
+    "events": [
+      {
+        "id": "ASK_PUT_AWAY_SAVED",
+        "internal": true,
+        "doc": "The ask is put away, or it was already gone.",
+        "payload": [
+          {
+            "name": "gone",
+            "type": "boolean",
+            "optional": false,
+            "doc": null,
+            "input": "choice",
+            "choices": [false, true],
+            "sample": false
+          }
+        ]
+      },
+      {
+        "id": "CLOSE",
+        "internal": false,
+        "doc": "The person closes the People sheet.",
+        "payload": null
+      },
+      {
+        "id": "INVITE_TAKEN_BACK",
+        "internal": true,
+        "doc": "The invite is gone from the friend's side, or was already.",
+        "payload": [
+          {
+            "name": "gone",
+            "type": "boolean",
+            "optional": false,
+            "doc": null,
+            "input": "choice",
+            "choices": [false, true],
+            "sample": false
+          }
+        ]
+      },
+      {
+        "id": "LET_VIEWER_ADD_FAILED",
+        "internal": true,
+        "doc": "The Viewer could not be let add photos.",
+        "payload": [
+          {
+            "name": "message",
+            "type": "string",
+            "optional": false,
+            "doc": null,
+            "input": "text",
+            "choices": [],
+            "sample": "sample"
+          }
+        ]
+      },
+      {
+        "id": "LET_VIEWER_ADD_PHOTOS",
+        "internal": false,
+        "doc": "The Admin lets a Viewer add photos.",
+        "payload": [
+          {
+            "name": "folderId",
+            "type": "string",
+            "optional": false,
+            "doc": null,
+            "input": "text",
+            "choices": [],
+            "sample": "sample"
+          },
+          {
+            "name": "memberKey",
+            "type": "string",
+            "optional": false,
+            "doc": null,
+            "input": "text",
+            "choices": [],
+            "sample": "sample"
+          },
+          {
+            "name": "name",
+            "type": "string",
+            "optional": true,
+            "doc": null,
+            "input": "text",
+            "choices": [],
+            "sample": "sample"
+          }
+        ]
+      },
+      {
+        "id": "MADE_VIEWER",
+        "internal": true,
+        "doc": "The Collaborator is a Viewer now.",
+        "payload": null
+      },
+      {
+        "id": "MAKE_VIEWER",
+        "internal": false,
+        "doc": "The Admin makes a Collaborator a Viewer.",
+        "payload": [
+          {
+            "name": "folderId",
+            "type": "string",
+            "optional": false,
+            "doc": null,
+            "input": "text",
+            "choices": [],
+            "sample": "sample"
+          },
+          {
+            "name": "memberKey",
+            "type": "string",
+            "optional": false,
+            "doc": null,
+            "input": "text",
+            "choices": [],
+            "sample": "sample"
+          }
+        ]
+      },
+      {
+        "id": "MAKE_VIEWER_FAILED",
+        "internal": true,
+        "doc": "The Collaborator could not be made a Viewer.",
+        "payload": [
+          {
+            "name": "message",
+            "type": "string",
+            "optional": false,
+            "doc": null,
+            "input": "text",
+            "choices": [],
+            "sample": "sample"
+          }
+        ]
+      },
+      {
+        "id": "OPEN",
+        "internal": false,
+        "doc": "The person taps the people chip to see who is in the album.",
+        "payload": null
+      },
+      {
+        "id": "PUT_ASK_AWAY",
+        "internal": false,
+        "doc": "The Admin puts a Viewer's ask to add photos away. `askedAt` is the exact ask on screen.",
+        "payload": [
+          {
+            "name": "folderId",
+            "type": "string",
+            "optional": false,
+            "doc": null,
+            "input": "text",
+            "choices": [],
+            "sample": "sample"
+          },
+          {
+            "name": "memberKey",
+            "type": "string",
+            "optional": false,
+            "doc": null,
+            "input": "text",
+            "choices": [],
+            "sample": "sample"
+          },
+          {
+            "name": "askedAt",
+            "type": "number",
+            "optional": false,
+            "doc": null,
+            "input": "number",
+            "choices": [],
+            "sample": 1
+          },
+          {
+            "name": "name",
+            "type": "string",
+            "optional": false,
+            "doc": null,
+            "input": "text",
+            "choices": [],
+            "sample": "sample"
+          }
+        ]
+      },
+      {
+        "id": "PUT_ASK_AWAY_FAILED",
+        "internal": true,
+        "doc": "The ask could not be put away.",
+        "payload": [
+          {
+            "name": "message",
+            "type": "string",
+            "optional": false,
+            "doc": null,
+            "input": "text",
+            "choices": [],
+            "sample": "sample"
+          }
+        ]
+      },
+      {
+        "id": "REMOVED",
+        "internal": true,
+        "doc": "The member was taken out of the album.",
+        "payload": null
+      },
+      {
+        "id": "REMOVE_FAILED",
+        "internal": true,
+        "doc": "The member could not be removed.",
+        "payload": [
+          {
+            "name": "message",
+            "type": "string",
+            "optional": false,
+            "doc": null,
+            "input": "text",
+            "choices": [],
+            "sample": "sample"
+          }
+        ]
+      },
+      {
+        "id": "REMOVE_MEMBER",
+        "internal": false,
+        "doc": "The Admin chooses to remove a member from the album.",
+        "payload": [
+          {
+            "name": "folderId",
+            "type": "string",
+            "optional": false,
+            "doc": null,
+            "input": "text",
+            "choices": [],
+            "sample": "sample"
+          },
+          {
+            "name": "memberKey",
+            "type": "string",
+            "optional": false,
+            "doc": null,
+            "input": "text",
+            "choices": [],
+            "sample": "sample"
+          }
+        ]
+      },
+      {
+        "id": "SHOW_QR",
+        "internal": false,
+        "doc": "The person asks to see the invite QR code.",
+        "payload": null
+      },
+      {
+        "id": "TAKE_BACK_FAILED",
+        "internal": true,
+        "doc": "The invite could not be taken back.",
+        "payload": [
+          {
+            "name": "message",
+            "type": "string",
+            "optional": false,
+            "doc": null,
+            "input": "text",
+            "choices": [],
+            "sample": "sample"
+          }
+        ]
+      },
+      {
+        "id": "TAKE_BACK_INVITE",
+        "internal": false,
+        "doc": "The Admin takes back the invite sent to one friend.",
+        "payload": [
+          {
+            "name": "folderId",
+            "type": "string",
+            "optional": false,
+            "doc": null,
+            "input": "text",
+            "choices": [],
+            "sample": "sample"
+          },
+          {
+            "name": "identity",
+            "type": "string",
+            "optional": false,
+            "doc": null,
+            "input": "text",
+            "choices": [],
+            "sample": "sample"
+          },
+          {
+            "name": "name",
+            "type": "string",
+            "optional": false,
+            "doc": null,
+            "input": "text",
+            "choices": [],
+            "sample": "sample"
+          }
+        ]
+      },
+      {
+        "id": "VIEWER_CAN_ADD_PHOTOS",
+        "internal": true,
+        "doc": "The Viewer can add photos now.",
+        "payload": null
+      }
+    ],
+    "outputs": [
+      "ALBUM_PAGE_LET_FAILED",
+      "ASK_NOT_PUT_AWAY",
+      "ASK_PUT_AWAY",
+      "INVITE_WITHDRAWN",
+      "MEMBER_MADE_VIEWER",
+      "MEMBER_REMOVED",
+      "SHEET_OPENED",
+      "VIEWER_LET_ADD_PHOTOS"
+    ],
+    "partOutputs": {},
+    "context": [
+      {
+        "name": "pending",
+        "type": "{ folderId: string; memberKey: string; name?: string | undefined; closedSheet?: true | undefined; }",
+        "optional": false,
+        "doc": null,
+        "input": "json",
+        "choices": [],
+        "sample": {
+          "folderId": "sample",
+          "memberKey": "sample",
+          "name": "sample",
+          "closedSheet": true
+        }
+      },
+      {
+        "name": "error",
+        "type": "string",
+        "optional": false,
+        "doc": null,
+        "input": "text",
+        "choices": [],
+        "sample": "sample"
+      },
+      {
+        "name": "qrShown",
+        "type": "boolean",
+        "optional": false,
+        "doc": null,
+        "input": "choice",
+        "choices": [false, true],
+        "sample": false
+      }
+    ],
+    "edges": [
+      {
+        "id": "couldNotLetViewerAddPhotos-CLOSE-peopleSheetClosed",
+        "from": "couldNotLetViewerAddPhotos",
+        "event": "CLOSE",
+        "to": "peopleSheetClosed",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 279,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "peopleSheetClosed"
+              }
+            }
+          ],
+          "payloadReads": [],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "Closing the sheet hides it again.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "couldNotLetViewerAddPhotos-LET_VIEWER_ADD_PHOTOS-lettingViewerAddPhotos",
+        "from": "couldNotLetViewerAddPhotos",
+        "event": "LET_VIEWER_ADD_PHOTOS",
+        "to": "lettingViewerAddPhotos",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 302,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "lettingViewerAddPhotos"
+              }
+            }
+          ],
+          "payloadReads": ["*"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The Admin lets a Viewer add photos; the sheet shows that it is working.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "couldNotLetViewerAddPhotos-MAKE_VIEWER-makingViewer",
+        "from": "couldNotLetViewerAddPhotos",
+        "event": "MAKE_VIEWER",
+        "to": "makingViewer",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 310,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "makingViewer"
+              }
+            }
+          ],
+          "payloadReads": ["*"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The Admin makes a Collaborator a Viewer; the sheet shows that it is working.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "couldNotLetViewerAddPhotos-PUT_ASK_AWAY-puttingAskAway",
+        "from": "couldNotLetViewerAddPhotos",
+        "event": "PUT_ASK_AWAY",
+        "to": "puttingAskAway",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": [],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 318,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "unresolved",
+                "text": "puttingAskAway.create(e.payload)"
+              }
+            }
+          ],
+          "payloadReads": ["*", "folderId", "memberKey", "name"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The Admin puts a Viewer's ask away; the sheet stays open and shows that it is working.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "couldNotLetViewerAddPhotos-REMOVE_MEMBER-removingMember",
+        "from": "couldNotLetViewerAddPhotos",
+        "event": "REMOVE_MEMBER",
+        "to": "removingMember",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 294,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "removingMember"
+              }
+            }
+          ],
+          "payloadReads": ["*"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The Admin picks a member to remove; the sheet shows that it is working.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "couldNotLetViewerAddPhotos-SHOW_QR-stay",
+        "from": "couldNotLetViewerAddPhotos",
+        "event": "SHOW_QR",
+        "to": "couldNotLetViewerAddPhotos",
+        "kind": "stay",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 287,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "stay"
+              }
+            }
+          ],
+          "payloadReads": [],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The person asks for the invite QR code; it stays up until the sheet closes.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "couldNotMakeViewer-CLOSE-peopleSheetClosed",
+        "from": "couldNotMakeViewer",
+        "event": "CLOSE",
+        "to": "peopleSheetClosed",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 279,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "peopleSheetClosed"
+              }
+            }
+          ],
+          "payloadReads": [],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "Closing the sheet hides it again.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "couldNotMakeViewer-LET_VIEWER_ADD_PHOTOS-lettingViewerAddPhotos",
+        "from": "couldNotMakeViewer",
+        "event": "LET_VIEWER_ADD_PHOTOS",
+        "to": "lettingViewerAddPhotos",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 302,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "lettingViewerAddPhotos"
+              }
+            }
+          ],
+          "payloadReads": ["*"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The Admin lets a Viewer add photos; the sheet shows that it is working.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "couldNotMakeViewer-MAKE_VIEWER-makingViewer",
+        "from": "couldNotMakeViewer",
+        "event": "MAKE_VIEWER",
+        "to": "makingViewer",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 310,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "makingViewer"
+              }
+            }
+          ],
+          "payloadReads": ["*"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The Admin makes a Collaborator a Viewer; the sheet shows that it is working.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "couldNotMakeViewer-PUT_ASK_AWAY-puttingAskAway",
+        "from": "couldNotMakeViewer",
+        "event": "PUT_ASK_AWAY",
+        "to": "puttingAskAway",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": [],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 318,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "unresolved",
+                "text": "puttingAskAway.create(e.payload)"
+              }
+            }
+          ],
+          "payloadReads": ["*", "folderId", "memberKey", "name"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The Admin puts a Viewer's ask away; the sheet stays open and shows that it is working.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "couldNotMakeViewer-REMOVE_MEMBER-removingMember",
+        "from": "couldNotMakeViewer",
+        "event": "REMOVE_MEMBER",
+        "to": "removingMember",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 294,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "removingMember"
+              }
+            }
+          ],
+          "payloadReads": ["*"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The Admin picks a member to remove; the sheet shows that it is working.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "couldNotMakeViewer-SHOW_QR-stay",
+        "from": "couldNotMakeViewer",
+        "event": "SHOW_QR",
+        "to": "couldNotMakeViewer",
+        "kind": "stay",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 287,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "stay"
+              }
+            }
+          ],
+          "payloadReads": [],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The person asks for the invite QR code; it stays up until the sheet closes.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "couldNotRemoveMember-CLOSE-peopleSheetClosed",
+        "from": "couldNotRemoveMember",
+        "event": "CLOSE",
+        "to": "peopleSheetClosed",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 279,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "peopleSheetClosed"
+              }
+            }
+          ],
+          "payloadReads": [],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "Closing the sheet hides it again.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "couldNotRemoveMember-LET_VIEWER_ADD_PHOTOS-lettingViewerAddPhotos",
+        "from": "couldNotRemoveMember",
+        "event": "LET_VIEWER_ADD_PHOTOS",
+        "to": "lettingViewerAddPhotos",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 302,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "lettingViewerAddPhotos"
+              }
+            }
+          ],
+          "payloadReads": ["*"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The Admin lets a Viewer add photos; the sheet shows that it is working.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "couldNotRemoveMember-MAKE_VIEWER-makingViewer",
+        "from": "couldNotRemoveMember",
+        "event": "MAKE_VIEWER",
+        "to": "makingViewer",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 310,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "makingViewer"
+              }
+            }
+          ],
+          "payloadReads": ["*"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The Admin makes a Collaborator a Viewer; the sheet shows that it is working.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "couldNotRemoveMember-PUT_ASK_AWAY-puttingAskAway",
+        "from": "couldNotRemoveMember",
+        "event": "PUT_ASK_AWAY",
+        "to": "puttingAskAway",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": [],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 318,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "unresolved",
+                "text": "puttingAskAway.create(e.payload)"
+              }
+            }
+          ],
+          "payloadReads": ["*", "folderId", "memberKey", "name"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The Admin puts a Viewer's ask away; the sheet stays open and shows that it is working.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "couldNotRemoveMember-REMOVE_MEMBER-removingMember",
+        "from": "couldNotRemoveMember",
+        "event": "REMOVE_MEMBER",
+        "to": "removingMember",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 294,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "removingMember"
+              }
+            }
+          ],
+          "payloadReads": ["*"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The Admin picks a member to remove; the sheet shows that it is working.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "couldNotRemoveMember-SHOW_QR-stay",
+        "from": "couldNotRemoveMember",
+        "event": "SHOW_QR",
+        "to": "couldNotRemoveMember",
+        "kind": "stay",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 287,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "stay"
+              }
+            }
+          ],
+          "payloadReads": [],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The person asks for the invite QR code; it stays up until the sheet closes.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "couldNotTakeBackInvite-CLOSE-peopleSheetClosed",
+        "from": "couldNotTakeBackInvite",
+        "event": "CLOSE",
+        "to": "peopleSheetClosed",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 279,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "peopleSheetClosed"
+              }
+            }
+          ],
+          "payloadReads": [],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "Closing the sheet hides it again.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "couldNotTakeBackInvite-LET_VIEWER_ADD_PHOTOS-lettingViewerAddPhotos",
+        "from": "couldNotTakeBackInvite",
+        "event": "LET_VIEWER_ADD_PHOTOS",
+        "to": "lettingViewerAddPhotos",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 302,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "lettingViewerAddPhotos"
+              }
+            }
+          ],
+          "payloadReads": ["*"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The Admin lets a Viewer add photos; the sheet shows that it is working.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "couldNotTakeBackInvite-MAKE_VIEWER-makingViewer",
+        "from": "couldNotTakeBackInvite",
+        "event": "MAKE_VIEWER",
+        "to": "makingViewer",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 310,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "makingViewer"
+              }
+            }
+          ],
+          "payloadReads": ["*"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The Admin makes a Collaborator a Viewer; the sheet shows that it is working.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "couldNotTakeBackInvite-PUT_ASK_AWAY-puttingAskAway",
+        "from": "couldNotTakeBackInvite",
+        "event": "PUT_ASK_AWAY",
+        "to": "puttingAskAway",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": [],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 318,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "unresolved",
+                "text": "puttingAskAway.create(e.payload)"
+              }
+            }
+          ],
+          "payloadReads": ["*", "folderId", "memberKey", "name"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The Admin puts a Viewer's ask away; the sheet stays open and shows that it is working.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "couldNotTakeBackInvite-REMOVE_MEMBER-removingMember",
+        "from": "couldNotTakeBackInvite",
+        "event": "REMOVE_MEMBER",
+        "to": "removingMember",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 294,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "removingMember"
+              }
+            }
+          ],
+          "payloadReads": ["*"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The Admin picks a member to remove; the sheet shows that it is working.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "couldNotTakeBackInvite-SHOW_QR-stay",
+        "from": "couldNotTakeBackInvite",
+        "event": "SHOW_QR",
+        "to": "couldNotTakeBackInvite",
+        "kind": "stay",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 287,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "stay"
+              }
+            }
+          ],
+          "payloadReads": [],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The person asks for the invite QR code; it stays up until the sheet closes.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "couldNotTakeBackInvite-TAKE_BACK_INVITE-takingBackInvite",
+        "from": "couldNotTakeBackInvite",
+        "event": "TAKE_BACK_INVITE",
+        "to": "takingBackInvite",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 334,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "takingBackInvite"
+              }
+            }
+          ],
+          "payloadReads": ["folderId", "identity", "name"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The Invite card is on the album page whether or not the sheet is open, so Take back works from a closed sheet too; the machine shows that the invite is being taken back.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "lettingViewerAddPhotos-CLOSE-stay",
+        "from": "lettingViewerAddPhotos",
+        "event": "CLOSE",
+        "to": "lettingViewerAddPhotos",
+        "kind": "stay",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 423,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "stay"
+              }
+            }
+          ],
+          "payloadReads": [],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The sheet is closed while a change that belongs to the album page is still saving, so the result is told on the album page.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "lettingViewerAddPhotos-LET_VIEWER_ADD_FAILED-couldNotLetViewerAddPhotos",
+        "from": "lettingViewerAddPhotos",
+        "event": "LET_VIEWER_ADD_FAILED",
+        "to": "couldNotLetViewerAddPhotos",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 582,
+            "column": 12
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": ["pending?.closedSheet"],
+              "target": {
+                "kind": "state",
+                "state": "peopleSheetClosed"
+              }
+            },
+            {
+              "conditions": ["!(pending?.closedSheet)"],
+              "target": {
+                "kind": "state",
+                "state": "couldNotLetViewerAddPhotos"
+              }
+            }
+          ],
+          "payloadReads": ["message"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "Saving failed and the person stays a Viewer. The open sheet says why; from the album page, with the sheet closed, the view is told.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "lettingViewerAddPhotos-LET_VIEWER_ADD_FAILED-peopleSheetClosed",
+        "from": "lettingViewerAddPhotos",
+        "event": "LET_VIEWER_ADD_FAILED",
+        "to": "peopleSheetClosed",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": [],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 582,
+            "column": 12
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": ["pending?.closedSheet"],
+              "target": {
+                "kind": "state",
+                "state": "peopleSheetClosed"
+              }
+            },
+            {
+              "conditions": ["!(pending?.closedSheet)"],
+              "target": {
+                "kind": "state",
+                "state": "couldNotLetViewerAddPhotos"
+              }
+            }
+          ],
+          "payloadReads": ["message"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "Saving failed and the person stays a Viewer. The open sheet says why; from the album page, with the sheet closed, the view is told.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "lettingViewerAddPhotos-OPEN-stay",
+        "from": "lettingViewerAddPhotos",
+        "event": "OPEN",
+        "to": "lettingViewerAddPhotos",
+        "kind": "stay",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 413,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": ["!pending?.closedSheet"],
+              "target": {
+                "kind": "stay"
+              }
+            },
+            {
+              "conditions": ["!(!pending?.closedSheet)"],
+              "target": {
+                "kind": "stay"
+              }
+            }
+          ],
+          "payloadReads": [],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The sheet is opened while a change that belongs to the album page is still saving, so it stays open once saved.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "lettingViewerAddPhotos-SHOW_QR-stay",
+        "from": "lettingViewerAddPhotos",
+        "event": "SHOW_QR",
+        "to": "lettingViewerAddPhotos",
+        "kind": "stay",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 536,
+            "column": 12
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "stay"
+              }
+            }
+          ],
+          "payloadReads": [],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The person asks for the invite QR code while a Viewer is being let add photos; it stays up until the sheet closes.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "lettingViewerAddPhotos-VIEWER_CAN_ADD_PHOTOS-peopleSheetClosed",
+        "from": "lettingViewerAddPhotos",
+        "event": "VIEWER_CAN_ADD_PHOTOS",
+        "to": "peopleSheetClosed",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": [],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 570,
+            "column": 12
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": ["pending?.closedSheet"],
+              "target": {
+                "kind": "state",
+                "state": "peopleSheetClosed"
+              }
+            },
+            {
+              "conditions": ["!(pending?.closedSheet)"],
+              "target": {
+                "kind": "state",
+                "state": "showingPeople"
+              }
+            }
+          ],
+          "payloadReads": [],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The Viewer can add photos. The open sheet shows the updated list; a closed one stays closed.",
+        "coverage": null,
+        "tested": {
+          "hits": 1
+        }
+      },
+      {
+        "id": "lettingViewerAddPhotos-VIEWER_CAN_ADD_PHOTOS-showingPeople",
+        "from": "lettingViewerAddPhotos",
+        "event": "VIEWER_CAN_ADD_PHOTOS",
+        "to": "showingPeople",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": ["VIEWER_LET_ADD_PHOTOS"],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 570,
+            "column": 12
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": ["pending?.closedSheet"],
+              "target": {
+                "kind": "state",
+                "state": "peopleSheetClosed"
+              }
+            },
+            {
+              "conditions": ["!(pending?.closedSheet)"],
+              "target": {
+                "kind": "state",
+                "state": "showingPeople"
+              }
+            }
+          ],
+          "payloadReads": [],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The Viewer can add photos. The open sheet shows the updated list; a closed one stays closed.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "lettingViewerAddPhotos-effect:lettingViewerAddPhotos-lettingViewerAddPhotos",
+        "from": "lettingViewerAddPhotos",
+        "event": "effect:lettingViewerAddPhotos",
+        "to": "lettingViewerAddPhotos",
+        "kind": "effect",
+        "origin": "probe",
+        "emits": [],
+        "contexts": [],
+        "explanation": null,
+        "doc": "The Viewer is made a Collaborator.",
+        "coverage": null,
+        "tested": null
+      },
+      {
+        "id": "makingViewer-MADE_VIEWER-showingPeople",
+        "from": "makingViewer",
+        "event": "MADE_VIEWER",
+        "to": "showingPeople",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": ["MEMBER_MADE_VIEWER"],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 625,
+            "column": 12
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "showingPeople"
+              }
+            }
+          ],
+          "payloadReads": [],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The Collaborator is a Viewer and the sheet shows the updated row.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "makingViewer-MAKE_VIEWER_FAILED-couldNotMakeViewer",
+        "from": "makingViewer",
+        "event": "MAKE_VIEWER_FAILED",
+        "to": "couldNotMakeViewer",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 634,
+            "column": 12
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "couldNotMakeViewer"
+              }
+            }
+          ],
+          "payloadReads": ["message"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "Saving failed: the sheet stays open and says why, and the person stays a Collaborator.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "makingViewer-SHOW_QR-stay",
+        "from": "makingViewer",
+        "event": "SHOW_QR",
+        "to": "makingViewer",
+        "kind": "stay",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 600,
+            "column": 12
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "stay"
+              }
+            }
+          ],
+          "payloadReads": [],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The person asks for the invite QR code while a Collaborator is being made a Viewer; it stays up until the sheet closes.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "makingViewer-effect:makingViewer-makingViewer",
+        "from": "makingViewer",
+        "event": "effect:makingViewer",
+        "to": "makingViewer",
+        "kind": "effect",
+        "origin": "probe",
+        "emits": [],
+        "contexts": [],
+        "explanation": null,
+        "doc": "The Collaborator is made a Viewer.",
+        "coverage": null,
+        "tested": null
+      },
+      {
+        "id": "peopleSheetClosed-LET_VIEWER_ADD_PHOTOS-lettingViewerAddPhotos",
+        "from": "peopleSheetClosed",
+        "event": "LET_VIEWER_ADD_PHOTOS",
+        "to": "lettingViewerAddPhotos",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 349,
+            "column": 12
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "lettingViewerAddPhotos"
+              }
+            }
+          ],
+          "payloadReads": ["*"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The Admin lets a Viewer who asked add photos from the album page; the sheet stays closed.",
+        "coverage": null,
+        "tested": {
+          "hits": 1
+        }
+      },
+      {
+        "id": "peopleSheetClosed-OPEN-showingPeople",
+        "from": "peopleSheetClosed",
+        "event": "OPEN",
+        "to": "showingPeople",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": ["SHEET_OPENED"],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 263,
+            "column": 12
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "showingPeople"
+              }
+            }
+          ],
+          "payloadReads": [],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "Opening the sheet clears any old error and asks for the latest join requests.",
+        "coverage": null,
+        "tested": {
+          "hits": 1
+        }
+      },
+      {
+        "id": "peopleSheetClosed-PUT_ASK_AWAY-puttingAskAway",
+        "from": "peopleSheetClosed",
+        "event": "PUT_ASK_AWAY",
+        "to": "puttingAskAway",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": [],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 358,
+            "column": 12
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "unresolved",
+                "text": "puttingAskAway.create(e.payload)"
+              }
+            }
+          ],
+          "payloadReads": ["*", "folderId", "memberKey", "name"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The Admin puts a Viewer's ask away from the album page; the sheet stays closed.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "peopleSheetClosed-TAKE_BACK_INVITE-takingBackInvite",
+        "from": "peopleSheetClosed",
+        "event": "TAKE_BACK_INVITE",
+        "to": "takingBackInvite",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 334,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "takingBackInvite"
+              }
+            }
+          ],
+          "payloadReads": ["folderId", "identity", "name"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The Invite card is on the album page whether or not the sheet is open, so Take back works from a closed sheet too; the machine shows that the invite is being taken back.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "puttingAskAway-ASK_PUT_AWAY_SAVED-peopleSheetClosed",
+        "from": "puttingAskAway",
+        "event": "ASK_PUT_AWAY_SAVED",
+        "to": "peopleSheetClosed",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": [],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 386,
+            "column": 12
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": ["e.payload.gone"],
+              "target": {
+                "kind": "unresolved",
+                "text": "next"
+              }
+            },
+            {
+              "conditions": ["!(e.payload.gone)"],
+              "target": {
+                "kind": "unresolved",
+                "text": "next"
+              }
+            }
+          ],
+          "payloadReads": ["gone"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": true,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The ask is put away and the sheet, open or closed, shows the updated list. An ask that was already gone says nothing.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "puttingAskAway-ASK_PUT_AWAY_SAVED-showingPeople",
+        "from": "puttingAskAway",
+        "event": "ASK_PUT_AWAY_SAVED",
+        "to": "showingPeople",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": [],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 386,
+            "column": 12
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": ["e.payload.gone"],
+              "target": {
+                "kind": "unresolved",
+                "text": "next"
+              }
+            },
+            {
+              "conditions": ["!(e.payload.gone)"],
+              "target": {
+                "kind": "unresolved",
+                "text": "next"
+              }
+            }
+          ],
+          "payloadReads": ["gone"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": true,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The ask is put away and the sheet, open or closed, shows the updated list. An ask that was already gone says nothing.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "puttingAskAway-CLOSE-stay",
+        "from": "puttingAskAway",
+        "event": "CLOSE",
+        "to": "puttingAskAway",
+        "kind": "stay",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 423,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "stay"
+              }
+            }
+          ],
+          "payloadReads": [],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The sheet is closed while a change that belongs to the album page is still saving, so the result is told on the album page.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "puttingAskAway-OPEN-stay",
+        "from": "puttingAskAway",
+        "event": "OPEN",
+        "to": "puttingAskAway",
+        "kind": "stay",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 413,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": ["!pending?.closedSheet"],
+              "target": {
+                "kind": "stay"
+              }
+            },
+            {
+              "conditions": ["!(!pending?.closedSheet)"],
+              "target": {
+                "kind": "stay"
+              }
+            }
+          ],
+          "payloadReads": [],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The sheet is opened while a change that belongs to the album page is still saving, so it stays open once saved.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "puttingAskAway-PUT_ASK_AWAY_FAILED-peopleSheetClosed",
+        "from": "puttingAskAway",
+        "event": "PUT_ASK_AWAY_FAILED",
+        "to": "peopleSheetClosed",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": [],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 398,
+            "column": 12
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": ["closedSheet"],
+              "target": {
+                "kind": "state",
+                "state": "peopleSheetClosed"
+              }
+            },
+            {
+              "conditions": ["!(closedSheet)"],
+              "target": {
+                "kind": "state",
+                "state": "showingPeople"
+              }
+            }
+          ],
+          "payloadReads": [],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": true,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "Saving failed: the sheet or the album page says so, and the ask stays on the card.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "puttingAskAway-PUT_ASK_AWAY_FAILED-showingPeople",
+        "from": "puttingAskAway",
+        "event": "PUT_ASK_AWAY_FAILED",
+        "to": "showingPeople",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": [],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 398,
+            "column": 12
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": ["closedSheet"],
+              "target": {
+                "kind": "state",
+                "state": "peopleSheetClosed"
+              }
+            },
+            {
+              "conditions": ["!(closedSheet)"],
+              "target": {
+                "kind": "state",
+                "state": "showingPeople"
+              }
+            }
+          ],
+          "payloadReads": [],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": true,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "Saving failed: the sheet or the album page says so, and the ask stays on the card.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "puttingAskAway-effect:puttingAskAway-puttingAskAway",
+        "from": "puttingAskAway",
+        "event": "effect:puttingAskAway",
+        "to": "puttingAskAway",
+        "kind": "effect",
+        "origin": "probe",
+        "emits": [],
+        "contexts": [],
+        "explanation": null,
+        "doc": "The ask is put away on the Admin's drive. An ask that is already gone counts as done.",
+        "coverage": null,
+        "tested": null
+      },
+      {
+        "id": "removingMember-REMOVED-showingPeople",
+        "from": "removingMember",
+        "event": "REMOVED",
+        "to": "showingPeople",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 514,
+            "column": 12
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": ["!pending"],
+              "target": {
+                "kind": "state",
+                "state": "showingPeople"
+              }
+            },
+            {
+              "conditions": ["!(!pending)"],
+              "target": {
+                "kind": "state",
+                "state": "showingPeople"
+              }
+            }
+          ],
+          "payloadReads": [],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The member is gone and the sheet shows the updated list.",
+        "coverage": null,
+        "tested": {
+          "hits": 1
+        }
+      },
+      {
+        "id": "removingMember-REMOVE_FAILED-couldNotRemoveMember",
+        "from": "removingMember",
+        "event": "REMOVE_FAILED",
+        "to": "couldNotRemoveMember",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 527,
+            "column": 12
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "couldNotRemoveMember"
+              }
+            }
+          ],
+          "payloadReads": ["message"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "Removing failed: the sheet stays open and tells the person what went wrong, and the member stays in the album.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "removingMember-SHOW_QR-stay",
+        "from": "removingMember",
+        "event": "SHOW_QR",
+        "to": "removingMember",
+        "kind": "stay",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 489,
+            "column": 12
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "stay"
+              }
+            }
+          ],
+          "payloadReads": [],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The person asks for the invite QR code while a member is being removed; it stays up until the sheet closes.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "removingMember-effect:removingMember-removingMember",
+        "from": "removingMember",
+        "event": "effect:removingMember",
+        "to": "removingMember",
+        "kind": "effect",
+        "origin": "probe",
+        "emits": [],
+        "contexts": [],
+        "explanation": null,
+        "doc": "The member is taken out of the album.",
+        "coverage": null,
+        "tested": null
+      },
+      {
+        "id": "showingPeople-CLOSE-peopleSheetClosed",
+        "from": "showingPeople",
+        "event": "CLOSE",
+        "to": "peopleSheetClosed",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 279,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "peopleSheetClosed"
+              }
+            }
+          ],
+          "payloadReads": [],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "Closing the sheet hides it again.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "showingPeople-LET_VIEWER_ADD_PHOTOS-lettingViewerAddPhotos",
+        "from": "showingPeople",
+        "event": "LET_VIEWER_ADD_PHOTOS",
+        "to": "lettingViewerAddPhotos",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 302,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "lettingViewerAddPhotos"
+              }
+            }
+          ],
+          "payloadReads": ["*"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The Admin lets a Viewer add photos; the sheet shows that it is working.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "showingPeople-MAKE_VIEWER-makingViewer",
+        "from": "showingPeople",
+        "event": "MAKE_VIEWER",
+        "to": "makingViewer",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 310,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "makingViewer"
+              }
+            }
+          ],
+          "payloadReads": ["*"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The Admin makes a Collaborator a Viewer; the sheet shows that it is working.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "showingPeople-PUT_ASK_AWAY-puttingAskAway",
+        "from": "showingPeople",
+        "event": "PUT_ASK_AWAY",
+        "to": "puttingAskAway",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": [],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 318,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "unresolved",
+                "text": "puttingAskAway.create(e.payload)"
+              }
+            }
+          ],
+          "payloadReads": ["*", "folderId", "memberKey", "name"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The Admin puts a Viewer's ask away; the sheet stays open and shows that it is working.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "showingPeople-REMOVE_MEMBER-removingMember",
+        "from": "showingPeople",
+        "event": "REMOVE_MEMBER",
+        "to": "removingMember",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 294,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "removingMember"
+              }
+            }
+          ],
+          "payloadReads": ["*"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The Admin picks a member to remove; the sheet shows that it is working.",
+        "coverage": null,
+        "tested": {
+          "hits": 1
+        }
+      },
+      {
+        "id": "showingPeople-SHOW_QR-stay",
+        "from": "showingPeople",
+        "event": "SHOW_QR",
+        "to": "showingPeople",
+        "kind": "stay",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 287,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "stay"
+              }
+            }
+          ],
+          "payloadReads": [],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The person asks for the invite QR code; it stays up until the sheet closes.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "showingPeople-TAKE_BACK_INVITE-takingBackInvite",
+        "from": "showingPeople",
+        "event": "TAKE_BACK_INVITE",
+        "to": "takingBackInvite",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 334,
+            "column": 14
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "takingBackInvite"
+              }
+            }
+          ],
+          "payloadReads": ["folderId", "identity", "name"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The Invite card is on the album page whether or not the sheet is open, so Take back works from a closed sheet too; the machine shows that the invite is being taken back.",
+        "coverage": null,
+        "tested": {
+          "hits": 1
+        }
+      },
+      {
+        "id": "takingBackInvite-INVITE_TAKEN_BACK-showingPeople",
+        "from": "takingBackInvite",
+        "event": "INVITE_TAKEN_BACK",
+        "to": "showingPeople",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": ["INVITE_WITHDRAWN"],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 470,
+            "column": 12
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": ["e.payload.gone"],
+              "target": {
+                "kind": "state",
+                "state": "showingPeople"
+              }
+            },
+            {
+              "conditions": ["!(e.payload.gone)"],
+              "target": {
+                "kind": "state",
+                "state": "showingPeople"
+              }
+            }
+          ],
+          "payloadReads": ["gone"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The invite is gone and the Invite card drops the friend's row; an invite that was already gone says nothing.",
+        "coverage": null,
+        "tested": {
+          "hits": 1
+        }
+      },
+      {
+        "id": "takingBackInvite-SHOW_QR-stay",
+        "from": "takingBackInvite",
+        "event": "SHOW_QR",
+        "to": "takingBackInvite",
+        "kind": "stay",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 437,
+            "column": 12
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "stay"
+              }
+            }
+          ],
+          "payloadReads": [],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "The person asks for the invite QR code while an invite is being taken back; it stays up until the sheet closes.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "takingBackInvite-TAKE_BACK_FAILED-couldNotTakeBackInvite",
+        "from": "takingBackInvite",
+        "event": "TAKE_BACK_FAILED",
+        "to": "couldNotTakeBackInvite",
+        "kind": "transition",
+        "origin": "declared",
+        "emits": [],
+        "contexts": ["default"],
+        "explanation": {
+          "status": "analyzed",
+          "location": {
+            "file": "src/machines/people-machine.ts",
+            "line": 480,
+            "column": 12
+          },
+          "registration": "on",
+          "branches": [
+            {
+              "conditions": [],
+              "target": {
+                "kind": "state",
+                "state": "couldNotTakeBackInvite"
+              }
+            }
+          ],
+          "payloadReads": ["message"],
+          "contextReads": [],
+          "contextWrites": [],
+          "readsActorState": false,
+          "comparisons": [],
+          "literals": []
+        },
+        "doc": "Taking back failed: the Invite card says why and the friend stays invited.",
+        "coverage": null,
+        "tested": {
+          "hits": 0
+        }
+      },
+      {
+        "id": "takingBackInvite-effect:takingBackInvite-takingBackInvite",
+        "from": "takingBackInvite",
+        "event": "effect:takingBackInvite",
+        "to": "takingBackInvite",
+        "kind": "effect",
+        "origin": "probe",
+        "emits": [],
+        "contexts": [],
+        "explanation": null,
+        "doc": "The friend's invite is taken back. An invite that is already gone counts as done.",
+        "coverage": null,
+        "tested": null
+      }
+    ],
+    "fuzz": null,
+    "runs": [
+      {
+        "name": "Anna opens People, removes Nils, takes back invite to Kim",
+        "steps": [
+          {
+            "kind": "event",
+            "event": "OPEN",
+            "payload": {}
+          },
+          {
+            "kind": "event",
+            "event": "REMOVE_MEMBER",
+            "payload": {
+              "folderId": "trip",
+              "memberKey": "nils"
+            }
+          },
+          {
+            "kind": "event",
+            "event": "REMOVED",
+            "payload": {}
+          },
+          {
+            "kind": "event",
+            "event": "TAKE_BACK_INVITE",
+            "payload": {
+              "folderId": "trip",
+              "identity": "kim",
+              "name": "Kim"
+            }
+          },
+          {
+            "kind": "event",
+            "event": "INVITE_TAKEN_BACK",
+            "payload": {
+              "gone": false
+            }
+          }
+        ]
+      },
+      {
+        "name": "The Admin lets a Viewer add photos from the album page",
+        "steps": [
+          {
+            "kind": "event",
+            "event": "LET_VIEWER_ADD_PHOTOS",
+            "payload": {
+              "folderId": "trip",
+              "memberKey": "ben",
+              "name": "Ben"
+            }
+          },
+          {
+            "kind": "event",
+            "event": "VIEWER_CAN_ADD_PHOTOS",
+            "payload": {}
+          }
+        ]
+      }
+    ]
+  }
+]
