@@ -603,6 +603,36 @@ test("a fan-in of twelve into one box keeps every gutter inside the box's left m
   }
 });
 
+test("a fan-in into a tight row clamps its gutter step so every gutter stays in the gap beside the box", () => {
+  const sources = Array.from({ length: 12 }, (_, index) => `src-${index}`);
+  const order = orderOf({
+    machines: [...sources, "sink"],
+    handoffs: sources.map((from) => ({ from, to: "sink", event: `${from}-done` })),
+  });
+  const layout = placeFlow(order, { width: CANVAS_632 });
+  const sink = layout.boxes.find((box) => box.name === "sink");
+  if (!sink) throw new Error("the sink box is missing");
+  const row: FlowBox[] = [];
+  for (const box of layout.boxes) if (box.y === sink.y) row.push(box);
+  row.sort((first, second) => first.x - second.x);
+  const at = row.indexOf(sink);
+  expect(at).toBeGreaterThan(0);
+  const left = sink.x - sink.width / 2;
+  const previous = row[at - 1];
+  const gap = left - (previous.x + previous.width / 2);
+  const into: FlowArrow[] = [];
+  for (const arrow of layout.arrows) {
+    if (arrow.handoff.to === "sink" && !arrow.back) into.push(arrow);
+  }
+  for (const wire of into) {
+    if (wire.points.length !== 5) continue;
+    const [, , , gutter, enter] = wire.points;
+    expect(enter.x).toBeCloseTo(left, 5);
+    expect(gutter.x).toBeGreaterThanOrEqual(left - gap / 2 - EDGE);
+    expect(gutter.x).toBeLessThanOrEqual(left + EDGE);
+  }
+});
+
 test("two back arrows into one box enter in lane order: the shallower lane higher", () => {
   const twoBacks = orderOf({
     machines: ["a", "b", "c", "d"],
