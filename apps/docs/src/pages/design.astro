@@ -158,8 +158,12 @@ const headings = [
   <p>
     New: a page with two or more machines opens on one box per machine, numbered in the order the
     app code hands output from one to the next. Click a box to open that machine. Machines with no
-    hand-over are drawn after the numbered ones.
+    hand-over are drawn after the numbered ones. The checkout draws four boxes, <code>1 cart</code>
+    to <code>4 shipping</code>, with arrows <code>checkedOut</code>, <code>paid</code> and
+    <code>packed</code>; a refused card at <code>2 payment</code> goes back to 1 along the arrow
+    <code>back to 1: declined</code>.
   </p>
+  <Machine src="src/content/docs/checkout-flow.ts" />
 
   <h2 id="tutorial-step">Tutorial step: start marker and self-transitions</h2>
   <p><strong>Awaiting approval</strong></p>

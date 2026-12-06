@@ -23,6 +23,7 @@ export default defineConfig({
     mantaqViz({
       machines: [
         "src/content/docs/checkout.ts",
+        "src/content/docs/checkout-flow.ts",
         "src/content/docs/photo-upload.ts",
         "src/content/docs/photo-queue.ts",
         "../../packages/examples/order/order.ts",
