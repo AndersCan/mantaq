@@ -80,7 +80,12 @@ async function checkTab(options) {
 }
 
 export async function flowGuideFailures(options) {
-  const tab = await options.browser.newPage();
+  const opened = await options.browser.newPage().then(
+    (tab) => ({ tab }),
+    (error) => ({ error }),
+  );
+  if (opened.error) return [`design page: could not open a tab: ${opened.error.message}`];
+  const { tab } = opened;
   const failures = await checkTab({ tab, origin: options.origin, base: options.base }).catch(
     (error) => [`design page: the checkout flow check threw: ${error.message}`],
   );
