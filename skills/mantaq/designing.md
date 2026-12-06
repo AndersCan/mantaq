@@ -128,7 +128,7 @@ Skip what is already there: `@mantaq/core` in package.json, `mantaqViz` in the v
 6. Typecheck: `npx tsc --noEmit` (or the repo's script). Fix against the types.
 7. Start the server in the background: `npx vite`. Read its output for the `Local:` URL and `mantaq viz: /__mantaq/`.
 8. Check it is drawn: `curl -s <Local URL>__mantaq/viz.json | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8"));process.exit(d.machines.some((m)=>m.id==="<id>"||m.actors.includes("<id>"))?0:1)'` exits 0. Only a machine id counts: a `machines[].id`, or a name in a machine's `actors` (a child its root factory returns, drawn on the root's board). A state, event or region with the same name does not pass. This request builds the page, so read the server output again: any `[mantaq-viz]` line is a problem to fix.
-9. Reply with the link `<Local URL>__mantaq/?machine=<id>` and the states in one line. Leave the server running while the user designs.
+9. Reply with the link `<Local URL>__mantaq/?machine=<id>` and the states in one line. The link opens only a `machines[].id` of the page: for a child that a root factory returns (step 8 passes it through `actors`), the link opens the root, so give `?machine=<root>` and say the states are the child's, drawn on the root's board. Leave the server running while the user designs.
 
 ## 1. The machine in the code is the design
 
