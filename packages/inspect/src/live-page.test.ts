@@ -484,39 +484,158 @@ describe("mountLiveDriven", () => {
   });
 });
 
+/** Clicks the box of `name` on the flow board, as a person does. */
+interface BoxOf {
+  root: HTMLElement;
+  name: string;
+}
+
+function openBox(options: BoxOf): void {
+  options.root
+    .querySelector(`g.part[data-part="${options.name}"]`)
+    ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+}
+
+/** Clicks `Flow` in the path, back to the board. */
+function goBoard(root: HTMLElement): void {
+  root.querySelector<HTMLButtonElement>(".focus-path button")?.click();
+}
+
+/** The path's crumbs, in order. */
+function crumbsOf(root: HTMLElement): string[] {
+  return [...root.querySelectorAll(".focus-path li")].map((crumb) => crumb.textContent ?? "");
+}
+
+/** The box labels of the flow board, in order. */
+function boardLabels(root: HTMLElement): string[] {
+  return [...root.querySelectorAll("g.part")].map(
+    (box) => box.querySelector("text")?.textContent ?? "",
+  );
+}
+
 describe("mountDriven with several machines", () => {
   async function twoText(): Promise<string> {
     const doc = JSON.parse(await documentText());
     doc.machines = [doc.machines[0], { ...doc.machines[0], id: "second" }];
     return JSON.stringify(doc);
   }
+  /** `checkout` hands its `done` output to `second`, so `second` is box 2. */
+  const wired = {
+    checkout: { done: [{ to: "second", event: "done", at: "checkout.ts:1" }] },
+  };
 
-  test("the picker lists every machine and an unknown ?machine= falls back to the first", async () => {
-    history.replaceState(null, "", "?machine=nope");
+  test("several machines open on a flow board, numbered by their handoffs", async () => {
+    history.replaceState(undefined, "", "?");
     const root = document.createElement("div");
-    mountDriven(root, { source: "test", text: await twoText(), targets: {} });
-    const buttons = [...root.querySelectorAll("nav.machines button")] as HTMLButtonElement[];
-    expect(buttons.map((b) => b.textContent)).toEqual(["checkout", "second"]);
-    expect(buttons.map((b) => b.disabled)).toEqual([true, false]);
+    mountDriven(root, { source: "test", text: await twoText(), targets: {}, routes: wired });
+    expect(boardLabels(root)).toEqual(["1 checkout", "2 second"]);
+    expect(root.querySelector(".explore")).toBeNull();
+    expect(root.querySelector("nav.machines")).toBeNull();
   });
 
-  test("clicking a machine shows it and drops the focus path, and the address stays as it was", async () => {
+  test("an unknown ?machine= shows the board", async () => {
+    history.replaceState(undefined, "", "?machine=nope");
+    const root = document.createElement("div");
+    mountDriven(root, { source: "test", text: await twoText(), targets: {} });
+    expect(boardLabels(root)).toEqual(["checkout", "second"]);
+  });
+
+  test("a box opens its machine with the trail; Flow returns to the board, focused on that box", async () => {
+    history.replaceState(undefined, "", "?");
+    const root = document.createElement("div");
+    document.body.append(root);
+    mountDriven(root, { source: "test", text: await twoText(), targets: {}, routes: wired });
+    openBox({ root, name: "second" });
+    const opened = crumbsOf(root);
+    goBoard(root);
+    expect({
+      opened,
+      board: boardLabels(root),
+      focused: document.activeElement === root.querySelector('g.part[data-part="second"]'),
+      search: location.search,
+    }).toEqual({
+      opened: ["Flow", "2 second"],
+      board: ["1 checkout", "2 second"],
+      focused: true,
+      search: "",
+    });
+    root.remove();
+  });
+
+  test("a machine with no handoff opens with its trail and no number", async () => {
+    history.replaceState(undefined, "", "?");
+    const root = document.createElement("div");
+    mountDriven(root, { source: "test", text: await twoText(), targets: {} });
+    openBox({ root, name: "second" });
+    expect(crumbsOf(root)).toEqual(["Flow", "second"]);
+  });
+
+  test("opening a box stops the board's width redraw and drops the board's classes", async () => {
+    const disconnected: number[] = [];
+    let created = 0;
+    function FakeObserver(): object {
+      const index = ++created;
+      return {
+        observe: () => undefined,
+        unobserve: () => undefined,
+        disconnect: () => disconnected.push(index),
+      };
+    }
+    const previous = Reflect.get(window, "ResizeObserver");
+    Reflect.set(window, "ResizeObserver", FakeObserver);
+    history.replaceState(undefined, "", "?");
+    const root = document.createElement("div");
+    document.body.append(root);
+    try {
+      mountDriven(root, { source: "test", text: await twoText(), targets: {}, routes: wired });
+      const boardClass = root.classList.contains("not-content");
+      openBox({ root, name: "second" });
+      expect({
+        boardClass,
+        machineClass: root.classList.contains("not-content"),
+        board: disconnected,
+      }).toEqual({ boardClass: true, machineClass: false, board: [1] });
+    } finally {
+      Reflect.set(window, "ResizeObserver", previous);
+      root.remove();
+    }
+  });
+
+  test("?machine= opens that machine with the trail, not the board", async () => {
+    history.replaceState(undefined, "", "?machine=second");
+    const root = document.createElement("div");
+    mountDriven(root, { source: "test", text: await twoText(), targets: {}, routes: wired });
+    expect(crumbsOf(root)).toEqual(["Flow", "2 second"]);
+  });
+
+  test("one machine has no board and no trail", async () => {
+    history.replaceState(undefined, "", "?");
+    const root = document.createElement("div");
+    mountDriven(root, { source: "test", text: await documentText(), targets: {} });
+    expect({
+      board: boardLabels(root),
+      path: root.querySelector(".focus-path") ?? undefined,
+    }).toEqual({
+      board: [],
+      path: undefined,
+    });
+  });
+
+  test("a focus path inside a machine is dropped by Flow and when another machine opens", async () => {
     history.replaceState(undefined, "", "?machine=grouped");
     const doc = JSON.parse(await groupedText());
     const machines = [doc.machines[0], { ...doc.machines[0], id: "second" }];
     const root = document.createElement("div");
     mountDriven(root, { source: "test", text: JSON.stringify({ ...doc, machines }), targets: {} });
     enterPayment(root);
-    const entered = root.querySelector(".focus-path") !== null;
-    root.querySelectorAll<HTMLButtonElement>("nav.machines button")[1]?.click();
-    const disabled = [...root.querySelectorAll<HTMLButtonElement>("nav.machines button")].map(
-      (button) => button.disabled,
-    );
-    const path = root.querySelector(".focus-path") !== null;
-    expect({ entered, disabled, path, search: location.search }).toEqual({
-      entered: true,
-      disabled: [false, true],
-      path: false,
+    const entered = crumbsOf(root);
+    goBoard(root);
+    const afterFlow = crumbsOf(root);
+    openBox({ root, name: "second" });
+    expect({ entered, afterFlow, crumbs: crumbsOf(root), search: location.search }).toEqual({
+      entered: ["Flow", "grouped", "payment"],
+      afterFlow: [],
+      crumbs: ["Flow", "second"],
       search: "?machine=grouped",
     });
   });
@@ -576,7 +695,7 @@ describe("mountDriven walk ownership", () => {
     const machines = [doc.machines[0], { ...doc.machines[0], id: "second" }];
     const targets = { checkout: create, second: create };
     mountDriven(root, { source: "test", text: JSON.stringify({ ...doc, machines }), targets });
-    root.querySelectorAll<HTMLButtonElement>("nav.machines button")[1]?.click();
+    openBox({ root, name: "second" });
     sendVia(root);
     mountDriven(root, { source: "test", text: JSON.stringify(doc), targets: { checkout: create } });
     expect(current(root)).toBe("basicInfo");
@@ -618,13 +737,14 @@ describe("mountDriven runs by name", () => {
     const root = document.createElement("div");
     const targets = { checkout: create, second: create };
     mountDriven(root, { source: "test", text: await withRuns(), targets });
-    root.querySelectorAll<HTMLButtonElement>("nav.machines button")[1]?.click();
+    goBoard(root);
+    openBox({ root, name: "second" });
     expect(current(root)).toBe("basicInfo");
     expect(root.querySelector("[data-run-missing]")).toBeNull();
   });
 
   test("the run the page names opens at its end", async () => {
-    history.replaceState(null, "", "?");
+    history.replaceState(undefined, "", "?machine=checkout");
     const root = document.createElement("div");
     mountDriven(root, {
       source: "test",
@@ -636,7 +756,7 @@ describe("mountDriven runs by name", () => {
   });
 
   test("a step taken wins over the run the page names on a redraw", async () => {
-    history.replaceState(null, "", "?");
+    history.replaceState(undefined, "", "?machine=checkout");
     const root = document.createElement("div");
     const context = { source: "test", text: await withRuns(), targets: { checkout: create } };
     mountDriven(root, context);
@@ -661,7 +781,7 @@ describe("mountDriven runs by name", () => {
   });
 
   test("picking another machine opens its start, not the run the page names", async () => {
-    history.replaceState(null, "", "?");
+    history.replaceState(undefined, "", "?machine=checkout");
     const root = document.createElement("div");
     mountDriven(root, {
       source: "test",
@@ -669,14 +789,17 @@ describe("mountDriven runs by name", () => {
       targets: { checkout: create },
       run: "gives basic info",
     });
-    (root.querySelectorAll("nav.machines button")[1] as HTMLButtonElement).click();
+    goBoard(root);
+    openBox({ root, name: "second" });
     expect(root.querySelector("[data-run-missing]")).toBeNull();
   });
 
-  test("run= without machine opens the start with no notice", async () => {
+  test("run= without machine shows the board with no notice", async () => {
     history.replaceState(null, "", "?run=gives%20basic%20info");
     const root = document.createElement("div");
     mountDriven(root, { source: "test", text: await withRuns(), targets: { checkout: create } });
+    expect(boardLabels(root)).toEqual(["checkout", "second"]);
+    openBox({ root, name: "checkout" });
     expect(current(root)).toBe("basicInfo");
     expect(root.querySelector("[data-run-missing]")).toBeNull();
   });
