@@ -143,11 +143,4 @@ describe("the trail opened from a flow board", () => {
     const focus = focusOf([], { root: machine });
     expect(crumbsOf({ focus, flow: undefined })).toBe(focus.crumbs);
   });
-
-  test("draws no crumb for a focus with none", () => {
-    const focus = focusOf([], { root: machine });
-    expect(
-      crumbsOf({ focus: { ...focus, crumbs: [] }, flow: { order: 1, back: () => {} } }),
-    ).toEqual([]);
-  });
 });

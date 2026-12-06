@@ -46,7 +46,6 @@ export function crumbsOf(options: CrumbsOptions): Crumb[] {
   const { focus, flow } = options;
   if (flow === undefined) return focus.crumbs;
   const [root, ...rest] = focus.crumbs;
-  if (root === undefined) return [];
   const label = flow.order === undefined ? root.label : `${flow.order} ${root.label}`;
   return [{ label: "Flow", keep: 0, back: flow.back }, { ...root, label }, ...rest];
 }

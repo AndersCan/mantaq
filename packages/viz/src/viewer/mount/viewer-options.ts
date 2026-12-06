@@ -47,6 +47,6 @@ export interface ViewerOptions {
 export interface FlowTrail {
   /** The machine's number on the board, from 1; undefined when it has none. */
   order: number | undefined;
-  /** Goes back to the flow board. */
+  /** Goes back to the flow board. The caller focuses the machine's box there (`focusMachine`), since the viewer's own DOM is removed. */
   back: () => void;
 }

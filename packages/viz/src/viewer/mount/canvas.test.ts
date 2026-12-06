@@ -175,3 +175,45 @@ test("without flow and with no steps, the bar has no path", () => {
   }).framed();
   expect(root.querySelector(".focus-path")).toBeNull();
 });
+
+test("a click on a crumb without flow keeps the steps up to it", () => {
+  const doc = document;
+  const root = doc.createElement("div");
+  const canvas = doc.createElement("div");
+  canvas.className = "canvas";
+  root.append(canvas);
+  doc.body.append(root);
+  const part = partsOf(whole).find((key) => partName(whole, key) !== key);
+  if (part === undefined) {
+    throw new Error("the fixture has a part whose box name differs from its key");
+  }
+  const step = { kind: "part", part, name: partName(whole, part) } as const;
+  const focus: Focus = {
+    steps: [step],
+    canvas: "board",
+    machine: whole,
+    drawn: whole,
+    part,
+    groupNode: undefined,
+    crumbs: [
+      { label: whole.id, keep: 0 },
+      { label: step.name, keep: 1 },
+    ],
+  };
+  const view = initialView({}, { events: [] });
+  canvasOf({
+    doc,
+    root,
+    view,
+    focus: () => focus,
+    callbacks: () => {
+      throw new Error("a crumb click draws no graph callbacks");
+    },
+    moved: () => {},
+    afterSwap: () => {},
+    mark: () => {},
+    choose: () => {},
+  }).framed();
+  root.querySelector<HTMLButtonElement>(".focus-path button")?.click();
+  expect(view.focus).toEqual([]);
+});
