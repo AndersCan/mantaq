@@ -179,9 +179,11 @@ test("without flow and with no steps, the bar has no path", () => {
 test("a click on a crumb without flow keeps the steps up to it", () => {
   const doc = document;
   const root = doc.createElement("div");
+  const bar = doc.createElement("div");
+  bar.className = "viz-bar";
   const canvas = doc.createElement("div");
   canvas.className = "canvas";
-  root.append(canvas);
+  root.append(bar, canvas);
   doc.body.append(root);
   const part = partsOf(whole).find((key) => partName(whole, key) !== key);
   if (part === undefined) {
@@ -201,11 +203,12 @@ test("a click on a crumb without flow keeps the steps up to it", () => {
     ],
   };
   const view = initialView({}, { events: [] });
+  view.focus = [step];
   canvasOf({
     doc,
     root,
     view,
-    focus: () => focus,
+    focus: () => ({ ...focus, steps: view.focus }),
     callbacks: () => {
       throw new Error("a crumb click draws no graph callbacks");
     },
