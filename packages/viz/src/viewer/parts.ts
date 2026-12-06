@@ -14,6 +14,18 @@ export function partName(machine: VizMachine, part: string): string {
   return part === "" ? machine.id : part;
 }
 
+export interface PartKeyOptions {
+  machine: VizMachine;
+  /** A box's name, as `partName` gives it. */
+  name: string;
+}
+
+/** The part a board box names: the inverse of `partName`; "" for the machine's own. */
+export function partKeyOf(options: PartKeyOptions): string {
+  const { machine, name } = options;
+  return partsOf(machine).find((part) => partName(machine, part) === name) ?? "";
+}
+
 /** Each board's parts as drawn, so a part opened again is the same machine and keeps its layout. */
 const cutParts = new WeakMap<VizMachine, Map<string, VizMachine>>();
 

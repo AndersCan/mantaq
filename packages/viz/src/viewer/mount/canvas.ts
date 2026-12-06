@@ -10,7 +10,8 @@ import { drawnNodeName, drawnNodeOf } from "../groups/fold-groups.ts";
 import type { EnteredGroup, GraphCallbacks, Selection } from "../graph.ts";
 import { keepInView } from "../keep-in-view.ts";
 import type { Focus, FocusMove, FocusStep } from "./focus.ts";
-import { partName, partOf } from "../parts.ts";
+import { partKeyOf, partName, partOf } from "../parts.ts";
+import { flowOfBoard } from "../flow/flow.ts";
 import { currentsOf } from "../compartments.ts";
 import { enteredGroupOf } from "../groups/group-machine.ts";
 import { html } from "../dom.ts";
@@ -169,7 +170,14 @@ export function canvasOf(options: CanvasOptions): Canvas {
     drawnUnits = canvasUnits();
     const focus = options.focus();
     if (focus.canvas === "board") {
-      return [renderBoard(doc, { machine: focus.machine, width: drawnUnits, open })];
+      return [
+        renderBoard(doc, {
+          flow: flowOfBoard(focus.machine),
+          width: drawnUnits,
+          open: (name) => open(partKeyOf({ machine: focus.machine, name })),
+          partKey: (name) => partKeyOf({ machine: focus.machine, name }),
+        }),
+      ];
     }
     const graph = renderGraph(doc, focus.drawn, {
       ...options.callbacks(),

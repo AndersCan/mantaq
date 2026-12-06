@@ -796,7 +796,7 @@ interface AriaOf {
 
 /** The aria labels the board gives its canvas, its boxes and its arrows, read from a rendering. */
 function ariaOf(machine: VizMachine): AriaOf {
-  const svg = renderBoard(document, { machine, width: 702, open: () => {} });
+  const svg = renderBoard(document, { flow: flowOfBoard(machine), width: 702, open: () => {} });
   const parts = [...svg.querySelectorAll("g.part")];
   const arrows = [...svg.querySelectorAll("g.message")];
   return {
@@ -840,7 +840,11 @@ test("a board with no handoffs says so, and its boxes name only their machine", 
 });
 
 test("the checkout board draws numbered boxes, labelled arrows and the decline dashed", () => {
-  const svg = renderBoard(document, { machine: checkoutMachine(), width: 702, open: () => {} });
+  const svg = renderBoard(document, {
+    flow: flowOfBoard(checkoutMachine()),
+    width: 702,
+    open: () => {},
+  });
   const declined = svg.querySelector('g.message[data-event="declined"]');
   const drawn = {
     boxes: [...svg.querySelectorAll("g.part text")].map((node) => node.textContent),

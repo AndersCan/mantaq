@@ -1,5 +1,5 @@
 import type { VizMachine } from "../schema.ts";
-import { partMachine, partName, partOf, partsOf } from "./parts.ts";
+import { partKeyOf, partMachine, partName, partOf, partsOf } from "./parts.ts";
 import { readFileSync } from "node:fs";
 import { expect, test } from "vite-plus/test";
 
@@ -28,6 +28,14 @@ test("an id belongs to the actor it is, or is under; else to the machine", () =>
   expect(partOf(whole, "showingPage")).toBe("");
   expect(partName(whole, "")).toBe("justus");
   expect(partName(whole, "join")).toBe("join");
+});
+
+test("a box's name gives its part key back; a name no part has gives none", () => {
+  expect({
+    own: partKeyOf({ machine: whole, name: "justus" }),
+    actor: partKeyOf({ machine: whole, name: "join" }),
+    unknown: partKeyOf({ machine: whole, name: "nobody" }),
+  }).toEqual({ own: "", actor: "join", unknown: "" });
 });
 
 test("every state and edge is in exactly one part", () => {

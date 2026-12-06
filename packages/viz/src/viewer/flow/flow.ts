@@ -1,5 +1,5 @@
 import { partName, partOf, partsOf } from "../parts.ts";
-import type { VizMachine } from "../../schema.ts";
+import type { VizMachine, VizOutputRoutes } from "../../schema.ts";
 
 /** One machine hands over to another: `from` sends `event` to `to`. */
 export interface Handoff {
@@ -41,6 +41,29 @@ export function flowOfBoard(machine: VizMachine): Flow {
     handoffs.push({ from, to: target, event: message.event });
   }
   return { machines, handoffs };
+}
+
+/**
+ * One handoff per distinct (from, to, event) route between machines in `machines`; routes to a
+ * machine not listed are dropped. Machines in document order; a repeated id keeps its first.
+ */
+export function flowOfDocument(machines: ReadonlyArray<VizMachine>, routes: VizOutputRoutes): Flow {
+  const names: string[] = [];
+  for (const machine of machines) if (!names.includes(machine.id)) names.push(machine.id);
+  const handoffs: Handoff[] = [];
+  const seen = new Set<string>();
+  for (const from of names) {
+    for (const list of Object.values(routes[from] ?? {})) {
+      for (const route of list) {
+        if (!names.includes(route.to) || route.to === from) continue;
+        const key = `${from}\u0000${route.to}\u0000${route.event}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        handoffs.push({ from, to: route.to, event: route.event });
+      }
+    }
+  }
+  return { machines: names, handoffs };
 }
 
 /**

@@ -1,9 +1,9 @@
 import { expect, test } from "vite-plus/test";
 import type { Flow, Handoff } from "./flow.ts";
-import { flowOfBoard, flowOrder } from "./flow.ts";
+import { flowOfBoard, flowOfDocument, flowOrder } from "./flow.ts";
+import type { VizMachine, VizOutputRoutes } from "../../schema.ts";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
-import type { VizMachine } from "../../schema.ts";
 
 const whole: VizMachine = JSON.parse(
   readFileSync(join(import.meta.dirname, "..", "reference", "justus-whole-app.json"), "utf8"),
@@ -135,4 +135,54 @@ test("a machine that hands to itself is not a handoff", () => {
     fuzz: { ...fuzz, messages: [{ ...first, to: first.from }] },
   });
   expect(withSelf.handoffs).toEqual(base.handoffs);
+});
+
+function machineNamed(id: string): VizMachine {
+  return { ...whole, id };
+}
+
+const pageRoutes: VizOutputRoutes = {
+  cart: { checkedOut: [{ to: "payment", event: "checkedOut", at: "cart.ts:4" }] },
+  payment: {
+    paid: [{ to: "packing", event: "paid", at: "payment.ts:9" }],
+    declined: [{ to: "cart", event: "declined", at: "payment.ts:12" }],
+  },
+  packing: { packed: [{ to: "shipping", event: "packed", at: "packing.ts:3" }] },
+};
+
+test("a page's routes make the checkout flow, with the decline back", () => {
+  const machines = ["cart", "payment", "packing", "shipping", "reach"].map(machineNamed);
+  const order = flowOrder(flowOfDocument(machines, pageRoutes));
+  expect({ numbered: order.numbered, apart: order.apart, back: order.back }).toEqual({
+    numbered: ["cart", "payment", "packing", "shipping"],
+    apart: ["reach"],
+    back: [{ from: "payment", to: "cart", event: "declined" }],
+  });
+});
+
+test("a route to a machine not on the page is dropped", () => {
+  const machines = ["cart", "payment"].map(machineNamed);
+  const routes: VizOutputRoutes = {
+    cart: { checkedOut: [{ to: "elsewhere", event: "checkedOut", at: "cart.ts:4" }] },
+  };
+  expect(flowOfDocument(machines, routes).handoffs).toEqual([]);
+});
+
+test("the same route listed twice is one handoff", () => {
+  const machines = ["cart", "payment"].map(machineNamed);
+  const route = { to: "payment", event: "checkedOut", at: "cart.ts:4" };
+  const routes: VizOutputRoutes = { cart: { a: [route], b: [route] } };
+  expect(flowOfDocument(machines, routes).handoffs).toEqual([
+    { from: "cart", to: "payment", event: "checkedOut" },
+  ]);
+});
+
+test("no routes at all draws every machine apart, in document order", () => {
+  const machines = ["b", "a"].map(machineNamed);
+  expect(flowOrder(flowOfDocument(machines, {}))).toEqual({
+    numbered: [],
+    apart: ["b", "a"],
+    forward: [],
+    back: [],
+  });
 });

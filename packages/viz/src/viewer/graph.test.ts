@@ -584,7 +584,11 @@ function crossingBoard(): VizMachine {
 describe("the flow board's halos", () => {
   test("a forward arrow that a back arrow crosses gets a halo just before its path, and no other does", () => {
     const board = crossingBoard();
-    const svg = renderBoard(document, { machine: board, width: 702.2222, open: () => undefined });
+    const svg = renderBoard(document, {
+      flow: flowOfBoard(board),
+      width: 702.2222,
+      open: () => undefined,
+    });
     const groups = [...svg.querySelectorAll("g.message")];
     const haloed: string[] = [];
     const order: boolean[] = [];
@@ -610,7 +614,7 @@ describe("the flow board's halos", () => {
 
   test("back arrows are drawn before forward ones, so a forward arrow lies over the back arrow it crosses", () => {
     const svg = renderBoard(document, {
-      machine: crossingBoard(),
+      flow: flowOfBoard(crossingBoard()),
       width: 702.2222,
       open: () => undefined,
     });
