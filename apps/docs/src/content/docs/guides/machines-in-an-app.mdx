@@ -100,6 +100,8 @@ A bare actor export is not a machine for the tools. See [what inspect needs from
 `startCheckout` sends each machine's output to the next machine's input. A page that lists these machines draws them as one flow, numbered in hand-over order. A machine with no such code is drawn without a number.
 
 ```ts
+import { cartMachine, checkedOut, paymentMachine } from "./checkout-flow";
+
 const cart = cartMachine.create();
 const payment = paymentMachine.create();
 cart.on("output", {

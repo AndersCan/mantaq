@@ -14,7 +14,7 @@ const waitingForParcel = state("waitingForParcel")();
 const shipped = state("shipped")().final();
 
 const checkOut = event("checkOut")();
-const checkedOut = event("checkedOut")();
+export const checkedOut = event("checkedOut")();
 const cardAccepted = event("cardAccepted")();
 const cardRefused = event("cardRefused")();
 const paid = event("paid")();
@@ -110,12 +110,16 @@ export function startCheckout() {
   });
   payment.on("output", {
     fn: (e) => {
-      if (e.type === "paid") packingActor.send(paid.create());
-    },
-  });
-  payment.on("output", {
-    fn: (e) => {
-      if (e.type === "declined") cart.send(declined.create());
+      switch (e.type) {
+        case "paid":
+          packingActor.send(paid.create());
+          break;
+        case "declined":
+          cart.send(declined.create());
+          break;
+        default:
+          break;
+      }
     },
   });
   packingActor.on("output", {
