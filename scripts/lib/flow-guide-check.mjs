@@ -1,4 +1,4 @@
-/** On the machines guide, the checkout flow draws four numbered boxes; a box opens its machine under `Flow`, and `Flow` returns to the board. */
+/** On the design page, the checkout flow draws four numbered boxes; a box opens its machine under `Flow`, and `Flow` returns to the board. */
 const SOURCE = "src/content/docs/checkout-flow.ts";
 const ORDER = [
   ["cart", "1"],
@@ -7,58 +7,83 @@ const ORDER = [
   ["shipping", "4"],
 ];
 const ARROWS = ["checkedOut", "paid", "packed"];
+const BACK_SELECTOR = 'g.message[data-back="true"] > text';
+const BACK_LABEL = "back to 1: declined";
+
+function text(value) {
+  return (value ?? "").replace(/\s+/g, " ").trim();
+}
 
 function boxOf(options) {
   return options.flow.locator(`g.part[data-part="${options.name}"]`);
 }
 
-export async function flowGuideFailures(options) {
-  const tab = await options.browser.newPage();
-  await tab.goto(`${options.origin}${options.base}guides/machines-in-an-app/`);
-  const flow = tab.locator(`.mantaq-machine[data-mantaq-src="${SOURCE}"]`);
-  const drawn = await flow
-    .locator("g.part")
-    .first()
-    .waitFor({ timeout: 10_000 })
-    .then(
-      () => true,
-      () => false,
-    );
-  if (!drawn) {
-    await tab.close();
-    return ["machines guide: the checkout flow draws no boxes"];
-  }
-  const orders = await Promise.all(
-    ORDER.map(([name]) => boxOf({ flow, name }).getAttribute("data-order")),
+function labelOf(options) {
+  return options.flow
+    .locator(options.selector)
+    .textContent()
+    .catch(() => undefined);
+}
+
+function appeared(locator) {
+  return locator.waitFor({ timeout: 5_000 }).then(
+    () => true,
+    () => false,
   );
-  const failures = ORDER.flatMap(([name, order], index) =>
-    orders[index] === order
+}
+
+async function checkFlow(options) {
+  const { flow } = options;
+  const boxes = await Promise.all(
+    ORDER.map(([name]) => labelOf({ flow, selector: `g.part[data-part="${name}"] > text` })),
+  );
+  const boxFailures = ORDER.flatMap(([name, order], index) =>
+    text(boxes[index]) === `${order} ${name}`
       ? []
-      : [`machines guide: ${name} is numbered ${orders[index]}, not ${order}`],
+      : [`design page: box ${name} reads "${text(boxes[index])}", not "${order} ${name}"`],
   );
-  const arrowCounts = await Promise.all(
-    ARROWS.map((event) => flow.locator(`[data-event="${event}"]`).count()),
+
+  const labels = await Promise.all([
+    ...ARROWS.map((event) =>
+      labelOf({ flow, selector: `g.message[data-event="${event}"] > text` }),
+    ),
+    labelOf({ flow, selector: BACK_SELECTOR }),
+  ]);
+  const arrowFailures = ARROWS.flatMap((event, index) =>
+    text(labels[index]).includes(event) ? [] : [`design page: no arrow labelled ${event}`],
   );
-  for (const [index, count] of arrowCounts.entries()) {
-    if (count === 0) failures.push(`machines guide: no arrow labelled ${ARROWS[index]}`);
-  }
-  if ((await flow.locator('[data-back="true"]').count()) === 0) {
-    failures.push("machines guide: no back arrow for declined");
+  const backLabel = text(labels[ARROWS.length]);
+  if (backLabel !== BACK_LABEL) {
+    arrowFailures.push(`design page: back arrow reads "${backLabel}", not "${BACK_LABEL}"`);
   }
 
   await boxOf({ flow, name: "payment" }).click();
-  const trailText = (await flow.locator(".viz-bar").textContent()) ?? "";
-  if (!trailText.includes("2 payment")) {
-    failures.push(`machines guide: after clicking 2 payment the trail reads "${trailText.trim()}"`);
-  }
+  const trailShown = await appeared(flow.locator(".viz-bar").filter({ hasText: "2 payment" }));
+  const trail = text(await labelOf({ flow, selector: ".viz-bar-start" }));
+  const trailFailures =
+    trailShown && /^Flow\s*›?\s*2 payment/.test(trail)
+      ? []
+      : [`design page: after clicking 2 payment the trail reads "${trail}"`];
+
   await flow.getByRole("button", { name: "Flow" }).click();
-  const back = await boxOf({ flow, name: "cart" })
-    .waitFor({ timeout: 5_000 })
-    .then(
-      () => true,
-      () => false,
-    );
-  if (!back) failures.push("machines guide: Flow does not return to the board");
+  const returned = await appeared(boxOf({ flow, name: "cart" }));
+  const returnFailures = returned ? [] : ["design page: Flow does not return to the board"];
+
+  return [...boxFailures, ...arrowFailures, ...trailFailures, ...returnFailures];
+}
+
+async function checkTab(options) {
+  await options.tab.goto(`${options.origin}${options.base}design/`);
+  const flow = options.tab.locator(`.mantaq-machine[data-mantaq-src="${SOURCE}"]`);
+  const drawn = await appeared(flow.locator("g.part").first());
+  return drawn ? checkFlow({ flow }) : ["design page: the checkout flow draws no boxes"];
+}
+
+export async function flowGuideFailures(options) {
+  const tab = await options.browser.newPage();
+  const failures = await checkTab({ tab, origin: options.origin, base: options.base }).catch(
+    (error) => [`design page: the checkout flow check threw: ${error.message}`],
+  );
   await tab.close();
   return failures;
 }

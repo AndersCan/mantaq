@@ -31,3 +31,29 @@ test("a refused card sends the buyer back to a cart they can change", () => {
   payment.send({ type: "cardRefused" });
   expect(seen).toEqual(["shopping", "waitingForPayment", "shopping"]);
 });
+
+test("a refused card can be retried, and the retry is charged", () => {
+  const { cart, payment } = startCheckout();
+  const seen: string[] = [];
+  payment.on("change", { fn: (snap) => seen.push(snap.path[0] ?? "") });
+  cart.send({ type: "checkOut" });
+  payment.send({ type: "cardRefused" });
+  cart.send({ type: "checkOut" });
+  payment.send({ type: "cardAccepted" });
+  expect(seen).toEqual([
+    "waitingForCart",
+    "awaitingCard",
+    "waitingForCart",
+    "awaitingCard",
+    "charged",
+  ]);
+});
+
+test("a second checkout while the card is pending changes nothing", () => {
+  const { cart, payment } = startCheckout();
+  const seen: string[] = [];
+  payment.on("change", { fn: (snap) => seen.push(snap.path[0] ?? "") });
+  cart.send({ type: "checkOut" });
+  cart.send({ type: "checkOut" });
+  expect(seen).toEqual(["waitingForCart", "awaitingCard"]);
+});

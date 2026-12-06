@@ -3,8 +3,6 @@ title: Machines in an application
 description: Build a machine with machine(id, { create }), so the app and every test get their own actor, ports and clock.
 ---
 
-import Machine from "@mantaq/inspect/astro/Machine.astro";
-
 ## What
 
 A machine is `machine(id, { create })`: a name and a `create` that builds a fresh actor. Ports are options with defaults.
@@ -99,7 +97,7 @@ A bare actor export is not a machine for the tools. See [what inspect needs from
 
 ## One flow across machines
 
-Machines that hand work to each other can be drawn as one flow. `startCheckout` sends each machine's output to the next machine's input, so the diagram numbers the machines in hand-over order. A machine with no such code is drawn without a number.
+`startCheckout` sends each machine's output to the next machine's input. A page that lists these machines draws them as one flow, numbered in hand-over order. A machine with no such code is drawn without a number.
 
 ```ts
 const cart = cartMachine.create();
@@ -110,7 +108,3 @@ cart.on("output", {
   },
 });
 ```
-
-<Machine src="src/content/docs/checkout-flow.ts" />
-
-Click `2 payment` to open that machine; `Flow` returns to the board.
