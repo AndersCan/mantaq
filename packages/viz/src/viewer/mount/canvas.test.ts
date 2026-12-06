@@ -176,7 +176,7 @@ test("without flow and with no steps, the bar has no path", () => {
   expect(root.querySelector(".focus-path")).toBeNull();
 });
 
-test("a click on a crumb without flow keeps the steps up to it", () => {
+test("a click on a crumb without flow clears the steps past the clicked crumb", () => {
   const doc = document;
   const root = doc.createElement("div");
   const bar = doc.createElement("div");
