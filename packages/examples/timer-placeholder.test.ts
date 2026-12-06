@@ -84,7 +84,10 @@ test("designing.md timer template: asking again while already waiting leaves the
   const actor = timedInvite.create({ clock });
   clock.advance(400_000);
   actor.send(askAgain.create());
-  expect(matches(actor, "waitingForAnswer")).toBe(true);
+  expect({
+    matches: matches(actor, "waitingForAnswer"),
+    done: actor.snapshot().done,
+  }).toEqual({ matches: true, done: undefined });
   clock.advance(500_000);
   expect({
     matches: matches(actor, "answerTimedOut"),
