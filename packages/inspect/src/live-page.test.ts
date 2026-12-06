@@ -628,11 +628,13 @@ describe("mountDriven with several machines", () => {
     const root = document.createElement("div");
     mountDriven(root, { source: "test", text: JSON.stringify({ ...doc, machines }), targets: {} });
     enterPayment(root);
-    const entered = crumbsOf(root).includes("payment");
+    const entered = crumbsOf(root);
     goBoard(root);
+    const afterFlow = crumbsOf(root);
     openBox({ root, name: "second" });
-    expect({ entered, crumbs: crumbsOf(root), search: location.search }).toEqual({
-      entered: true,
+    expect({ entered, afterFlow, crumbs: crumbsOf(root), search: location.search }).toEqual({
+      entered: ["Flow", "grouped", "payment"],
+      afterFlow: [],
       crumbs: ["Flow", "second"],
       search: "?machine=grouped",
     });
