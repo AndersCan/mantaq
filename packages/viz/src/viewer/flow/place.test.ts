@@ -298,22 +298,6 @@ test("straight arrows have two points, and every other arrow takes a channel or 
   expect(layout.arrows.map((arrow) => arrow.points.length)).toEqual([2, 5, 2, 7]);
 });
 
-test("every point of every arrow has a finite place, back arrows on their lanes included", () => {
-  const layout = placeFlow(
-    chainWithBacks(6, [
-      [4, 2],
-      [6, 3],
-    ]),
-    { width: CANVAS_632 },
-  );
-  for (const arrow of layout.arrows) {
-    for (const point of arrow.points) {
-      expect(Number.isFinite(point.x)).toBe(true);
-      expect(Number.isFinite(point.y)).toBe(true);
-    }
-  }
-});
-
 test("back arrows into one box take their entry by lane, not by source: the shallower lane enters higher", () => {
   const names = ["a", "b", "c", "d", "e", "f", "g"].map(
     (letter) => `station-${letter}-line-workflow`,

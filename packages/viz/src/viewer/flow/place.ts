@@ -248,6 +248,7 @@ function slotsOf(input: SlotsInput): Slot[] {
     for (const [slot, index] of byLine.entries()) {
       slots[index].entryY = spot.top + (BOX_HEIGHT * (slot + 1)) / (count + 1);
     }
+    // The clamp keeps a fan-in inside the gap beside a tight row; place.test.ts fails without it.
     const step = Math.min(LANE_STEP, input.gap / 2 / count);
     const forward = byLine.filter((index) => !plans[index].back);
     forward.sort((first, second) => slots[first].entryY - slots[second].entryY);
@@ -330,7 +331,7 @@ function plansOf(measure: Measure, order: FlowOrder): Plan[] {
     });
   }
   const channelUse = Array.from({ length: measure.rowCount }, () => 0);
-  // A back arrow runs right from its source, so one whose source lies further left takes the lower channel.
+  // A back arrow runs right from its source, so the one whose source lies further left takes the lower channel (the pinned back-over-back counts need this sort).
   const backs = plans.filter((leg) => leg.back);
   backs.sort((first, second) => second.from - first.from);
   const forwards = plans.filter((leg) => !leg.back);
