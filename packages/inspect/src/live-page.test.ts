@@ -562,6 +562,45 @@ describe("mountDriven with several machines", () => {
     root.remove();
   });
 
+  test("a machine with no handoff opens with its trail and no number", async () => {
+    history.replaceState(undefined, "", "?");
+    const root = document.createElement("div");
+    mountDriven(root, { source: "test", text: await twoText(), targets: {} });
+    openBox({ root, name: "second" });
+    expect(crumbsOf(root)).toEqual(["Flow", "second"]);
+  });
+
+  test("opening a box stops the board's width redraw and drops the board's classes", async () => {
+    const disconnected: number[] = [];
+    let created = 0;
+    function FakeObserver(): object {
+      const index = ++created;
+      return {
+        observe: () => undefined,
+        unobserve: () => undefined,
+        disconnect: () => disconnected.push(index),
+      };
+    }
+    const previous = Reflect.get(window, "ResizeObserver");
+    Reflect.set(window, "ResizeObserver", FakeObserver);
+    history.replaceState(undefined, "", "?");
+    const root = document.createElement("div");
+    document.body.append(root);
+    try {
+      mountDriven(root, { source: "test", text: await twoText(), targets: {}, routes: wired });
+      const boardClass = root.classList.contains("not-content");
+      openBox({ root, name: "second" });
+      expect({
+        boardClass,
+        machineClass: root.classList.contains("not-content"),
+        board: disconnected,
+      }).toEqual({ boardClass: true, machineClass: false, board: [1] });
+    } finally {
+      Reflect.set(window, "ResizeObserver", previous);
+      root.remove();
+    }
+  });
+
   test("?machine= opens that machine with the trail, not the board", async () => {
     history.replaceState(undefined, "", "?machine=second");
     const root = document.createElement("div");
@@ -582,7 +621,7 @@ describe("mountDriven with several machines", () => {
     });
   });
 
-  test("a focus path inside a machine is kept after Flow, and dropped when another machine opens", async () => {
+  test("a focus path inside a machine is dropped by Flow and when another machine opens", async () => {
     history.replaceState(undefined, "", "?machine=grouped");
     const doc = JSON.parse(await groupedText());
     const machines = [doc.machines[0], { ...doc.machines[0], id: "second" }];
@@ -758,6 +797,8 @@ describe("mountDriven runs by name", () => {
     const root = document.createElement("div");
     mountDriven(root, { source: "test", text: await withRuns(), targets: { checkout: create } });
     expect(boardLabels(root)).toEqual(["checkout", "second"]);
+    openBox({ root, name: "checkout" });
+    expect(current(root)).toBe("basicInfo");
     expect(root.querySelector("[data-run-missing]")).toBeNull();
   });
 });
