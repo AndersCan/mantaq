@@ -50,7 +50,7 @@ async function checkFlow(options) {
     labelOf({ flow, selector: BACK_SELECTOR }),
   ]);
   const arrowFailures = ARROWS.flatMap((event, index) =>
-    text(labels[index]).includes(event) ? [] : [`design page: no arrow labelled ${event}`],
+    text(labels[index]) === event ? [] : [`design page: no arrow labelled ${event}`],
   );
   const backLabel = text(labels[ARROWS.length]);
   if (backLabel !== BACK_LABEL) {
@@ -89,6 +89,6 @@ export async function flowGuideFailures(options) {
   const failures = await checkTab({ tab, origin: options.origin, base: options.base }).catch(
     (error) => [`design page: the checkout flow check threw: ${error.message}`],
   );
-  await tab.close();
+  await tab.close().catch(() => {});
   return failures;
 }
