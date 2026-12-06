@@ -4,7 +4,7 @@
  * link names (`?machine=&step=&focus=`) and keeps the walk since then in memory, so a
  * redraw after a save replays it on the new code and a reload starts again.
  */
-import { mountViewer, showIssues } from "@mantaq/viz/viewer";
+import { flowOrderOf, mountFlowBoard, mountViewer, showIssues } from "@mantaq/viz/viewer";
 import type { VizDocument, VizDriver, VizOutputRoutes } from "@mantaq/viz";
 import { createDriver } from "./drive.ts";
 import { replaySteps } from "./replay.ts";
@@ -148,31 +148,6 @@ function screenOption(context: {
     : {};
 }
 
-interface PickerOptions {
-  listed: VizDocument["machines"];
-  /** The machine shown; its button is disabled. */
-  id: string;
-  select: (machine: string) => void;
-}
-
-/** One button per machine; none when the document holds one machine or none. */
-function pickerOf(doc: Document, options: PickerOptions): HTMLElement[] {
-  const { listed, id } = options;
-  if (listed.length <= 1) return [];
-  const bar = doc.createElement("nav");
-  bar.className = "machines";
-  bar.setAttribute("aria-label", "Machines");
-  for (const machine of listed) {
-    const button = doc.createElement("button");
-    button.type = "button";
-    button.textContent = machine.id;
-    button.disabled = machine.id === id;
-    button.addEventListener("click", () => options.select(machine.id));
-    bar.append(button);
-  }
-  return [bar];
-}
-
 interface MountDrivenContext {
   source: string;
   text: string;
@@ -189,27 +164,62 @@ interface MountDrivenContext {
   run?: string;
 }
 
-/** Mount the document at `text`; machines with a target run live, the rest show the diagram and Details only. */
+/** Pages whose reader is on the flow board, not in a machine. */
+const onBoard = new WeakSet<HTMLElement>();
+/** Stops each root's board redraw on width changes when the page moves on from the board. */
+const unmountBoard = new WeakMap<HTMLElement, () => void>();
+
+/** Mount the document at `text`: a flow board when it holds several machines and none is opened, else the machine. */
 export function mountDriven(root: HTMLElement, context: MountDrivenContext): void {
   const parsed = parseViz(context.text);
   if (Either.isLeft(parsed)) {
     showIssues(root, { source: context.source, issues: parsed[0] });
     return;
   }
-  const viz = parsed[1];
-  const options = ownWalk(root, viz);
+  placeOn(root, { viz: parsed[1], context });
+}
+
+/** What `placeOn` shows: the document, the page's context, and the board box to focus when it is the board. */
+interface PlaceOptions {
+  viz: VizDocument;
+  context: MountDrivenContext;
+  focusMachine?: string;
+}
+
+/** Shows the board or the machine the reader is on; `focusMachine` is the box to focus on the board. */
+function placeOn(root: HTMLElement, place: PlaceOptions): void {
+  unmountBoard.get(root)?.();
+  unmountBoard.delete(root);
+  const options = ownWalk(root, place.viz);
+  const several = place.viz.machines.length > 1;
+  const unopened = onBoard.has(root) || options.machine === undefined;
+  if (several && unopened) {
+    showBoard(root, place);
+    return;
+  }
+  showMachine({ root, place, walk: options });
+}
+
+/** The machine the walk names, with its live driver; opened from the board, its path starts at `Flow`. */
+interface MachineOptions {
+  root: HTMLElement;
+  place: PlaceOptions;
+  walk: WalkOptions;
+}
+
+function showMachine(machine: MachineOptions): void {
+  const { root, place, walk: options } = machine;
+  const { viz, context } = place;
+  onBoard.delete(root);
+  root.classList.remove("viz", "not-content");
   const chosen = only(viz, options.machine ?? null);
   const id = chosen.machines[0]?.id ?? "";
   const create = liveCreate(context.targets, id);
   const opened = options.run ?? pageRun(context.run, options).run;
   const shown = runWithEffects(chosen, { create, effectMode: context.effectMode, run: opened });
-  function select(machine: string): void {
-    walked.set(root, { machine, steps: [], payloads: [], focus: [] });
-    mountDriven(root, context);
-  }
   const doc = root.ownerDocument;
   const viewer = doc.createElement("div");
-  root.replaceChildren(...pickerOf(doc, { listed: viz.machines, id, select }), viewer);
+  root.replaceChildren(viewer);
   const driver = liveDriver(id, create, context.effectMode);
   mountViewer(viewer, shown, {
     ...options,
@@ -221,8 +231,48 @@ export function mountDriven(root: HTMLElement, context: MountDrivenContext): voi
     ...(driver === undefined ? {} : { driver }),
     ...screenOption({ doc, preview: context.preview, id }),
     ...(context.diagramOnly === true ? { diagramOnly: true } : {}),
+    ...flowTrailOf({ root, place, id }),
     ...(id === viz.machines[0]?.id ? pageRun(context.run, options) : {}),
   });
+}
+
+/** The path's trail for `id` when the document has several machines: its number on the board, and `Flow` back to the board. */
+interface TrailOptions {
+  root: HTMLElement;
+  place: PlaceOptions;
+  id: string;
+}
+
+function flowTrailOf(trail: TrailOptions): Pick<ViewerOptions, "flow"> {
+  const { root, place, id } = trail;
+  const { viz, context } = place;
+  if (viz.machines.length < 2) return {};
+  const order = flowOrderOf(viz.machines, context.routes ?? {}).get(id);
+  function back(): void {
+    walked.delete(root);
+    onBoard.add(root);
+    placeOn(root, { viz, context, focusMachine: id });
+  }
+  return { flow: { order, back } };
+}
+
+/** The flow board of `viz`: a box opens its machine; the page remembers that and redraws it. */
+function showBoard(root: HTMLElement, place: PlaceOptions): void {
+  const { viz, context, focusMachine } = place;
+  onBoard.add(root);
+  unmountBoard.set(
+    root,
+    mountFlowBoard(root, {
+      viz,
+      ...routesOf(context),
+      open: (machine) => {
+        walked.set(root, { machine, steps: [], payloads: [], focus: [] });
+        onBoard.delete(root);
+        placeOn(root, { viz, context });
+      },
+      ...(focusMachine === undefined ? {} : { focusMachine }),
+    }),
+  );
 }
 
 /** Fetch the document from `source` and mount it; call again to redraw, keeping the walk the reader took. */

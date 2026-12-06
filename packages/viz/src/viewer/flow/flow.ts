@@ -161,3 +161,12 @@ function handOverOrder(order: HandOver): string[] {
   }
   return numbered;
 }
+
+/** Each machine's number on the board, from 1: the machines with a handoff, in hand-over order. A machine not in the map has no number. */
+export function flowOrderOf(
+  machines: ReadonlyArray<VizMachine>,
+  routes: VizOutputRoutes,
+): Map<string, number> {
+  const { numbered } = flowOrder(flowOfDocument(machines, routes));
+  return new Map(numbered.map((name, index) => [name, index + 1]));
+}

@@ -13,6 +13,7 @@ import { Either } from "@mantaq/utils";
 export { mountViewer };
 export { mountFlowBoard } from "./flow/board-mount.ts";
 export type { FlowBoardOptions } from "./flow/board-mount.ts";
+export { flowOrderOf } from "./flow/flow.ts";
 export type { NavigatedBy, ViewerOptions };
 export type { EnteredGroup, Selection as ViewerSelection } from "./graph.ts";
 

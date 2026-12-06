@@ -45,6 +45,11 @@ describe("mantaqViz build", () => {
     globalThis.fetch = async () => new Response(text);
     await import(/* @vite-ignore */ pathToFileURL(join(out, entry)).href);
     const root = document.querySelector("#app");
+    await vi.waitFor(() => expect(root?.querySelector(".explore, g.part")).not.toBeNull());
+    if (root?.querySelector(".explore") === null) {
+      // Several machines open on the flow board: open the first one's box.
+      root.querySelector("g.part")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    }
     await vi.waitFor(() => expect(root?.querySelector(".graph g.edge.next")).not.toBeNull());
     expect(root !== null && sendVia(root)).toBe(true);
   });
