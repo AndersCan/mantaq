@@ -573,9 +573,12 @@ describe("mountDriven with several machines", () => {
     history.replaceState(undefined, "", "?");
     const root = document.createElement("div");
     mountDriven(root, { source: "test", text: await documentText(), targets: {} });
-    expect({ board: boardLabels(root), path: root.querySelector(".focus-path") }).toEqual({
+    expect({
+      board: boardLabels(root),
+      path: root.querySelector(".focus-path") ?? undefined,
+    }).toEqual({
       board: [],
-      path: null,
+      path: undefined,
     });
   });
 
@@ -700,7 +703,7 @@ describe("mountDriven runs by name", () => {
   });
 
   test("the run the page names opens at its end", async () => {
-    history.replaceState(null, "", "?machine=checkout");
+    history.replaceState(undefined, "", "?machine=checkout");
     const root = document.createElement("div");
     mountDriven(root, {
       source: "test",
@@ -712,7 +715,7 @@ describe("mountDriven runs by name", () => {
   });
 
   test("a step taken wins over the run the page names on a redraw", async () => {
-    history.replaceState(null, "", "?machine=checkout");
+    history.replaceState(undefined, "", "?machine=checkout");
     const root = document.createElement("div");
     const context = { source: "test", text: await withRuns(), targets: { checkout: create } };
     mountDriven(root, context);
@@ -737,7 +740,7 @@ describe("mountDriven runs by name", () => {
   });
 
   test("picking another machine opens its start, not the run the page names", async () => {
-    history.replaceState(null, "", "?machine=checkout");
+    history.replaceState(undefined, "", "?machine=checkout");
     const root = document.createElement("div");
     mountDriven(root, {
       source: "test",

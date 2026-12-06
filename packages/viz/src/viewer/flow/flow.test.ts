@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import type { Flow, Handoff } from "./flow.ts";
-import { flowOfBoard, flowOfDocument, flowOrder } from "./flow.ts";
+import { flowOfBoard, flowOfDocument, flowOrder, flowOrderOf } from "./flow.ts";
 import type { VizMachine, VizOutputRoutes } from "../../schema.ts";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
@@ -233,4 +233,18 @@ test("a handoff to a machine not in the flow is dropped, so the machines have no
     numbered: [],
     forward: [],
   });
+});
+
+test("flowOrderOf numbers the handed-over machines from 1 and leaves the rest without a number", () => {
+  const machines = ["cart", "payment", "packing", "notes"].map((id) => ({ ...whole, id }));
+  const routes: VizOutputRoutes = {
+    cart: { checkedOut: [{ to: "payment", event: "checkedOut", at: "cart.ts:4" }] },
+    payment: { paid: [{ to: "packing", event: "paid", at: "payment.ts:9" }] },
+  };
+  const numbers = flowOrderOf(machines, routes);
+  expect([...numbers.entries()]).toEqual([
+    ["cart", 1],
+    ["payment", 2],
+    ["packing", 3],
+  ]);
 });
