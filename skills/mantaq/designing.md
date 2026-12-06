@@ -82,7 +82,7 @@ Skip what is already there: `@mantaq/core` in package.json, `mantaqViz` in the v
    const waitedTooLong = event("WAITED_TOO_LONG")();
    /** Placeholder, not decided: the person is asked again after the timeout, and the wait starts over. Asked while still waiting, it is ignored and the original deadline stands. */
    const askAgain = event("ASK_AGAIN")();
-   /** The person closes the invite. */
+   /** Placeholder, not decided: the person closes the invite. */
    const giveUp = event("GIVE_UP")();
 
    /** Placeholder, not decided: each timeout can ask again, so this actor is reused for every ask. Closing the invite ends it in `inviteClosed`, the only final state. */
