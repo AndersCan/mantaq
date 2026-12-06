@@ -19,6 +19,15 @@ const listed = (selector: string) =>
       .some((s) => s.trim() === selector),
   ) ?? "";
 
+test("a crossing halo is a solid canvas-coloured stroke, not the dotted arrow style it sits in", () => {
+  const halo = listed(".viz .board .halo");
+  expect(halo).toMatch(/stroke:\s*var\(--bg\)/);
+  expect(halo).toMatch(/stroke-width:\s*6/);
+  expect(halo).toMatch(/fill:\s*none/);
+  expect(halo).toMatch(/stroke-dasharray:\s*none/);
+  expect(halo).toMatch(/stroke-linecap:\s*butt/);
+});
+
 test("a clicked item is teal and stays teal over the walk colours", () => {
   expect(listed(".viz .graph .selected .frame")).toMatch(/stroke:\s*var\(--select\)/);
   const override = css.lastIndexOf(".viz .graph .selected path");

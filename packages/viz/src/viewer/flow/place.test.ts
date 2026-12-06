@@ -13,6 +13,7 @@ import { textWidth } from "../layout.ts";
 const EDGE = 0.5;
 /** The gutter step between arrows entering one box, in board units (`LANE_STEP` in place.ts). */
 const LANE_STEP = 8;
+const CLEAR = 8;
 const CANVAS_632 = 632 / BOARD_PX_PER_UNIT;
 const CANVAS_1280 = 1280 / BOARD_PX_PER_UNIT;
 const whole: VizMachine = JSON.parse(
@@ -728,6 +729,42 @@ test("a name too long for a box is cut with an ellipsis and fits inside the box'
   expect(first?.text.endsWith("…")).toBe(true);
   expect(textWidth(first?.text ?? "")).toBeLessThanOrEqual((first?.width ?? 0) - 2 * BOX_PAD);
   expectClear(layout);
+});
+
+test("every arrow label keeps 8 units clear of every other arrow's entry drop and entry run", () => {
+  const backs: Array<[number, number]> = [
+    [4, 2],
+    [6, 3],
+  ];
+  // Approximate label ink: the text sits on its baseline, ~10 units up and ~3 down.
+  const ASCENT = 10;
+  const DESCENT = 3;
+  const cases: Array<[FlowOrder, number]> = [
+    [checkout, CANVAS_632],
+    [checkout, CANVAS_1280],
+    [chainOf(10), CANVAS_632],
+    [chainWithBacks(6, backs), CANVAS_1280],
+  ];
+  for (const [order, width] of cases) {
+    const { arrows } = placeFlow(order, { width });
+    for (const arrow of arrows) {
+      const half = textWidth(arrow.text) / 2 + CLEAR;
+      const around: Rect = {
+        left: arrow.label.x - half,
+        right: arrow.label.x + half,
+        top: arrow.label.y - ASCENT - CLEAR,
+        bottom: arrow.label.y + DESCENT + CLEAR,
+      };
+      for (const other of arrows) {
+        // Forward arrows' entry drops and runs are the ones this layout spreads; a back arrow's way up is the lane's, not checked here.
+        if (other === arrow || other.back) continue;
+        const entry = segmentsOf(other).slice(-2);
+        for (const segment of entry) {
+          expect(crosses(around, segment), `${arrow.text} x ${other.text}`).toBe(false);
+        }
+      }
+    }
+  }
 });
 
 test("the checkout's decline runs no wire across a straight arrow, at 632 and 1280 px", () => {

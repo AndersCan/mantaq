@@ -338,6 +338,8 @@
   fill: none;
   stroke: var(--bg);
   stroke-width: 6;
+  stroke-dasharray: none;
+  stroke-linecap: butt;
 }
 
 .viz .worker-row {
