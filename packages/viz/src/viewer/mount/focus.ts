@@ -2,6 +2,7 @@ import { enteredGroupOf, groupMachine } from "../groups/group-machine.ts";
 import { foldGroups, groupNodesOf } from "../groups/fold-groups.ts";
 import { partMachine, partName, partsOf } from "../parts.ts";
 import type { EnteredGroup } from "../graph.ts";
+import type { FlowTrail } from "./viewer-options.ts";
 import { isNever } from "../../is-never.ts";
 import type { VizMachine } from "../../schema.ts";
 
@@ -10,10 +11,11 @@ export type FocusStep =
   | { kind: "part"; part: string; name: string }
   | { kind: "enter"; node: string; name: string };
 
-/** A crumb of the path: its label and how many steps a click on it keeps. */
-interface Crumb {
+/** A crumb of the path: its label and how many steps a click on it keeps; `back` replaces that for the `Flow` crumb. */
+export interface Crumb {
   label: string;
   keep: number;
+  back?: () => void;
 }
 
 /** What a focus path shows, resolved against the document. */
@@ -31,6 +33,22 @@ export interface Focus {
   /** The id of the group node entered (`@payment`); undefined when none is. */
   groupNode: string | undefined;
   crumbs: Crumb[];
+}
+
+export interface CrumbsOptions {
+  focus: Focus;
+  /** Set when the viewer is opened from a flow board. */
+  flow: FlowTrail | undefined;
+}
+
+/** The path as drawn: opened from a flow board, `Flow` leads and the root reads `<order> <machine>`. */
+export function crumbsOf(options: CrumbsOptions): Crumb[] {
+  const { focus, flow } = options;
+  if (flow === undefined) return focus.crumbs;
+  const [root, ...rest] = focus.crumbs;
+  if (root === undefined) return [];
+  const label = flow.order === undefined ? root.label : `${flow.order} ${root.label}`;
+  return [{ label: "Flow", keep: 0, back: flow.back }, { ...root, label }, ...rest];
 }
 
 interface Level {

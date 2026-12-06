@@ -1,4 +1,4 @@
-import { decodeFocus, focusOf, focusTokens, unknownFocusText } from "./focus.ts";
+import { crumbsOf, decodeFocus, focusOf, focusTokens, unknownFocusText } from "./focus.ts";
 import { describe, expect, test } from "vite-plus/test";
 import { edgeOf, groupedCheckout, machineOf, stateOf } from "../groups/shop-machines.ts";
 import { foldGroups } from "../groups/fold-groups.ts";
@@ -102,5 +102,52 @@ describe("the machine the canvas draws", () => {
       plain: focusOf([], { root: plain }).drawn === plain,
       grouped: focusOf([], { root: checkout }).drawn === foldGroups(checkout),
     }).toEqual({ plain: true, grouped: true });
+  });
+});
+
+describe("the trail opened from a flow board", () => {
+  const plain = machineOf({ states: [stateOf("idle", { initial: true })], edges: [] });
+  const machine: VizMachine = { ...plain, id: "payment" };
+
+  test("starts at Flow and numbers the root crumb when the machine has an order", () => {
+    const focus = focusOf([], { root: machine });
+    const labels = crumbsOf({ focus, flow: { order: 2, back: () => {} } }).map(
+      (crumb) => crumb.label,
+    );
+    expect(labels).toEqual(["Flow", "2 payment"]);
+  });
+
+  test("shows the machine's name alone when no handoff reaches it", () => {
+    const focus = focusOf([], { root: machine });
+    const labels = crumbsOf({ focus, flow: { order: undefined, back: () => {} } }).map(
+      (crumb) => crumb.label,
+    );
+    expect(labels).toEqual(["Flow", "payment"]);
+  });
+
+  test("keeps the group crumb after the root, and Flow calls back", () => {
+    const grouped = groupedCheckout();
+    const focus = focusOf([{ kind: "enter", node: "@payment", name: "payment" }], {
+      root: grouped,
+    });
+    let called = 0;
+    const crumbs = crumbsOf({ focus, flow: { order: 3, back: () => (called += 1) } });
+    crumbs[0]?.back?.();
+    expect({ labels: crumbs.map((crumb) => crumb.label), called }).toEqual({
+      labels: ["Flow", `3 ${grouped.id}`, "payment"],
+      called: 1,
+    });
+  });
+
+  test("without flow the crumbs are the focus's own", () => {
+    const focus = focusOf([], { root: machine });
+    expect(crumbsOf({ focus, flow: undefined })).toBe(focus.crumbs);
+  });
+
+  test("draws no crumb for a focus with none", () => {
+    const focus = focusOf([], { root: machine });
+    expect(
+      crumbsOf({ focus: { ...focus, crumbs: [] }, flow: { order: 1, back: () => {} } }),
+    ).toEqual([]);
   });
 });

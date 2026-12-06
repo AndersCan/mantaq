@@ -39,4 +39,14 @@ export interface ViewerOptions {
   diagramOnly?: boolean;
   /** Called when the reader enters a group, before the viewer draws it: the group node's id (`node`) and the group's name. The viewer shows the group itself. */
   onEnterGroup?: (entered: EnteredGroup) => void;
+  /** Opened from a flow board: the path starts `Flow › <order> <machine>` and `Flow` calls `back`. `order` is undefined for a machine no handoff reaches. */
+  flow?: FlowTrail;
+}
+
+/** How a machine opened from a flow board names its place there. */
+export interface FlowTrail {
+  /** The machine's number on the board, from 1; undefined when it has none. */
+  order: number | undefined;
+  /** Goes back to the flow board. */
+  back: () => void;
 }

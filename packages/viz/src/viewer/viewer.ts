@@ -200,6 +200,7 @@ function drawMachine(machine: VizMachine, context: DrawContext): void {
     afterSwap: refresh,
     mark,
     choose,
+    flow: options.flow,
   });
   context.redraws.canvas = canvas;
   context.redraws.escape = () => closeSelection(panel, { view, refresh }) || canvas.back();

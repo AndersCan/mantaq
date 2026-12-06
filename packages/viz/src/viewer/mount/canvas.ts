@@ -6,10 +6,11 @@ import {
   renderGraph,
   roomAtFloor,
 } from "../graph.ts";
+import type { Crumb, Focus, FocusMove, FocusStep } from "./focus.ts";
+import { crumbsOf } from "./focus.ts";
 import { drawnNodeName, drawnNodeOf } from "../groups/fold-groups.ts";
 import type { EnteredGroup, GraphCallbacks, Selection } from "../graph.ts";
 import { keepInView } from "../keep-in-view.ts";
-import type { Focus, FocusMove, FocusStep } from "./focus.ts";
 import { partKeyOf, partName, partOf } from "../parts.ts";
 import { flowOfBoard } from "../flow/flow.ts";
 import { currentsOf } from "../compartments.ts";
@@ -18,6 +19,7 @@ import { html } from "../dom.ts";
 import type { Viewport } from "../viewport/viewport.ts";
 import { viewportOnCanvas } from "../canvas-navigation/canvas-viewport.ts";
 import type { ViewState } from "./view-state.ts";
+import type { FlowTrail } from "./viewer-options.ts";
 
 /** Board width in units where the canvas has no size (not laid out). */
 const BOARD_UNITS_UNMEASURED = 800;
@@ -34,6 +36,8 @@ export interface CanvasOptions {
   mark: () => void;
   /** Selects what a move lands on, so the next draw rings it and shows its Details. */
   choose: (selection: Selection) => void;
+  /** Set when the viewer is opened from a flow board: the path starts at `Flow`. */
+  flow?: FlowTrail;
 }
 
 export interface Canvas {
@@ -108,8 +112,8 @@ export function canvasOf(options: CanvasOptions): Canvas {
   }
   function pathOf(): HTMLElement[] {
     const focus = options.focus();
-    if (focus.steps.length === 0) return [];
-    const path = breadcrumbOf(doc, { focus, moveTo: (keep) => moveTo(focus.steps.slice(0, keep)) });
+    if (focus.steps.length === 0 && options.flow === undefined) return [];
+    const path = breadcrumbOf(doc, { focus, flow: options.flow, moveTo });
     if (focus.groupNode === undefined) return [path];
     return [path, html(doc, "p", { class: "walk-outside muted", role: "status" })];
   }
@@ -237,17 +241,23 @@ function noticeLines(doc: Document, options: NoticeOptions): HTMLElement[] {
 
 interface BreadcrumbOptions {
   focus: Focus;
-  moveTo: (keep: number) => void;
+  flow: FlowTrail | undefined;
+  moveTo: (steps: FocusStep[]) => void;
 }
 
 /** The path above the canvas: the root machine, then each machine opened and the group entered; a click on one goes back to it. The one shown is plain text that focus can land on. */
 function breadcrumbOf(doc: Document, options: BreadcrumbOptions): HTMLElement {
-  const { crumbs } = options.focus;
+  const { focus } = options;
+  const crumbs = crumbsOf({ focus, flow: options.flow });
   const crumbItems: HTMLElement[] = [];
   for (const [index, crumb] of crumbs.entries()) {
     crumbItems.push(
       html(doc, "li", {}, [
-        crumbOf(doc, { crumb, current: index === crumbs.length - 1, moveTo: options.moveTo }),
+        crumbOf(doc, {
+          crumb,
+          current: index === crumbs.length - 1,
+          moveTo: (keep) => options.moveTo(focus.steps.slice(0, keep)),
+        }),
       ]),
     );
   }
@@ -257,7 +267,7 @@ function breadcrumbOf(doc: Document, options: BreadcrumbOptions): HTMLElement {
 }
 
 interface CrumbOptions {
-  crumb: Focus["crumbs"][number];
+  crumb: Crumb;
   current: boolean;
   moveTo: (keep: number) => void;
 }
@@ -268,7 +278,8 @@ function crumbOf(doc: Document, options: CrumbOptions): HTMLElement {
     return html(doc, "span", { "aria-current": "location", tabindex: "-1" }, [crumb.label]);
   }
   const button = html(doc, "button", { type: "button" }, [crumb.label]);
-  button.addEventListener("click", () => options.moveTo(crumb.keep));
+  const { back } = crumb;
+  button.addEventListener("click", () => (back ? back() : options.moveTo(crumb.keep)));
   return button;
 }
 

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, test } from "vite-plus/test";
+import { machineOf, stateOf } from "../groups/shop-machines.ts";
 import { partName, partsOf } from "../parts.ts";
 import { canvasOf } from "./canvas.ts";
 import type { Focus } from "./focus.ts";
@@ -87,4 +88,90 @@ test("a click on a board box opens that part by its part key, not its box name",
   if (box === undefined) throw new Error(`no box for part ${part}`);
   box.dispatchEvent(new MouseEvent("click", { bubbles: true }));
   expect(view.focus).toEqual([{ kind: "part", part, name: partName(whole, part) }]);
+});
+
+test("opened from a flow board, the trail starts at Flow and the machine crumb is current", () => {
+  const doc = document;
+  const root = doc.createElement("div");
+  const bar = doc.createElement("div");
+  bar.className = "viz-bar";
+  const canvas = doc.createElement("div");
+  canvas.className = "canvas";
+  root.append(bar, canvas);
+  doc.body.append(root);
+  const machine: VizMachine = {
+    ...machineOf({ states: [stateOf("idle", { initial: true })], edges: [] }),
+    id: "payment",
+  };
+  const focus: Focus = {
+    steps: [],
+    canvas: "graph",
+    machine,
+    drawn: machine,
+    part: undefined,
+    groupNode: undefined,
+    crumbs: [{ label: "payment", keep: 0 }],
+  };
+  let backs = 0;
+  const mounted = canvasOf({
+    doc,
+    root,
+    view: initialView({}, { events: [] }),
+    focus: () => focus,
+    callbacks: () => {
+      throw new Error("not drawn in this test");
+    },
+    moved: () => {},
+    afterSwap: () => {},
+    mark: () => {},
+    choose: () => {},
+    flow: { order: 2, back: () => (backs += 1) },
+  });
+  mounted.framed();
+  const crumbItems = [...root.querySelectorAll(".focus-path li")];
+  const flowButton = root.querySelector<HTMLButtonElement>(".focus-path button");
+  flowButton?.click();
+  expect({
+    labels: crumbItems.map((crumb) => crumb.textContent),
+    current: root.querySelector('.focus-path [aria-current="location"]')?.textContent,
+    backs,
+  }).toEqual({ labels: ["Flow", "2 payment"], current: "2 payment", backs: 1 });
+});
+
+test("without flow and with no steps, the bar has no path", () => {
+  const doc = document;
+  const root = doc.createElement("div");
+  const bar = doc.createElement("div");
+  bar.className = "viz-bar";
+  const canvas = doc.createElement("div");
+  canvas.className = "canvas";
+  root.append(bar, canvas);
+  doc.body.append(root);
+  const machine: VizMachine = {
+    ...machineOf({ states: [stateOf("idle", { initial: true })], edges: [] }),
+    id: "payment",
+  };
+  const focus: Focus = {
+    steps: [],
+    canvas: "graph",
+    machine,
+    drawn: machine,
+    part: undefined,
+    groupNode: undefined,
+    crumbs: [{ label: "payment", keep: 0 }],
+  };
+  canvasOf({
+    doc,
+    root,
+    view: initialView({}, { events: [] }),
+    focus: () => focus,
+    callbacks: () => {
+      throw new Error("not drawn in this test");
+    },
+    moved: () => {},
+    afterSwap: () => {},
+    mark: () => {},
+    choose: () => {},
+  }).framed();
+  expect(root.querySelector(".focus-path")).toBeNull();
 });
