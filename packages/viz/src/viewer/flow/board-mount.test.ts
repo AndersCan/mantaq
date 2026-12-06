@@ -194,7 +194,7 @@ test("mounting twice on one root disconnects the first board's observer", () => 
 
 test("without a ResizeObserver the board still draws the four boxes", () => {
   const previous = Reflect.get(window, "ResizeObserver");
-  Reflect.set(window, "ResizeObserver", undefined);
+  Reflect.deleteProperty(window, "ResizeObserver");
   try {
     const root = document.createElement("div");
     document.body.append(root);
