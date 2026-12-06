@@ -223,3 +223,14 @@ test("forward handoffs leave a machine in the order of the machine they reach, t
     { from: "a", to: "c", event: "y" },
   ]);
 });
+
+test("a handoff to a machine not in the flow is dropped, so the machines have no order", () => {
+  const order = flowOrder({
+    machines: ["a", "b"],
+    handoffs: [{ from: "a", to: "ghost", event: "x" }],
+  });
+  expect({ numbered: order.numbered, forward: order.forward }).toEqual({
+    numbered: [],
+    forward: [],
+  });
+});

@@ -149,9 +149,17 @@ const headings = [
   <p>
     New: a page with two or more machines opens on one box per machine, numbered in the order the
     app code hands output from one to the next. Click a box to open that machine; Flow returns to
-    the board. Machines with no hand-over are drawn after the numbered ones. Not drawn on this page:
-    it needs a page with routes from the app code.
+    the board. Machines with no hand-over are drawn after the numbered ones.
   </p>
+  <Code
+    code={`const unmount = mountFlowBoard(root, {
+  viz,            // the document: every machine on the page
+  routes,         // where each machine's outputs go, from the app code
+  open: (name) => showMachine(name),
+});`}
+    lang="ts"
+    title="page.ts"
+  />
 
   <h2 id="tutorial-step">Tutorial step: start marker and self-transitions</h2>
   <p><strong>Awaiting approval</strong></p>

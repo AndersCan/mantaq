@@ -191,3 +191,22 @@ test("mounting twice on one root disconnects the first board's observer", () => 
     fake.restore();
   }
 });
+
+test("without a ResizeObserver the board still draws the four boxes", () => {
+  const previous = Reflect.get(window, "ResizeObserver");
+  Reflect.set(window, "ResizeObserver", undefined);
+  try {
+    const root = document.createElement("div");
+    document.body.append(root);
+    expect(() =>
+      mountFlowBoard(root, {
+        viz: documentOf(checkoutIds),
+        routes: checkoutRoutes,
+        open: () => {},
+      }),
+    ).not.toThrow();
+    expect(boxes(root)).toHaveLength(4);
+  } finally {
+    Reflect.set(window, "ResizeObserver", previous);
+  }
+});
