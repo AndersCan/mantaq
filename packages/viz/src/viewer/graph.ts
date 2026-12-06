@@ -25,8 +25,8 @@ import type {
   WalkInside,
 } from "./layout.ts";
 import type { FlowArrow, FlowBox, FlowLayout } from "./flow/place.ts";
-import { flowOfBoard, flowOrder } from "./flow/flow.ts";
-import { partName, partsOf } from "./parts.ts";
+import type { Flow as BoardFlow } from "./flow/flow.ts";
+import { flowOrder } from "./flow/flow.ts";
 import type { VizEdge, VizMachine } from "../schema.ts";
 import { drawnNodeName } from "./groups/fold-groups.ts";
 import { Either } from "@mantaq/utils";
@@ -719,15 +719,17 @@ function arrowGroup(doc: Document, arrow: FlowArrow): SVGElement {
 }
 
 export interface BoardOptions {
-  machine: VizMachine;
+  /** The machines and the handoffs between them; one box per machine. */
+  flow: BoardFlow;
   width: number;
-  open: (part: string) => void;
+  /** Called with a box's machine name when it is clicked or activated. */
+  open: (name: string) => void;
+  /** The `data-part` of a box named `name`: the parts board keeps each part's key; unset: the name. */
+  partKey?: (name: string) => string;
 }
 
 export function renderBoard(doc: Document, options: BoardOptions): SVGSVGElement {
-  const { machine } = options;
-  const board = placeFlow(flowOrder(flowOfBoard(machine)), { width: options.width });
-  const partOfName = new Map(partsOf(machine).map((part) => [partName(machine, part), part]));
+  const board = placeFlow(flowOrder(options.flow), { width: options.width });
   // Back arrows are drawn first, so a forward arrow that crosses one lies over it.
   const backFirst = [
     ...board.arrows.filter((arrow) => arrow.back),
@@ -735,13 +737,12 @@ export function renderBoard(doc: Document, options: BoardOptions): SVGSVGElement
   ];
   const wires = backFirst.map((arrow) => arrowGroup(doc, arrow));
   const boxes = board.boxes.map((box) => {
-    const part = partOfName.get(box.name) ?? "";
     const group = svg(
       doc,
       "g",
       {
         class: "part",
-        "data-part": part,
+        "data-part": options.partKey?.(box.name) ?? box.name,
         "data-order": box.order ?? null,
         "aria-label": boxAria(box, board),
       },
@@ -757,7 +758,7 @@ export function renderBoard(doc: Document, options: BoardOptions): SVGSVGElement
         svg(doc, "text", { x: box.x, y: box.y + 4, "text-anchor": "middle" }, [box.text]),
       ],
     );
-    activatable(group, () => options.open(part));
+    activatable(group, () => options.open(box.name));
     return group;
   });
   return svg(

@@ -1,5 +1,5 @@
 import { partName, partOf, partsOf } from "../parts.ts";
-import type { VizMachine } from "../../schema.ts";
+import type { VizMachine, VizOutputRoutes } from "../../schema.ts";
 
 /** One machine hands over to another: `from` sends `event` to `to`. */
 export interface Handoff {
@@ -28,19 +28,49 @@ export interface FlowOrder {
 /** The handoffs between the parts of a board, from the messages replayed on it. */
 export function flowOfBoard(machine: VizMachine): Flow {
   const machines = partsOf(machine).map((part) => partName(machine, part));
+  const candidates = (machine.fuzz?.messages ?? []).map((message) => ({
+    from: partName(machine, partOf(machine, message.from)),
+    to: partName(machine, partOf(machine, message.to)),
+    event: message.event,
+  }));
+  return { machines, handoffs: handoffsAmong({ machines, candidates }) };
+}
+
+/**
+ * One handoff per distinct (from, to, event) route between machines in `machines`; routes to a
+ * machine not listed are dropped. Machines in document order; a repeated id keeps its first.
+ */
+export function flowOfDocument(machines: ReadonlyArray<VizMachine>, routes: VizOutputRoutes): Flow {
+  const names: string[] = [];
+  for (const machine of machines) if (!names.includes(machine.id)) names.push(machine.id);
+  const candidates: Handoff[] = [];
+  for (const from of names) {
+    for (const list of Object.values(routes[from] ?? {})) {
+      for (const route of list) candidates.push({ from, to: route.to, event: route.event });
+    }
+  }
+  return { machines: names, handoffs: handoffsAmong({ machines: names, candidates }) };
+}
+
+interface AmongOptions {
+  machines: string[];
+  candidates: Handoff[];
+}
+
+/** The candidates between `machines`, without self-handoffs or repeats, in the order given. */
+function handoffsAmong(options: AmongOptions): Handoff[] {
+  const known = new Set(options.machines);
   const seen = new Set<string>();
   const handoffs: Handoff[] = [];
-  for (const message of machine.fuzz?.messages ?? []) {
-    const from = partName(machine, partOf(machine, message.from));
-    const target = partName(machine, partOf(machine, message.to));
-    const known = machines.includes(from) && machines.includes(target);
-    if (!known || from === target) continue;
-    const key = `${from}\u0000${target}\u0000${message.event}`;
+  for (const handoff of options.candidates) {
+    const ends = known.has(handoff.from) && known.has(handoff.to);
+    if (!ends || handoff.from === handoff.to) continue;
+    const key = `${handoff.from}\u0000${handoff.to}\u0000${handoff.event}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    handoffs.push({ from, to: target, event: message.event });
+    handoffs.push(handoff);
   }
-  return { machines, handoffs };
+  return handoffs;
 }
 
 /**

@@ -1,9 +1,9 @@
 import { expect, test } from "vite-plus/test";
 import type { Flow, Handoff } from "./flow.ts";
-import { flowOfBoard, flowOrder } from "./flow.ts";
+import { flowOfBoard, flowOfDocument, flowOrder } from "./flow.ts";
+import type { VizMachine, VizOutputRoutes } from "../../schema.ts";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
-import type { VizMachine } from "../../schema.ts";
 
 const whole: VizMachine = JSON.parse(
   readFileSync(join(import.meta.dirname, "..", "reference", "justus-whole-app.json"), "utf8"),
@@ -135,4 +135,102 @@ test("a machine that hands to itself is not a handoff", () => {
     fuzz: { ...fuzz, messages: [{ ...first, to: first.from }] },
   });
   expect(withSelf.handoffs).toEqual(base.handoffs);
+});
+
+function machineNamed(id: string): VizMachine {
+  return { ...whole, id };
+}
+
+const pageRoutes: VizOutputRoutes = {
+  cart: { checkedOut: [{ to: "payment", event: "checkedOut", at: "cart.ts:4" }] },
+  payment: {
+    paid: [{ to: "packing", event: "paid", at: "payment.ts:9" }],
+    declined: [{ to: "cart", event: "declined", at: "payment.ts:12" }],
+  },
+  packing: { packed: [{ to: "shipping", event: "packed", at: "packing.ts:3" }] },
+};
+
+test("a page's routes make the checkout flow, with the decline back", () => {
+  const machines = ["cart", "payment", "packing", "shipping", "reach"].map(machineNamed);
+  const order = flowOrder(flowOfDocument(machines, pageRoutes));
+  expect({ numbered: order.numbered, apart: order.apart, back: order.back }).toEqual({
+    numbered: ["cart", "payment", "packing", "shipping"],
+    apart: ["reach"],
+    back: [{ from: "payment", to: "cart", event: "declined" }],
+  });
+});
+
+test("a route to a machine not on the page is dropped", () => {
+  const machines = ["cart", "payment"].map(machineNamed);
+  const routes: VizOutputRoutes = {
+    cart: { checkedOut: [{ to: "elsewhere", event: "checkedOut", at: "cart.ts:4" }] },
+  };
+  expect(flowOfDocument(machines, routes).handoffs).toEqual([]);
+});
+
+test("the same route listed twice is one handoff", () => {
+  const machines = ["cart", "payment"].map(machineNamed);
+  const route = { to: "payment", event: "checkedOut", at: "cart.ts:4" };
+  const routes: VizOutputRoutes = { cart: { a: [route], b: [route] } };
+  expect(flowOfDocument(machines, routes).handoffs).toEqual([
+    { from: "cart", to: "payment", event: "checkedOut" },
+  ]);
+});
+
+test("a machine's route to itself is dropped", () => {
+  const machines = ["cart", "payment"].map(machineNamed);
+  const routes: VizOutputRoutes = {
+    cart: { again: [{ to: "cart", event: "again", at: "cart.ts:4" }] },
+  };
+  expect(flowOfDocument(machines, routes).handoffs).toEqual([]);
+});
+
+test("a machine id listed twice is one machine, and its first listing keeps its place", () => {
+  const machines = ["cart", "payment", "cart"].map(machineNamed);
+  const routes: VizOutputRoutes = {
+    cart: { checkedOut: [{ to: "payment", event: "checkedOut", at: "cart.ts:4" }] },
+  };
+  expect(flowOfDocument(machines, routes)).toEqual({
+    machines: ["cart", "payment"],
+    handoffs: [{ from: "cart", to: "payment", event: "checkedOut" }],
+  });
+});
+
+test("no routes at all draws every machine apart, in document order", () => {
+  const machines = ["b", "a"].map(machineNamed);
+  expect(flowOrder(flowOfDocument(machines, {}))).toEqual({
+    numbered: [],
+    apart: ["b", "a"],
+    forward: [],
+    back: [],
+  });
+});
+
+test("forward handoffs leave a machine in the order of the machine they reach, then by event", () => {
+  const flow: Flow = {
+    machines: ["a", "b", "c"],
+    handoffs: [
+      { from: "a", to: "c", event: "y" },
+      { from: "a", to: "b", event: "y" },
+      { from: "a", to: "c", event: "x" },
+      { from: "a", to: "b", event: "x" },
+    ],
+  };
+  expect(flowOrder(flow).forward).toEqual([
+    { from: "a", to: "b", event: "x" },
+    { from: "a", to: "b", event: "y" },
+    { from: "a", to: "c", event: "x" },
+    { from: "a", to: "c", event: "y" },
+  ]);
+});
+
+test("a handoff to a machine not in the flow is dropped, so the machines have no order", () => {
+  const order = flowOrder({
+    machines: ["a", "b"],
+    handoffs: [{ from: "a", to: "ghost", event: "x" }],
+  });
+  expect({ numbered: order.numbered, forward: order.forward }).toEqual({
+    numbered: [],
+    forward: [],
+  });
 });
