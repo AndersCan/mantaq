@@ -3,6 +3,8 @@ title: Machines in an application
 description: Build a machine with machine(id, { create }), so the app and every test get their own actor, ports and clock.
 ---
 
+import Machine from "@mantaq/inspect/astro/Machine.astro";
+
 ## What
 
 A machine is `machine(id, { create })`: a name and a `create` that builds a fresh actor. Ports are options with defaults.
@@ -94,3 +96,21 @@ The inspect Vite plugin draws and fuzzes every `machine(...)` your file exports.
 - A machine with a timer takes `clock` in `create` and passes it to `Actor`. A machine without timers never mentions a clock.
 
 A bare actor export is not a machine for the tools. See [what inspect needs from your file](https://github.com/AndersCan/mantaq/tree/main/packages/inspect#what-it-needs-from-your-file).
+
+## One flow across machines
+
+Machines that hand work to each other can be drawn as one flow. `startCheckout` sends each machine's output to the next machine's input, so the diagram numbers the machines in hand-over order. A machine with no such code is drawn without a number.
+
+```ts
+const cart = cartMachine.create();
+const payment = paymentMachine.create();
+cart.on("output", {
+  fn: (e) => {
+    if (e.type === "checkedOut") payment.send(checkedOut.create());
+  },
+});
+```
+
+<Machine src="src/content/docs/checkout-flow.ts" />
+
+Click `2 payment` to open that machine; `Flow` returns to the board.

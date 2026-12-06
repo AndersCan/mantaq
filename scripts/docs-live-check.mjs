@@ -18,6 +18,7 @@ import { GROUP_GUIDE, GROUP_GUIDE_ENTERED, groupWalkFailures } from "./lib/group
 import { VISUALIZER_GUIDE, visualizerWalkFailures } from "./lib/next-labels.mjs";
 import { clickFailures } from "./lib/viewer-sweep.mjs";
 import { toolbarFailures } from "./lib/toolbar-check.mjs";
+import { flowGuideFailures } from "./lib/flow-guide-check.mjs";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -132,6 +133,7 @@ try {
 await pool.close();
 
 failures.push(...(await toolbarFailures({ browser, origin, base })));
+failures.push(...(await flowGuideFailures({ browser, origin, base })));
 failures.push(...(await groupWalkFailures({ browser, origin, base })));
 failures.push(...(await visualizerWalkFailures({ browser, origin, base })));
 
