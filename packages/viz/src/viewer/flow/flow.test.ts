@@ -205,3 +205,21 @@ test("no routes at all draws every machine apart, in document order", () => {
     back: [],
   });
 });
+
+test("forward handoffs leave a machine in the order of the machine they reach, then by event", () => {
+  const flow: Flow = {
+    machines: ["a", "b", "c"],
+    handoffs: [
+      { from: "a", to: "c", event: "y" },
+      { from: "a", to: "b", event: "y" },
+      { from: "a", to: "c", event: "x" },
+      { from: "a", to: "b", event: "x" },
+    ],
+  };
+  expect(flowOrder(flow).forward).toEqual([
+    { from: "a", to: "b", event: "x" },
+    { from: "a", to: "b", event: "y" },
+    { from: "a", to: "c", event: "x" },
+    { from: "a", to: "c", event: "y" },
+  ]);
+});
