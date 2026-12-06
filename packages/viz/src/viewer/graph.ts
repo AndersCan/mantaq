@@ -689,6 +689,8 @@ function arrowAria(arrow: FlowArrow): string {
 function arrowGroup(doc: Document, arrow: FlowArrow): SVGElement {
   const { from, to, event } = arrow.handoff;
   const sends = `${from} sends ${event} to ${to}, seen in replayed runs`;
+  // A forward arrow a back arrow crosses gets a canvas-coloured halo under it, so the crossing reads as a jump.
+  const crossed = !arrow.back && arrow.crossings.length > 0;
   return svg(
     doc,
     "g",
@@ -702,6 +704,7 @@ function arrowGroup(doc: Document, arrow: FlowArrow): SVGElement {
     },
     [
       svg(doc, "title", {}, [sends]),
+      ...(crossed ? [svg(doc, "path", { class: "halo", d: arrow.path })] : []),
       svg(doc, "path", {
         d: arrow.path,
         "marker-end": "url(#viz-arrow)",
@@ -725,7 +728,12 @@ export function renderBoard(doc: Document, options: BoardOptions): SVGSVGElement
   const { machine } = options;
   const board = placeFlow(flowOrder(flowOfBoard(machine)), { width: options.width });
   const partOfName = new Map(partsOf(machine).map((part) => [partName(machine, part), part]));
-  const wires = board.arrows.map((arrow) => arrowGroup(doc, arrow));
+  // Back arrows are drawn first, so a forward arrow that crosses one lies over it.
+  const backFirst = [
+    ...board.arrows.filter((arrow) => arrow.back),
+    ...board.arrows.filter((arrow) => !arrow.back),
+  ];
+  const wires = backFirst.map((arrow) => arrowGroup(doc, arrow));
   const boxes = board.boxes.map((box) => {
     const part = partOfName.get(box.name) ?? "";
     const group = svg(

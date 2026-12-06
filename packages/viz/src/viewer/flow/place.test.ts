@@ -4,13 +4,16 @@ import { expect, test } from "vite-plus/test";
 import type { Flow, FlowOrder } from "./flow.ts";
 import type { FlowArrow, FlowBox, FlowLayout } from "./place.ts";
 import { flowOfBoard, flowOrder } from "./flow.ts";
+import { placeFlow, strictlyBetween } from "./place.ts";
 import type { VizFuzzMessage, VizMachine } from "../../schema.ts";
 import { join } from "node:path";
-import { placeFlow } from "./place.ts";
 import { readFileSync } from "node:fs";
 import { textWidth } from "../layout.ts";
 
 const EDGE = 0.5;
+/** The gutter step between arrows entering one box, in board units (`LANE_STEP` in place.ts). */
+const LANE_STEP = 8;
+const CLEAR = 8;
 const CANVAS_632 = 632 / BOARD_PX_PER_UNIT;
 const CANVAS_1280 = 1280 / BOARD_PX_PER_UNIT;
 const whole: VizMachine = JSON.parse(
@@ -295,6 +298,34 @@ test("straight arrows have two points, and every other arrow takes a channel or 
   expect(layout.arrows.map((arrow) => arrow.points.length)).toEqual([2, 5, 2, 7]);
 });
 
+test("back arrows into one box take their entry by lane, not by source: the shallower lane enters higher", () => {
+  const names = ["a", "b", "c", "d", "e", "f", "g"].map(
+    (letter) => `station-${letter}-line-workflow`,
+  );
+  const handoffs = [];
+  for (let index = 0; index < names.length - 1; index++) {
+    handoffs.push({ from: names[index], to: names[index + 1], event: "next" });
+  }
+  handoffs.push({ from: names[4], to: names[0], event: "reset" });
+  handoffs.push({ from: names[2], to: names[0], event: "retry" });
+  const layout = placeFlow(orderOf({ machines: names, handoffs }), { width: CANVAS_632 });
+  const reset = layout.arrows.find((arrow) => arrow.text === "back to 1: reset");
+  const retry = layout.arrows.find((arrow) => arrow.text === "back to 1: retry");
+  // The reset arrow runs its lane above the retry arrow's, so it must also enter the box above.
+  expect(reset?.points[3]?.y).toBeLessThan(retry?.points[3]?.y ?? Number.NaN);
+  expect(reset?.points.at(-2)?.y).toBeLessThan(retry?.points.at(-2)?.y ?? Number.NaN);
+});
+
+test("a value counts as strictly between two ends only clear of each end by EDGE", () => {
+  expect(strictlyBetween({ value: 5, low: 0, high: 10 })).toBe(true);
+  expect(strictlyBetween({ value: 10 - EDGE - 0.01, low: 0, high: 10 })).toBe(true);
+  expect(strictlyBetween({ value: 0 + EDGE, low: 0, high: 10 })).toBe(false);
+  expect(strictlyBetween({ value: 10 - EDGE, low: 0, high: 10 })).toBe(false);
+  expect(strictlyBetween({ value: 0 + EDGE + 0.01, low: 0, high: 10 })).toBe(true);
+  expect(strictlyBetween({ value: EDGE, low: 10, high: 0 })).toBe(false);
+  expect(strictlyBetween({ value: 10 - EDGE, low: 10, high: 0 })).toBe(false);
+});
+
 test("each label sits beside its own line: above a straight run, above its channel, above its lane", () => {
   const layout = placeFlow(checkout, { width: CANVAS_632 });
   const [checkedOut, paid, , declined] = layout.arrows;
@@ -440,18 +471,168 @@ test("a branch and a join number in document order and stay clear", () => {
   ]);
 });
 
-test("two arrows into one box meet at its entry, so a join draws one arrowhead", () => {
-  const merging = orderOf({
-    machines: ["a", "b", "c"],
-    handoffs: [
-      { from: "a", to: "c", event: "left-event" },
-      { from: "b", to: "c", event: "right-event" },
-    ],
+const merging = orderOf({
+  machines: ["a", "b", "c"],
+  handoffs: [
+    { from: "a", to: "c", event: "left-event" },
+    { from: "b", to: "c", event: "right-event" },
+  ],
+});
+
+/** Six long machines in a chain, with hand-backs: station 4 retries station 2, station 6 station 3. */
+function chainWithBacks(count: number, backs: Array<[number, number]>): FlowOrder {
+  const names = Array.from({ length: count }, (_, index) => {
+    const number = String(index + 1).padStart(2, "0");
+    return `station-${number}-line-workflow`;
   });
+  const handoffs = [];
+  for (let index = 0; index < names.length - 1; index++) {
+    handoffs.push({ from: names[index], to: names[index + 1], event: "next" });
+  }
+  for (const [from, target] of backs) {
+    handoffs.push({ from: names[from - 1], to: names[target - 1], event: "retry" });
+  }
+  return orderOf({ machines: names, handoffs });
+}
+
+test("two arrows into one box enter at their own points: the straight one above the dropped one", () => {
   const layout = placeFlow(merging, { width: CANVAS_632 });
   expectClear(layout);
-  const [left, right] = layout.arrows;
-  expect(left?.points.at(-1)).toEqual(right?.points.at(-1));
+  const target = rectOf(boxNamed({ layout, name: "c" }));
+  const ends = layout.arrows.map((arrow) => arrow.points.at(-1));
+  expect(ends).toEqual([
+    { x: target.left, y: target.top + (BOX_HEIGHT * 2) / 3 },
+    { x: target.left, y: target.top + BOX_HEIGHT / 3 },
+  ]);
+});
+
+/** The segment pairs of two arrows that run along each other for a length, and that cross at a right angle. */
+function clashesOf(first: FlowArrow, second: FlowArrow): { shared: number; crossed: number } {
+  let shared = 0;
+  let crossed = 0;
+  for (const segment of segmentsOf(first)) {
+    for (const other of segmentsOf(second)) {
+      if (!meets(segment, other)) continue;
+      const sameWay = (segment.from.y === segment.to.y) === (other.from.y === other.to.y);
+      if (sameWay) shared++;
+      else crossed++;
+    }
+  }
+  return { shared, crossed };
+}
+
+test("arrows from different machines share no run, and a forward arrow crosses only back ones, listed", () => {
+  for (const order of [
+    merging,
+    chainOf(10),
+    chainWithBacks(6, [
+      [4, 2],
+      [6, 3],
+    ]),
+  ]) {
+    for (const width of [CANVAS_632, CANVAS_1280]) {
+      const layout = placeFlow(order, { width });
+      expectClear(layout);
+      for (const arrow of layout.arrows) {
+        let listed = 0;
+        for (const other of layout.arrows) {
+          if (other === arrow) continue;
+          const { shared, crossed } = clashesOf(arrow, other);
+          const sameSource = arrow.handoff.from === other.handoff.from;
+          expect(sameSource ? 0 : shared).toBe(0);
+          const bothForward = !arrow.back && !other.back;
+          expect(bothForward ? crossed : 0).toBe(0);
+          if (arrow.back !== other.back) listed += crossed;
+        }
+        expect(arrow.crossings.length).toBe(listed);
+      }
+    }
+  }
+});
+
+test("back arrows crossing back arrows stay at today's counts: ten-chain 632 px, six-chain 632 and 1280 px", () => {
+  const backs: Array<[number, number]> = [
+    [4, 2],
+    [6, 3],
+  ];
+  const cases: Array<[FlowOrder, number, number]> = [
+    [chainOf(10), CANVAS_632, 1],
+    [chainWithBacks(6, backs), CANVAS_632, 2],
+    [chainWithBacks(6, backs), CANVAS_1280, 1],
+  ];
+  for (const [order, width, most] of cases) {
+    const { arrows } = placeFlow(order, { width });
+    let crossed = 0;
+    for (const [index, arrow] of arrows.entries()) {
+      for (const other of arrows.slice(index + 1)) {
+        if (arrow.back && other.back) crossed += clashesOf(arrow, other).crossed;
+      }
+    }
+    expect(crossed).toBeLessThanOrEqual(most);
+  }
+});
+
+test("a fan-in of twelve into one box keeps every gutter inside the box's left margin", () => {
+  const sources = Array.from({ length: 12 }, (_, index) => `src-${index}`);
+  const order = orderOf({
+    machines: [...sources, "sink"],
+    handoffs: sources.map((from) => ({ from, to: "sink", event: `${from}-done` })),
+  });
+  const { arrows } = placeFlow(order, { width: CANVAS_1280 });
+  const into = arrows.filter((arrow) => arrow.handoff.to === "sink" && !arrow.back);
+  expect(into.length).toBe(12);
+  for (const wire of into.filter((arrow) => arrow.points.length === 5)) {
+    const [, , , gutter, enter] = wire.points;
+    expect(gutter.x).toBeLessThan(enter.x);
+    expect(enter.x - gutter.x).toBeLessThanOrEqual(LANE_STEP * 12);
+  }
+});
+
+test("a fan-in into a tight row clamps its gutter step so every gutter stays in the gap beside the box", () => {
+  const sources = Array.from({ length: 12 }, (_, index) => `src-${index}`);
+  const order = orderOf({
+    machines: [...sources, "sink"],
+    handoffs: sources.map((from) => ({ from, to: "sink", event: `${from}-done` })),
+  });
+  const layout = placeFlow(order, { width: CANVAS_632 });
+  const sink = layout.boxes.find((box) => box.name === "sink");
+  if (!sink) throw new Error("the sink box is missing");
+  const row: FlowBox[] = [];
+  for (const box of layout.boxes) if (box.y === sink.y) row.push(box);
+  row.sort((first, second) => first.x - second.x);
+  const at = row.indexOf(sink);
+  expect(at).toBeGreaterThan(0);
+  const left = sink.x - sink.width / 2;
+  const previous = row[at - 1];
+  const gap = left - (previous.x + previous.width / 2);
+  const into: FlowArrow[] = [];
+  for (const arrow of layout.arrows) {
+    if (arrow.handoff.to === "sink" && !arrow.back) into.push(arrow);
+  }
+  for (const wire of into) {
+    if (wire.points.length !== 5) continue;
+    const [, , , gutter, enter] = wire.points;
+    expect(enter.x).toBeCloseTo(left, 5);
+    expect(gutter.x).toBeGreaterThanOrEqual(left - gap / 2 - EDGE);
+    expect(gutter.x).toBeLessThanOrEqual(left + EDGE);
+  }
+});
+
+test("two back arrows into one box enter in lane order: the shallower lane higher", () => {
+  const twoBacks = orderOf({
+    machines: ["a", "b", "c", "d"],
+    handoffs: [
+      { from: "a", to: "b", event: "next" },
+      { from: "b", to: "c", event: "next" },
+      { from: "c", to: "d", event: "next" },
+      { from: "d", to: "b", event: "reset" },
+      { from: "c", to: "b", event: "retry" },
+    ],
+  });
+  const layout = placeFlow(twoBacks, { width: CANVAS_1280 });
+  const retry = layout.arrows.find((arrow) => arrow.text === "back to 2: retry");
+  const reset = layout.arrows.find((arrow) => arrow.text === "back to 2: reset");
+  expect(retry?.points.at(-1)?.y).toBeLessThan(reset?.points.at(-1)?.y ?? Number.NaN);
 });
 
 test("a pure cycle numbers from its first machine and draws its last handoff back", () => {
@@ -534,6 +715,42 @@ test("a name too long for a box is cut with an ellipsis and fits inside the box'
   expectClear(layout);
 });
 
+test("every arrow label keeps 8 units clear of every other arrow's entry drop and entry run", () => {
+  const backs: Array<[number, number]> = [
+    [4, 2],
+    [6, 3],
+  ];
+  // Approximate label ink: the text sits on its baseline, ~10 units up and ~3 down.
+  const ASCENT = 10;
+  const DESCENT = 3;
+  const cases: Array<[FlowOrder, number]> = [
+    [checkout, CANVAS_632],
+    [checkout, CANVAS_1280],
+    [chainOf(10), CANVAS_632],
+    [chainWithBacks(6, backs), CANVAS_1280],
+  ];
+  for (const [order, width] of cases) {
+    const { arrows } = placeFlow(order, { width });
+    for (const arrow of arrows) {
+      const half = textWidth(arrow.text) / 2 + CLEAR;
+      const around: Rect = {
+        left: arrow.label.x - half,
+        right: arrow.label.x + half,
+        top: arrow.label.y - ASCENT - CLEAR,
+        bottom: arrow.label.y + DESCENT + CLEAR,
+      };
+      for (const other of arrows) {
+        // Forward arrows' entry drops and runs are the ones this layout spreads; a back arrow's way up is the lane's, not checked here.
+        if (other === arrow || other.back) continue;
+        const entry = segmentsOf(other).slice(-2);
+        for (const segment of entry) {
+          expect(crosses(around, segment), `${arrow.text} x ${other.text}`).toBe(false);
+        }
+      }
+    }
+  }
+});
+
 test("the checkout's decline runs no wire across a straight arrow, at 632 and 1280 px", () => {
   for (const width of [CANVAS_632, CANVAS_1280]) {
     const layout = placeFlow(checkout, { width });
@@ -601,10 +818,10 @@ test("the checkout board reads its order in each box and its handoffs in each ar
       "Machine checkout.",
     ],
     arrows: [
+      "Back handoff: payment to cart on declined",
       "Handoff: cart to payment on checkedOut",
       "Handoff: payment to packing on paid",
       "Handoff: packing to shipping on packed",
-      "Back handoff: payment to cart on declined",
     ],
   });
 });
@@ -639,10 +856,10 @@ test("the checkout board draws numbered boxes, labelled arrows and the decline d
   expect(drawn).toEqual({
     boxes: ["1 cart", "2 payment", "3 packing", "4 shipping", "checkout"],
     arrows: [
+      ["declined", true],
       ["checkedOut", false],
       ["paid", false],
       ["packed", false],
-      ["declined", true],
     ],
     declined: ["4 3", "back to 1: declined"],
   });

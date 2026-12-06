@@ -13,6 +13,8 @@ const LEVEL_STEP = 14;
 const LANE_STEP = 8;
 const EMPTY_CHANNEL = 24;
 const ELLIPSIS = "…";
+/** How close, in board units, a crossing must sit to a run end to count as a touch rather than a cross. */
+const EDGE = 0.5;
 
 /** One box; x and y are its centre. */
 export interface FlowBox {
@@ -37,6 +39,8 @@ export interface FlowArrow {
   path: string;
   dotGap: number;
   label: Point;
+  /** Where a back arrow crosses a forward one: listed on both arrows of each such pair. */
+  crossings: Array<{ x: number; y: number }>;
 }
 
 export interface FlowLayout {
@@ -70,6 +74,9 @@ interface ArrowInput {
   /** A back arrow's runs: down from the source's row to the lane, up to the target. */
   down: number;
   up: number;
+  /** Where the arrow enters the target's left side, and the x of its run down the target's gutter. */
+  entryY: number;
+  vx: number;
 }
 
 /** A handoff's ends, as indexes into the box list, and the channel line and lane it takes. */
@@ -121,19 +128,21 @@ function channelHeight(count: number): number {
 function pointsOf(input: ArrowInput): Point[] {
   const { from, target } = input;
   if (input.straight) {
-    return [
-      { x: from.right, y: from.midY },
-      { x: target.left, y: from.midY },
-    ];
+    const straight = [{ x: from.right, y: from.midY }];
+    if (input.entryY !== from.midY) {
+      straight.push({ x: input.vx, y: from.midY }, { x: input.vx, y: input.entryY });
+    }
+    straight.push({ x: target.left, y: input.entryY });
+    return straight;
   }
   const start = { x: from.centerX, y: from.bottom };
   if (!input.back) {
     return [
       start,
       { x: from.centerX, y: input.lineY },
-      { x: target.gutter, y: input.lineY },
-      { x: target.gutter, y: target.midY },
-      { x: target.left, y: target.midY },
+      { x: input.vx, y: input.lineY },
+      { x: input.vx, y: input.entryY },
+      { x: target.left, y: input.entryY },
     ];
   }
   return [
@@ -142,8 +151,8 @@ function pointsOf(input: ArrowInput): Point[] {
     { x: input.down, y: input.lineY },
     { x: input.down, y: input.laneY },
     { x: input.up, y: input.laneY },
-    { x: input.up, y: target.midY },
-    { x: target.left, y: target.midY },
+    { x: input.up, y: input.entryY },
+    { x: target.left, y: input.entryY },
   ];
 }
 
@@ -184,6 +193,70 @@ interface ArrowsInput {
   numbered: string[];
   /** The canvas width the labels are kept inside. */
   width: number;
+  gap: number;
+}
+
+/** Where each handoff enters its target, and the gutter x of its run down there. */
+interface Slot {
+  entryY: number;
+  vx: number;
+}
+
+/** The y of an arrow's channel run and of its lane run, and the y its run leaves its source on. */
+interface Line {
+  lineY: number;
+  laneY: number;
+  /** The source's middle when straight, its lane when back, else its channel line. */
+  runY: number;
+}
+
+function linesOf(input: ArrowsInput): Line[] {
+  return input.plans.map((plan) => {
+    const from = input.layout.spots[plan.from];
+    const lineY = from.bottom + CHANNEL_TOP + LEVEL_STEP * plan.level;
+    const laneY = input.layout.lanesTop + CHANNEL_TOP + LEVEL_STEP * plan.lane;
+    let runY = lineY;
+    if (plan.straight) runY = from.midY;
+    else if (plan.back) runY = laneY;
+    return { lineY, laneY, runY };
+  });
+}
+
+/**
+ * Arrows into one box enter at their own points, spread evenly down its left side. The arrow whose
+ * run leaves higher enters higher, so a run coming up from below never crosses a straight run
+ * into the same box. A forward arrow that enters higher runs its gutter further left.
+ */
+interface SlotsInput extends ArrowsInput {
+  lines: Line[];
+}
+
+function slotsOf(input: SlotsInput): Slot[] {
+  const { plans, layout, lines } = input;
+  const incoming = new Map<number, number[]>();
+  for (const [index, plan] of plans.entries()) {
+    incoming.set(plan.target, [...(incoming.get(plan.target) ?? []), index]);
+  }
+  const slots: Slot[] = plans.map(() => ({ entryY: 0, vx: 0 }));
+  for (const [target, indexes] of incoming) {
+    const spot = layout.spots[target];
+    const count = indexes.length;
+    const byLine = [...indexes].sort(
+      (first, second) =>
+        lines[first].runY - lines[second].runY || plans[first].from - plans[second].from,
+    );
+    for (const [slot, index] of byLine.entries()) {
+      slots[index].entryY = spot.top + (BOX_HEIGHT * (slot + 1)) / (count + 1);
+    }
+    // The clamp keeps a fan-in inside the gap beside a tight row; place.test.ts fails without it.
+    const step = Math.min(LANE_STEP, input.gap / 2 / count);
+    const forward = byLine.filter((index) => !plans[index].back);
+    forward.sort((first, second) => slots[first].entryY - slots[second].entryY);
+    for (const [slot, index] of forward.entries()) {
+      slots[index].vx = spot.gutter + step * slot;
+    }
+  }
+  return slots;
 }
 
 /** The canvas width the flow is laid out for, in board units. */
@@ -258,7 +331,11 @@ function plansOf(measure: Measure, order: FlowOrder): Plan[] {
     });
   }
   const channelUse = Array.from({ length: measure.rowCount }, () => 0);
-  for (const plan of plans) {
+  // A back arrow runs right from its source, so the one whose source lies further left takes the lower channel (the pinned back-over-back counts need this sort).
+  const backs = plans.filter((leg) => leg.back);
+  backs.sort((first, second) => second.from - first.from);
+  const forwards = plans.filter((leg) => !leg.back);
+  for (const plan of [...forwards, ...backs]) {
     if (plan.straight) continue;
     const row = measure.rows[plan.from];
     plan.level = channelUse[row];
@@ -327,11 +404,12 @@ function boxesOf(input: BoxesInput): FlowBox[] {
 }
 
 function arrowsOf(input: ArrowsInput): FlowArrow[] {
-  return input.plans.map((plan) => {
+  const lines = linesOf(input);
+  const slots = slotsOf({ ...input, lines });
+  return input.plans.map((plan, index) => {
     const from = input.layout.spots[plan.from];
     const target = input.layout.spots[plan.target];
-    const lineY = from.bottom + CHANNEL_TOP + LEVEL_STEP * plan.level;
-    const laneY = input.layout.lanesTop + CHANNEL_TOP + LEVEL_STEP * plan.lane;
+    const { lineY, laneY } = lines[index];
     const number = input.numbered.indexOf(plan.handoff.to) + 1;
     const text = plan.back ? `back to ${number}: ${plan.handoff.event}` : plan.handoff.event;
     // Back lanes nest: a deeper lane runs further out on both sides, so no two of their runs cross.
@@ -346,6 +424,8 @@ function arrowsOf(input: ArrowsInput): FlowArrow[] {
       laneY,
       down: input.layout.outerX + LANE_STEP * plan.lane,
       up: target.gutter - LANE_STEP * (1 + plan.lane),
+      entryY: slots[index].entryY,
+      vx: slots[index].vx,
     };
     const points = pointsOf(arrow);
     const label = labelOf(arrow);
@@ -360,8 +440,79 @@ function arrowsOf(input: ArrowsInput): FlowArrow[] {
       path: polyline(points),
       dotGap: dotGapFor(pathLength(points)),
       label: { x, y: label.y },
+      crossings: [],
     };
   });
+}
+
+interface CrossInput {
+  first: ReadonlyArray<Point>;
+  second: ReadonlyArray<Point>;
+}
+
+interface BetweenInput {
+  value: number;
+  low: number;
+  high: number;
+}
+
+/** Whether a value lies strictly between two ends, clear of each end by EDGE. */
+export function strictlyBetween(input: BetweenInput): boolean {
+  const { value, low, high } = input;
+  return value > Math.min(low, high) + EDGE && value < Math.max(low, high) - EDGE;
+}
+
+interface Corner {
+  x: number;
+  y: number;
+}
+
+interface Run {
+  from: Corner;
+  to: Corner;
+}
+
+/** The straight runs between each pair of consecutive points. */
+function runsOf(points: ReadonlyArray<Corner>): Run[] {
+  const runs: Run[] = [];
+  let previous: Corner | undefined;
+  for (const point of points) {
+    if (previous) runs.push({ from: previous, to: point });
+    previous = point;
+  }
+  return runs;
+}
+
+/** Where a horizontal run of one polyline crosses a vertical run of the other, inside both. */
+function crossingsOf(input: CrossInput): Array<{ x: number; y: number }> {
+  const found: Array<{ x: number; y: number }> = [];
+  for (const run of runsOf(input.first)) {
+    for (const other of runsOf(input.second)) {
+      const flatRun = run.from.y === run.to.y;
+      const flatOther = other.from.y === other.to.y;
+      if (flatRun === flatOther) continue;
+      const flat = flatRun ? run : other;
+      const upright = flatRun ? other : run;
+      const x = upright.from.x;
+      const y = flat.from.y;
+      const acrossFlat = strictlyBetween({ value: x, low: flat.from.x, high: flat.to.x });
+      const alongUpright = strictlyBetween({ value: y, low: upright.from.y, high: upright.to.y });
+      if (acrossFlat && alongUpright) found.push({ x, y });
+    }
+  }
+  return found;
+}
+
+/** Lists each back arrow's crossings with the forward arrows, on both arrows of the pair. */
+function markCrossings(arrows: FlowArrow[]): void {
+  for (const [index, arrow] of arrows.entries()) {
+    for (const other of arrows.slice(index + 1)) {
+      if (arrow.back === other.back) continue;
+      const found = crossingsOf({ first: arrow.points, second: other.points });
+      arrow.crossings.push(...found);
+      other.crossings.push(...found);
+    }
+  }
 }
 
 /**
@@ -376,7 +527,8 @@ export function placeFlow(order: FlowOrder, options: PlaceOptions): FlowLayout {
   const lastRowBottom = layout.tops[measure.rowCount - 1] + BOX_HEIGHT;
   const rightEdge = measure.originX + measure.cols * measure.box + (measure.cols - 1) * measure.gap;
   const width = rightEdge + measure.rightTracks + MARGIN;
-  const arrows = arrowsOf({ plans, layout, numbered: order.numbered, width });
+  const arrows = arrowsOf({ plans, layout, numbered: order.numbered, width, gap: measure.gap });
+  markCrossings(arrows);
   // The canvas ends below the lowest box, channel or back lane any arrow reaches.
   let bottom = lastRowBottom;
   for (const arrow of arrows) {
