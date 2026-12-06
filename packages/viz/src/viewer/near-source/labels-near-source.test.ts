@@ -1,6 +1,8 @@
 import { edgeOf, machineOf, stateOf } from "../groups/shop-machines.ts";
 import { expect, test } from "vite-plus/test";
 import { Either } from "@mantaq/utils";
+import { labelClashesOf } from "../overlaps.ts";
+import { labelsNearSource } from "./labels-near-source.ts";
 import { layoutMachine } from "../layout.ts";
 
 /** A wizard whose `cancel` arrow runs past two states to the end, and whose `restart` arrow runs back past them to the start. */
@@ -54,4 +56,34 @@ test("the label of a long arrow sits beside the state it leaves, either way it r
       (restart?.right ?? 0) < payingLeft &&
       (restart?.right ?? 0) > (nodes.get("checking")?.right ?? 0),
   }).toEqual({ overlaps: [], cancel: true, restart: true });
+});
+
+test("a label that already sits on a state moves to a clear place along its line", () => {
+  const laid = Either.getRight(layoutMachine(wizard));
+  const layout = laid?.layout;
+  const submit = layout?.edges.find((placed) => placed.edge.event === "submit");
+  if (layout === undefined || submit === undefined) {
+    throw new Error("wizard lays out with a submit arrow");
+  }
+  const at = 330;
+  const onChecking = {
+    ...submit,
+    label: { ...submit.label, x: at },
+    text: { ...submit.text, x: submit.text.x + at - submit.label.x },
+  };
+  const edges = layout.edges.map((placed) => (placed === submit ? onChecking : placed));
+  const clashing = labelClashesOf({ ...layout, edges }).count({
+    edge: submit.edge.id,
+    label: onChecking.label,
+  });
+  expect(clashing).toBeGreaterThan(0);
+  const moved = labelsNearSource({ ...layout, edges }).edges.find(
+    (placed) => placed.edge.event === "submit",
+  );
+  const stillClashing = labelClashesOf({ ...layout, edges }).count({
+    edge: submit.edge.id,
+    label: moved?.label ?? onChecking.label,
+  });
+  expect(stillClashing).toBe(0);
+  expect(moved?.label.x).toBeLessThan(at);
 });
