@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.44.0
+
+<sub>2026-12-07</sub>
+
+- _(minor)_ [user]: The flow board draws every machine on a page, numbered in the order the app hands output from one to the next
+- _(minor)_
+  [user]: The live page opens on a flow board of the document's machines, numbered in the order the app hands output along; a machine opens from its box and Flow goes back to the board.
+- _(patch)_ [user]: The board of one factory's machines numbers them in hand-over order and labels each arrow
+- _(patch)_ [user]: The flow board wraps into rows that fit the page, and a handoff back is a dashed lane under the flow
+- _(patch)_
+  [user]: Back arrows no longer read as jumps where they cross a straight arrow, and arrows into one box enter at their own points.
+- _(patch)_ [user]: The people screen lays out without overlapping parts
+
 ## 0.43.1
 
 <sub>2026-12-02</sub>

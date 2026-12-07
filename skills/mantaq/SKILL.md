@@ -9,7 +9,7 @@ allowed-tools: Read Grep Glob Edit Write Bash Shell
 
 Actor-model state machine library for TypeScript. `npm install @mantaq/core`. Minimal primitives: states + events, context, effects, regions, one injectable clock.
 
-**Written against:** `@mantaq/core` 0.10, `@mantaq/sugar` 3.1, `@mantaq/test` 2.1, `@mantaq/traversal` 0.4, `@mantaq/inspect` 0.53, `@mantaq/viz` 0.43.
+**Written against:** `@mantaq/core` 0.10, `@mantaq/sugar` 3.1, `@mantaq/test` 2.1, `@mantaq/traversal` 0.4, `@mantaq/inspect` 0.54, `@mantaq/viz` 0.44.
 
 ## Trust the installed package over this skill
 
