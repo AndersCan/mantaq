@@ -40,8 +40,9 @@ jobs:
           # remove .bumpy files, so "no bump files" is expected. Only a change
           # to a top-level "version" field counts: a dependency edit does not.
           version_changed() {
-            git diff -U0 "$@" -- '*package.json' 2>/dev/null |
-              grep -Eq '^[-+]  "version"[[:space:]]*:'
+            local diff
+            diff=$(git diff -U0 "$@" -- '*package.json' 2>/dev/null) || true
+            grep -Eq '^[-+]  "version"[[:space:]]*:' <<<"$diff"
           }
           base="${{ github.event.pull_request.base.sha }}"
           head="${{ github.event.pull_request.head.sha }}"
