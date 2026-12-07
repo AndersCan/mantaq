@@ -117,6 +117,7 @@ const machine: VizMachine = {
   ],
   outputs: [],
   partOutputs: {},
+  partContext: {},
   context: null,
   edges: [edgeOf("a", "b"), edgeOf("b", "c"), edgeOf("b", "d")],
   runs: [],

@@ -17,6 +17,8 @@ import { markGroupState } from "./graph.ts";
 
 export interface ExploreContext {
   machine: VizMachine;
+  /** The Context tab's fields: the shown part's (the machine's own when unset). `own` false = a part is open, so the live context is not its. */
+  context?: { declared: VizMachine["context"]; own: boolean };
   /** Keep the first `length` steps. */
   rewind: (length: number) => void;
   /** Set when a driver runs the actor: the panel shows its outcome and sends steps to it. */
@@ -387,7 +389,10 @@ function liveParts(doc: Document, options: LivePartsOptions): Array<HTMLElement 
 /** The walk, split for the panel's tabs. */
 export function explorePanel(doc: Document, context: ExploreContext): ExploreParts {
   const { machine, live } = context;
-  if (live === undefined) return { step: undefined, context: contextView(doc, { machine }) };
+  const shown = context.context ?? { declared: machine.context, own: true };
+  if (live === undefined) {
+    return { step: undefined, context: contextView(doc, { declared: shown.declared }) };
+  }
   const current = live.state.state;
   const final = machine.states.find((state) => state.id === current)?.final === true;
   const length = live.state.steps.length;
@@ -417,7 +422,8 @@ export function explorePanel(doc: Document, context: ExploreContext): ExplorePar
       ]),
     ],
   );
-  return { step, context: contextView(doc, { machine, live: live.state.context }) };
+  const liveContext = shown.own ? live.state.context : undefined;
+  return { step, context: contextView(doc, { declared: shown.declared, live: liveContext }) };
 }
 
 export interface MarkExploreOptions {

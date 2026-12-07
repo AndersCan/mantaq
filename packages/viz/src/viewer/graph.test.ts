@@ -38,6 +38,7 @@ const machine: VizMachine = {
   events: [],
   outputs: [],
   partOutputs: {},
+  partContext: {},
   context: null,
   edges: [],
   runs: [],

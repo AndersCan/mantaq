@@ -47,6 +47,7 @@ const pool: VizMachine = {
   ],
   outputs: [],
   partOutputs: {},
+  partContext: {},
   context: null,
   edges: [
     {

@@ -184,6 +184,7 @@ const addFriend: VizMachine = {
   ],
   outputs: [],
   partOutputs: {},
+  partContext: {},
   context: null,
   edges: [
     edgeOf(SHOWING, "openPicker", SHOWING),

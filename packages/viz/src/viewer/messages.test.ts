@@ -59,6 +59,7 @@ function machineOf(parts: {
     actors: parts.actors ?? [],
     outputs: [],
     partOutputs: {},
+    partContext: {},
     context: null,
     fuzz: parts.messages === undefined ? null : { messages: parts.messages },
     runs: [],

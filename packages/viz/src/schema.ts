@@ -2,7 +2,7 @@
  * Viz document schema. Bump `VIZ_SCHEMA_VERSION` on any breaking change.
  * Everything not observable at runtime is `null`, never guessed.
  */
-export const VIZ_SCHEMA_VERSION = 19;
+export const VIZ_SCHEMA_VERSION = 20;
 
 /**
  * Edge source of an `onAny` registration: any non-final state of the machine,
@@ -218,6 +218,8 @@ export interface VizMachine {
   partOutputs: Record<string, string[]>;
   /** Fields of the actor's context type. null = not an object type, or source not analyzed. */
   context: VizField[] | null;
+  /** Fields of the context type of each part: a region path or actor map child (by map name), or a returned actor (by name). Parts with no object context type are left out; the machine's own is `context`. */
+  partContext: Record<string, VizField[]>;
   edges: VizEdge[];
   /** null = not fuzzed. */
   fuzz: VizFuzz | null;

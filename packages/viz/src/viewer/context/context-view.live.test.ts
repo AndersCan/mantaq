@@ -38,6 +38,7 @@ const cart: VizMachine = {
   events: [{ id: "add", internal: false, doc: null, payload: null }],
   outputs: [],
   partOutputs: {},
+  partContext: {},
   context: [total, coupon],
   edges: [
     {

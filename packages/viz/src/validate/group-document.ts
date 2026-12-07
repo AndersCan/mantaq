@@ -40,6 +40,7 @@ export function checkoutOf(states: ShopState[], parts: ShopParts = {}): VizMachi
     events: [],
     outputs: [],
     partOutputs: {},
+    partContext: {},
     context: null,
     edges: [],
     fuzz: null,

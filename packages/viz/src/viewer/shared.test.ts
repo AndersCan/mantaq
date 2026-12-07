@@ -45,6 +45,7 @@ function machineOf(states: VizState[], edges: VizEdge[]): VizMachine {
     events: [],
     outputs: [],
     partOutputs: {},
+    partContext: {},
     context: null,
     edges,
     fuzz: null,

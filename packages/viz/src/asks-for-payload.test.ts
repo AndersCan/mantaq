@@ -14,6 +14,7 @@ function machineWith(fields: VizField[] | null, samples: VizJson[]): VizMachine 
     events: [{ id: "send", internal: false, doc: null, payload: fields }],
     outputs: [],
     partOutputs: {},
+    partContext: {},
     context: null,
     edges: [],
     runs: [],

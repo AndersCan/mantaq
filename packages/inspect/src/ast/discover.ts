@@ -17,6 +17,8 @@ export interface MachineExport {
   unwrap: "self" | "actor";
   /** Fields of the actor's context type. null = no declared fields, or not an object type. */
   context: VizField[] | null;
+  /** Context fields of each returned actor, by the name it is returned under. Parts with no object context type are left out. */
+  partContext: Record<string, VizField[]>;
   /** Sample payloads per event id, read from the actor's `send` type, its internal events and the result's `events` refs. */
   samples: Record<string, VizJson[]>;
   /** Payload fields per event id, from the same types as `samples`. */
@@ -55,6 +57,27 @@ function contextOf(
     { checker, node, depth: 0 },
   );
   return fields === null || fields.length === 0 ? null : fields;
+}
+
+/** A type the result was read from: its node, and how it carries the actor. */
+interface ResultAt {
+  type: ts.Type;
+  unwrap: MachineExport["unwrap"];
+  node: ts.Node;
+}
+
+/** Context fields of each actor the result carries beside `.actor`, by its name. */
+function partContextOf(checker: ts.TypeChecker, at: ResultAt): Record<string, VizField[]> {
+  const { type, node } = at;
+  const parts = type.getProperties().flatMap((property) => {
+    if (property.name === "actor") return [];
+    const partType = checker.getTypeOfSymbolAtLocation(property, node);
+    const unwrap = unwrapOf(checker, partType, node);
+    if (unwrap === null) return [];
+    const fields = contextOf(checker, { type: partType, unwrap, node });
+    return fields === null ? [] : [[property.name, fields] as const];
+  });
+  return Object.fromEntries(parts);
 }
 
 /** The event shapes a `{ type, payload }` union holds, one per member. */
@@ -214,6 +237,7 @@ function machineValue(
     id: id.value,
     unwrap,
     context: contextOf(checker, at),
+    partContext: partContextOf(checker, at),
     samples: samplesFromTypes(checker, at),
     fields: fieldsFromTypes(checker, at),
   };

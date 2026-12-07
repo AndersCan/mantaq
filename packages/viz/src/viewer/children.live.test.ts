@@ -62,6 +62,7 @@ const photoQueue: VizMachine = {
   events: [event("uploadConfirmed"), event("uploadFailed"), event("retryPressed")],
   outputs: [],
   partOutputs: {},
+  partContext: {},
   context: null,
   edges: [
     edge("photos.sendingPhoto", "uploadConfirmed", "photos.photoSent"),

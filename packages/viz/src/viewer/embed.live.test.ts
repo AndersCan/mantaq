@@ -60,6 +60,7 @@ const checkout: VizMachine = {
   ],
   outputs: [],
   partOutputs: {},
+  partContext: {},
   context: null,
   edges: [edge("idle", "submit", "paying"), edge("paying", "paymentTimeout", "error")],
   runs: [],

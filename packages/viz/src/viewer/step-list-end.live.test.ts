@@ -24,6 +24,7 @@ const machine: VizMachine = {
   events: [{ id: "submit", internal: false, doc: null, payload: null }],
   outputs: [],
   partOutputs: {},
+  partContext: {},
   context: null,
   edges: [],
   runs: [],

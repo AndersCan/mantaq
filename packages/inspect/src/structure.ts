@@ -250,6 +250,7 @@ export function toVizMachine(input: VizInput): VizMachine {
     events,
     outputs,
     partOutputs,
+    partContext: {},
     context: null,
     edges,
     fuzz: null,

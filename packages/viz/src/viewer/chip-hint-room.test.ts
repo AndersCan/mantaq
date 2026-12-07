@@ -24,6 +24,7 @@ const machine = (state: VizState): VizMachine => ({
   events: [],
   outputs: [],
   partOutputs: {},
+  partContext: {},
   context: null,
   edges: [],
   runs: [],

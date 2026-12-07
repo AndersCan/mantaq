@@ -114,6 +114,7 @@
   "partOutputs": {
     "workers": ["team.ITEMS_FAILED", "team.ITEMS_FINISHED"]
   },
+  "partContext": {},
   "context": [
     {
       "name": "waiting",

@@ -70,6 +70,7 @@ const cart: VizMachine = {
   ],
   outputs: [],
   partOutputs: {},
+  partContext: {},
   context: null,
   edges: [edge("addItem", "cart", false), edge("pay", "payment", true)],
   runs: [],
@@ -505,6 +506,7 @@ describe("a blocked arrow, more cases", () => {
       events: [eventOf("confirm")],
       outputs: [],
       partOutputs: {},
+      partContext: {},
       context: null,
       edges: [
         guardedEdge("photos.sending", "confirm", "photos.sent", [

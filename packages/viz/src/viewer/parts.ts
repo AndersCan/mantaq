@@ -61,6 +61,7 @@ function cutPart(machine: VizMachine, options: CutOptions): VizMachine {
     regions: machine.regions.filter((r) => inPart(r) && r !== part),
     maps: machine.maps.filter(inPart),
     actors: [],
+    context: part === "" ? machine.context : (machine.partContext[part] ?? null),
     states: machine.states
       .filter((state) => inPart(state.id))
       .map((state) => (state.region === part ? { ...state, region: null } : state)),

@@ -59,6 +59,7 @@ const kitchen: VizMachine = {
   events: [event("DISH_COOKED"), event("DISH_READY"), event("DISH_SERVED"), event("BREAK_STARTED")],
   outputs: ["DISH_READY"],
   partOutputs: {},
+  partContext: {},
   context: null,
   edges: [
     edge("cooking", "DISH_COOKED", "cooking", ["DISH_READY"]),

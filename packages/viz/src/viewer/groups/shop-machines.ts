@@ -95,6 +95,7 @@ export function machineOf(shape: MachineShape): VizMachine {
     events: [],
     outputs: [],
     partOutputs: {},
+    partContext: {},
     context: null,
     edges: shape.edges,
     fuzz: null,

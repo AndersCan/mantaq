@@ -61,6 +61,7 @@ const machine = {
   events: [],
   outputs: [],
   partOutputs: {},
+  partContext: {},
   context: null,
   edges: [
     {

@@ -2,7 +2,8 @@ import type { VizField, VizJson, VizMachine } from "../../schema.ts";
 import { html } from "../dom.ts";
 
 export interface ContextViewOptions {
-  machine: VizMachine;
+  /** The fields the shown machine or part declares; null = no object context type. */
+  declared: VizMachine["context"];
   /** The live context while a driver runs; unset without one. */
   live?: VizJson;
 }
@@ -56,9 +57,9 @@ function declaredRows(doc: Document, declared: ReadonlyArray<VizField>): Row[] {
   }));
 }
 
-/** The Context tab, read only: the live context while a driver runs, else the context fields the machine declares; undefined when it would be empty. */
+/** The Context tab, read only: the live context while a driver runs, else the context fields the shown machine or part declares; undefined when it would be empty. */
 export function contextView(doc: Document, options: ContextViewOptions): HTMLElement | undefined {
-  const declared = options.machine.context ?? [];
+  const declared = options.declared ?? [];
   const { live } = options;
   if (live !== undefined) {
     const other = !isFields(live) && live !== null;

@@ -69,6 +69,7 @@ const board: VizMachine = {
   events: [eventOf("x", "code"), eventOf("y", "why")],
   outputs: [],
   partOutputs: {},
+  partContext: {},
   context: null,
   edges: [edgeOf("p.one", "x", "p.two"), edgeOf("q.one", "y", "q.two")],
   fuzz: null,

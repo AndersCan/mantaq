@@ -148,6 +148,7 @@ export const machineArbitrary: fc.Arbitrary<VizMachine> = fc
           events: [],
           outputs: [],
           partOutputs: {},
+          partContext: {},
           context: null,
           edges,
           fuzz: null,
