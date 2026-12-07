@@ -33,3 +33,18 @@ test("a declined card sends the parent back to cart", () => {
   payment.send(decline.create());
   expect(actor.snapshot().path[0]).toBe("cart");
 });
+
+test("after a decline the visitor checks out again and the parent reaches packing", () => {
+  const { actor, cart, payment, packing } = start();
+  const steps = [];
+  cart.send(checkOut.create());
+  payment.send(decline.create());
+  steps.push(actor.snapshot().path[0]);
+  cart.send(checkOut.create());
+  steps.push(actor.snapshot().path[0]);
+  payment.send(approve.create());
+  steps.push(actor.snapshot().path[0]);
+  packing.send(pack.create());
+  steps.push(actor.snapshot().path[0]);
+  expect(steps).toEqual(["cart", "payment", "packing", "shipping"]);
+});

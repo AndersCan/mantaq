@@ -60,10 +60,12 @@ export const checkoutFlowMachine = machine("checkout-flow", {
       initial: cartOpen,
       setup: (m) => {
         m.state(cartOpen).on(checkOut, { to: [cartDone], handler: () => ({ state: cartDone }) });
-        m.state(cartDone).effect({
-          name: "reportCheckedOut",
-          fn: ({ emit }) => emit(checkedOut.create()),
-        });
+        m.state(cartDone)
+          .on(checkOut, { to: [cartDone], handler: () => ({ state: cartDone }) })
+          .effect({
+            name: "reportCheckedOut",
+            fn: ({ emit }) => emit(checkedOut.create()),
+          });
       },
     });
     const paymentStep = Actor({
@@ -79,10 +81,13 @@ export const checkoutFlowMachine = machine("checkout-flow", {
           name: "reportPaid",
           fn: ({ emit }) => emit(paid.create()),
         });
-        m.state(paymentDeclined).effect({
-          name: "reportDeclined",
-          fn: ({ emit }) => emit(declined.create()),
-        });
+        m.state(paymentDeclined)
+          .on(approve, { to: [paymentPaid], handler: () => ({ state: paymentPaid }) })
+          .on(decline, { to: [paymentDeclined], handler: () => ({ state: paymentDeclined }) })
+          .effect({
+            name: "reportDeclined",
+            fn: ({ emit }) => emit(declined.create()),
+          });
       },
     });
     const packingStep = Actor({
