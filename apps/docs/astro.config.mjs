@@ -25,6 +25,7 @@ export default defineConfig({
         "src/content/docs/checkout.ts",
         "src/content/docs/photo-upload.ts",
         "src/content/docs/photo-queue.ts",
+        "src/content/docs/checkout-flow.ts",
         "../../packages/examples/order/order.ts",
         "src/design/pool.ts",
         "src/design/dropped-message.ts",
