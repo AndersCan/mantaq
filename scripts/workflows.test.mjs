@@ -18,7 +18,8 @@ test("every uses: line is pinned to a full commit SHA with a version comment", (
     const text = readFileSync(join(workflowDir, file), "utf8");
     const uses = text.split("\n").filter((line) => /^\s*-?\s*uses:/.test(line));
     for (const line of uses) {
-      assert.match(line, /@[0-9a-f]{40} # \S+/, `${file}: not SHA-pinned: ${line.trim()}`);
+      const trimmed = line.trim();
+      assert.match(line, /@[0-9a-f]{40} # \S+/, `${file}: not SHA-pinned: ${trimmed}`);
     }
   }
 });
@@ -34,8 +35,10 @@ test("every workflow file parses and declares jobs", () => {
   }
 });
 
-// The release check runs a bash function that decides whether a PR is a
-// version bump. The test runs that exact function against a real git history.
+/**
+ * The release check runs a bash function that decides whether a PR is a
+ * version bump. The test runs that exact function against a real git history.
+ */
 function versionChangedFn() {
   const step = load("release.yml").jobs.check.steps.find((s) => s.name?.startsWith("bumpy check"));
   const match = step.run.match(/^version_changed\(\) \{\n[\s\S]*?^\}$/m);
