@@ -19,10 +19,10 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - uses: voidzero-dev/setup-vp@v1
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1
         with:
           node-version: "24"
           cache: true
@@ -37,20 +37,23 @@ jobs:
             exit 0
           fi
           # Version PRs from `bumpy version` bump package.json versions and
-          # remove .bumpy files, so "no bump files" is expected. Detect a
-          # version bump by diffing package.json against the PR base.
+          # remove .bumpy files, so "no bump files" is expected. Only a change
+          # to a top-level "version" field counts: a dependency edit does not.
+          version_changed() {
+            local diff
+            diff=$(git diff -U0 "$@" -- '*package.json' 2>/dev/null) || true
+            grep -Eq '^[-+]  "version"[[:space:]]*:' <<<"$diff"
+          }
           base="${{ github.event.pull_request.base.sha }}"
           head="${{ github.event.pull_request.head.sha }}"
-          if [ -n "$base" ] && [ -n "$head" ]; then
-            if git diff --name-only "$base" "$head" | grep -q "package.json"; then
-              echo "Version bump detected (package.json changed), ignoring bumpy check failure"
-              # Re-run with --no-fail to still post the PR comment as warning
-              vp exec bumpy ci check --comment --no-fail || true
-              exit 0
-            fi
+          if [ -n "$base" ] && [ -n "$head" ] && version_changed "$base" "$head"; then
+            echo "Version bump detected (package.json version changed), ignoring bumpy check failure"
+            # Re-run with --no-fail to still post the PR comment as warning
+            vp exec bumpy ci check --comment --no-fail || true
+            exit 0
           fi
           # Fallback: also check working tree diff for local runs
-          if git diff --name-only HEAD | grep -q "package.json" || git diff --name-only origin/main...HEAD 2>/dev/null | grep -q "package.json"; then
+          if version_changed HEAD || version_changed origin/main...HEAD; then
             echo "Version bump detected, ignoring bumpy check failure"
             vp exec bumpy ci check --comment --no-fail || true
             exit 0
@@ -71,10 +74,10 @@ jobs:
     outputs:
       mode: ${{ steps.plan.outputs.mode }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - uses: voidzero-dev/setup-vp@v1
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1
         with:
           node-version: "24"
           cache: true
@@ -92,10 +95,10 @@ jobs:
       contents: write
       id-token: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - uses: voidzero-dev/setup-vp@v1
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1
         with:
           node-version: "24"
           cache: true
