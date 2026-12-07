@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.54.0
+
+<sub>2026-12-07</sub>
+
+- _(minor)_
+  [user]: The live page opens on a flow board of the document's machines, numbered in the order the app hands output along; a machine opens from its box and Flow goes back to the board.
+- _(patch)_
+  [user]: A machine whose handlers are registered in a loop over states draws each arrow with the handler of its own state, not the last loop's
+
 ## 0.53.1
 
 <sub>2026-12-02</sub>
