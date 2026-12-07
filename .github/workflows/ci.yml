@@ -13,8 +13,8 @@ jobs:
   ready:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 (tag resolves to this SHA, verified 2026-12-07)
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1 (annotated tag 8a7496fd, peeled to this SHA, verified 2026-12-07)
         with:
           node-version: "24"
           cache: true
