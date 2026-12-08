@@ -4,7 +4,6 @@
 
 <sub>2026-12-07</sub>
 
-- _(minor)_ [user]: The flow board draws every machine on a page, numbered in the order the app hands output from one to the next
 - _(minor)_
   [user]: The live page opens on a flow board of the document's machines, numbered in the order the app hands output along; a machine opens from its box and Flow goes back to the board.
 - _(patch)_ [user]: The board of one factory's machines numbers them in hand-over order and labels each arrow
