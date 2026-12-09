@@ -42,6 +42,7 @@ const machine = {
   events: [{ id: "go", internal: false, doc: null, payload: null }],
   outputs: [],
   partOutputs: {},
+  partContext: {},
   context: null,
   edges: [edge],
   fuzz: null,

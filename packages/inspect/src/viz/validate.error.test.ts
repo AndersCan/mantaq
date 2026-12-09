@@ -29,7 +29,7 @@ describe("validateViz rejects", () => {
 
   test("version 9 documents and a missing outputs list", () => {
     expect(issues({ schemaVersion: 9, machines: [] })).toEqual([
-      "$.schemaVersion: expected 19, got 9",
+      "$.schemaVersion: expected 20, got 9",
     ]);
     const doc = valid() as { machines: Array<Record<string, unknown>> };
     delete doc.machines[0]?.["outputs"];
@@ -38,7 +38,7 @@ describe("validateViz rejects", () => {
 
   test("version 11 documents", () => {
     expect(issues({ schemaVersion: 11, machines: [] })).toEqual([
-      "$.schemaVersion: expected 19, got 11",
+      "$.schemaVersion: expected 20, got 11",
     ]);
   });
 
@@ -327,5 +327,29 @@ describe("validateViz refuses a recorded message that does not fit the machine",
     });
     (doc.machines[0] as { actors?: string[] }).actors = [];
     expect(issues(doc)).toEqual([`${at}.from: "payment" is not in actors`]);
+  });
+});
+
+describe("validateViz part context", () => {
+  test("a machine without a partContext object is rejected", () => {
+    const doc = valid() as { machines: Array<Record<string, unknown>> };
+    delete doc.machines[0]?.["partContext"];
+    expect(issues(doc)).toEqual(["$.machines[0].partContext: expected object"]);
+  });
+
+  test("a part whose context is null is left out of partContext", () => {
+    const doc = valid() as { machines: Array<Record<string, unknown>> };
+    const field = {
+      name: "page",
+      type: "string",
+      optional: false,
+      doc: null,
+      input: "text",
+      choices: [],
+      sample: "s",
+    };
+    doc.machines[0] = { ...doc.machines[0], partContext: { join: null, sync: [field] } };
+    const read = Either.getRight(validateViz(doc));
+    expect(read?.machines[0]?.partContext).toEqual({ sync: [field] });
   });
 });

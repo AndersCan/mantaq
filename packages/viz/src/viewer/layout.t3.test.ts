@@ -432,6 +432,7 @@ describe("a region's title row sits above every arrow that runs inside it", () =
     events: [],
     outputs: [],
     partOutputs: {},
+    partContext: {},
     context: null,
     edges: [
       {

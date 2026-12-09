@@ -42,6 +42,7 @@ function groupsAfterAnnotation(ids: string[], options: Tagging) {
     events: [],
     outputs: [],
     partOutputs: {},
+    partContext: {},
     context: null,
     edges: [],
     fuzz: null,

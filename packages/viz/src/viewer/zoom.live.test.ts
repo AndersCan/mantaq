@@ -55,6 +55,7 @@ function boardOf(actors: string[]): VizMachine {
     events: [],
     outputs: [],
     partOutputs: {},
+    partContext: {},
     context: null,
     edges: actors.map((actor) => edgeOf(`${actor}.one`, "go", `${actor}.two`)),
     fuzz: null,

@@ -45,6 +45,7 @@ const machine: VizMachine = {
   ],
   outputs: [],
   partOutputs: {},
+  partContext: {},
   context: null,
   edges: [
     {

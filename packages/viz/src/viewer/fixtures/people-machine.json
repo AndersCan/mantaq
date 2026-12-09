@@ -497,6 +497,7 @@
       "VIEWER_LET_ADD_PHOTOS"
     ],
     "partOutputs": {},
+    "partContext": {},
     "context": [
       {
         "name": "pending",

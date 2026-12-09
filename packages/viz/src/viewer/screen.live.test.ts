@@ -49,6 +49,7 @@ const chain: VizMachine = {
   events: [{ id: "go", internal: false, doc: null, payload: null }],
   outputs: [],
   partOutputs: {},
+  partContext: {},
   context: null,
   edges: ids.slice(0, -1).map((from, i) => edge(from, ids[i + 1] ?? from)),
   runs: [],

@@ -443,6 +443,7 @@ export async function inspectModule(
     const withContext: VizMachine = {
       ...inspected.machine,
       context: each.context,
+      partContext: each.partContext,
       events: inspected.machine.events.map((event) => {
         const fields = each.fields[event.id];
         return event.payload === null && fields !== undefined

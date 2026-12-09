@@ -65,6 +65,14 @@ test("a part keeps only its own regions and messages, and starts from its region
   expect(own.regions).not.toContain("join");
 });
 
+test("the root keeps its own context, and a part takes its partContext entry", () => {
+  const board: VizMachine = { ...whole, partContext: { join: [] } };
+  expect({
+    own: partMachine(board, "").context,
+    join: partMachine(board, "join").context,
+  }).toEqual({ own: whole.context, join: [] });
+});
+
 test("a part of a machine that was not fuzzed stays unfuzzed", () => {
   expect(partMachine({ ...whole, fuzz: null }, "join").fuzz).toBeNull();
 });

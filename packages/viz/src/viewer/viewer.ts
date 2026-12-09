@@ -96,9 +96,6 @@ function drawMachine(machine: VizMachine, context: DrawContext): void {
   root.classList.toggle("diagram-only", view.diagramOnly);
   const panel = html(doc, "aside", { class: "panel", "aria-live": "polite" });
   const focus = focusReader(view, { root: machine });
-  function shown(): VizMachine {
-    return focus().drawn;
-  }
   // Walking and selecting only swap the panel and marks; the SVG stays put so keyboard focus survives.
   let shownSteps = 0;
   function refresh(): void {
@@ -106,6 +103,7 @@ function drawMachine(machine: VizMachine, context: DrawContext): void {
     const stepTab = explorePanel(doc, {
       machine,
       rewind,
+      context: { declared: focus().drawn.context, own: (focus().part ?? "") === "" },
       ...liveOf(view, {
         send,
         pick: pickRow,
@@ -114,12 +112,12 @@ function drawMachine(machine: VizMachine, context: DrawContext): void {
       }),
     });
     const details = renderPanel(doc, {
-      machine: shown(),
+      machine: focus().drawn,
       selection: view.selection,
       select: showDetails,
       ...(focus().canvas === "board" ? { hint: "Click a machine to see its states." } : {}),
       send: sendFor({ root, doc, machine, view, driver }, { sendEvent, edit }),
-      why: (arrow) => drawnWhy({ machine, view, driver }, { shown: shown(), id: arrow }),
+      why: (arrow) => drawnWhy({ machine, view, driver }, { shown: focus().drawn, id: arrow }),
     });
     const screen = screenOf(doc, { options, machine, view, driver });
     const tabs = panelTabs(doc, { view, parts: stepTab, details, screen, refresh });
@@ -133,7 +131,7 @@ function drawMachine(machine: VizMachine, context: DrawContext): void {
   }
   /** Diagram only: the line under the drawing says why the selected arrow sent nothing. */
   function whyNot(): void {
-    sayWhy(root, { from: { machine, view, driver }, shown: shown() });
+    sayWhy(root, { from: { machine, view, driver }, shown: focus().drawn });
   }
   function pickRow(child: PickedChild): void {
     pickChild(child, { root, view, refresh, source: "row" });
@@ -142,7 +140,7 @@ function drawMachine(machine: VizMachine, context: DrawContext): void {
     pickChild(child, { root, view, refresh, source: "chip" });
   }
   function mark(): void {
-    markDiagram(root, { machine, shown: shown(), view, driver, pick: pickChip });
+    markDiagram(root, { machine, shown: focus().drawn, view, driver, pick: pickChip });
     canvas.walked();
   }
   function follow(): void {
@@ -179,7 +177,7 @@ function drawMachine(machine: VizMachine, context: DrawContext): void {
     }
   }
   function callbacks(): GraphCallbacks {
-    const handlers = { root, shown: shown(), openDetails, sendEvent };
+    const handlers = { root, shown: focus().drawn, openDetails, sendEvent };
     return drawCallbacks({ machine, view, driver }, handlers);
   }
   function moved(move: FocusMove): void {

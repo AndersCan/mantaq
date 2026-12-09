@@ -704,7 +704,7 @@ describe("placeMachine group node", () => {
   });
   const folded = foldGroups(shop);
 
-  test("the hand-built document is a valid schema 19 document", () => {
+  test("the hand-built document is a valid schema 20 document", () => {
     const viz = { schemaVersion: VIZ_SCHEMA_VERSION, machines: [shop] };
     expect(Either.getRight(validateViz(viz))).toEqual(viz);
   });

@@ -277,6 +277,7 @@ exports[`determinism > auth snapshot 1`] = `
       "initial": "checkingAuth",
       "maps": [],
       "outputs": [],
+      "partContext": {},
       "partOutputs": {},
       "regions": [],
       "runs": [],
@@ -379,7 +380,7 @@ exports[`determinism > auth snapshot 1`] = `
       ]
     }
   ],
-  "schemaVersion": 19
+  "schemaVersion": 20
 }
 "
 `;
@@ -613,6 +614,7 @@ exports[`determinism > checkout snapshot 1`] = `
       "initial": "basicInfo",
       "maps": [],
       "outputs": [],
+      "partContext": {},
       "partOutputs": {},
       "regions": [],
       "runs": [],
@@ -695,7 +697,7 @@ exports[`determinism > checkout snapshot 1`] = `
       ]
     }
   ],
-  "schemaVersion": 19
+  "schemaVersion": 20
 }
 "
 `;
@@ -1143,6 +1145,7 @@ exports[`determinism > saga snapshot 1`] = `
       "initial": "idle",
       "maps": [],
       "outputs": [],
+      "partContext": {},
       "partOutputs": {},
       "regions": [],
       "runs": [],
@@ -1297,7 +1300,7 @@ exports[`determinism > saga snapshot 1`] = `
       ]
     }
   ],
-  "schemaVersion": 19
+  "schemaVersion": 20
 }
 "
 `;

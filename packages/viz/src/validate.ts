@@ -219,6 +219,27 @@ function readPartOutputs(
   );
 }
 
+/** `partContext`: an object of field lists, one per part; a list is a declared context type's fields. */
+interface PartContextAt {
+  record: JsonObject;
+  path: string;
+}
+
+function readPartContext(reader: Reader, at: PartContextAt): Record<string, VizField[]> {
+  const parts = at.record["partContext"];
+  const path = `${at.path}.partContext`;
+  if (!isRecord(parts)) {
+    report(reader, { path, message: "expected object" });
+    return {};
+  }
+  return Object.fromEntries(
+    Object.keys(parts).flatMap((key) => {
+      const fields = readFields(reader, { record: parts, key, path });
+      return fields === null ? [] : [[key, fields]];
+    }),
+  );
+}
+
 function readMachine(reader: Reader, record: JsonObject, path: string): VizMachine {
   const machine: VizMachine = {
     id: readString(reader, { record, key: "id", path }),
@@ -231,6 +252,7 @@ function readMachine(reader: Reader, record: JsonObject, path: string): VizMachi
     ),
     outputs: readStrings(reader, { record, key: "outputs", path }),
     partOutputs: readPartOutputs(reader, { record, path }),
+    partContext: readPartContext(reader, { record, path }),
     context: readFields(reader, { record, key: "context", path }),
     events: readList(reader, { record, key: "events", path }, (item, at) =>
       readEvent(reader, item, at),

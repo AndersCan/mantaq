@@ -54,6 +54,7 @@ const machine: VizMachine = {
   events: [{ id: "uploadConfirmed", internal: false, doc: null, payload: null }],
   outputs: [],
   partOutputs: {},
+  partContext: {},
   context: null,
   edges: [edge],
   runs: [],

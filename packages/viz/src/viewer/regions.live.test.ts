@@ -62,6 +62,7 @@ const photoUpload: VizMachine = {
   ],
   outputs: [],
   partOutputs: { upload: ["photoUploaded"] },
+  partContext: {},
   context: null,
   edges: [
     edge("showingUploadScreen", "photoUploaded", "showingUploadedPhoto"),

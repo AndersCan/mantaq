@@ -104,6 +104,7 @@ const cart: VizMachine = {
   ],
   outputs: [],
   partOutputs: {},
+  partContext: {},
   context: [fieldOf("items", { input: "number", sample: 0 })],
   edges: [
     edgeOf({ event: "add", to: "cart", kind: "stay" }),
