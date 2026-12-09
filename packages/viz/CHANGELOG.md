@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.45.0
+
+<sub>2026-12-09</sub>
+
+- _(minor)_
+  [user]: An opened part's Context tab lists that part's own fields, not the root machine's. Breaking: the viz document is schema 20 and needs `partContext` on every machine; inspect and viz must be upgraded together.
+
 ## 0.44.0
 
 <sub>2026-12-07</sub>
