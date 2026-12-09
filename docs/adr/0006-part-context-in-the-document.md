@@ -15,15 +15,16 @@ fields of a child actor's context type never reached the `VizMachine` that the v
 ## Decision
 
 Schema 20 adds `VizMachine.partContext: Record<string, VizField[]>`. It works like `partOutputs`
-(ADR 0001): a key is a region path, or the name of an actor map child, or the name of a returned
-actor. Each value is the field list of that part's context type, in declared order. A part whose
-context type is not an object is left out. The machine's own fields stay in `context`.
+(ADR 0001), but a key is only the name of an actor that a machine's result returns beside `.actor`.
+Each value is the field list of that actor's context type, in declared order. An actor with no
+context type is left out, and so is a returned value that is not an actor. The machine's own
+fields stay in `context`.
 
-`@mantaq/inspect` fills it in `structure.ts`, next to `partOutputs`, from each actor's context
-type. It uses the same analysis that `discover.ts` uses for exported machines.
+`@mantaq/inspect` fills it in `discover.ts` (`partContextOf`), for exported machines, from each
+returned actor's context type. `structure.ts` writes `partContext: {}`.
 
-The validator refuses a `partContext` that is not an object, or whose field list is not a valid
-list of fields. It refuses a schema 19 document. A hand-built machine sets `partContext: {}`.
+The validator refuses a `partContext` that is not an object. It drops a part whose field list is
+`null`. It refuses a schema 19 document. A hand-built machine sets `partContext: {}`.
 
 The viewer's Context tab, with a part open, reads `partContext[part]`. It never shows the root's
 fields. Closing the part shows the machine's own `context` again. If the part has no entry, the

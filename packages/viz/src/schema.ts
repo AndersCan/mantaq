@@ -218,7 +218,7 @@ export interface VizMachine {
   partOutputs: Record<string, string[]>;
   /** Fields of the actor's context type. null = not an object type, or source not analyzed. */
   context: VizField[] | null;
-  /** Fields of the context type of each part: a region path or actor map child (by map name), or a returned actor (by name). Parts with no object context type are left out; the machine's own is `context`. */
+  /** Fields of the context type of each returned actor, by its name (the result's key beside `.actor`). Actors with no context type are left out; the machine's own is `context`. */
   partContext: Record<string, VizField[]>;
   edges: VizEdge[];
   /** null = not fuzzed. */

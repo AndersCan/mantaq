@@ -391,7 +391,10 @@ export function explorePanel(doc: Document, context: ExploreContext): ExplorePar
   const { machine, live } = context;
   const shown = context.context ?? { declared: machine.context, own: true };
   if (live === undefined) {
-    return { step: undefined, context: contextView(doc, { declared: shown.declared }) };
+    return {
+      step: undefined,
+      context: contextView(doc, { declared: shown.declared, own: shown.own }),
+    };
   }
   const current = live.state.state;
   const final = machine.states.find((state) => state.id === current)?.final === true;
@@ -423,7 +426,10 @@ export function explorePanel(doc: Document, context: ExploreContext): ExplorePar
     ],
   );
   const liveContext = shown.own ? live.state.context : undefined;
-  return { step, context: contextView(doc, { declared: shown.declared, live: liveContext }) };
+  return {
+    step,
+    context: contextView(doc, { declared: shown.declared, live: liveContext, own: shown.own }),
+  };
 }
 
 export interface MarkExploreOptions {

@@ -6,6 +6,8 @@ export interface ContextViewOptions {
   declared: VizMachine["context"];
   /** The live context while a driver runs; unset without one. */
   live?: VizJson;
+  /** False when the tab shows a part, whose live values are not shown here. Default true. */
+  own?: boolean;
 }
 
 type Row = { name: string; value: Array<Node | string> };
@@ -75,10 +77,12 @@ export function contextView(doc: Document, options: ContextViewOptions): HTMLEle
     ]);
   }
   if (declared.length === 0) return undefined;
+  const intro =
+    options.own === false
+      ? "The fields this part declares. Its live values are not shown here."
+      : "The fields the machine declares. A live run shows their values.";
   return html(doc, "section", { class: "explore-context", "data-context": "declared" }, [
-    html(doc, "p", { class: "muted" }, [
-      "The fields the machine declares. A live run shows their values.",
-    ]),
+    html(doc, "p", { class: "muted" }, [intro]),
     rowList(doc, declaredRows(doc, declared)),
   ]);
 }
