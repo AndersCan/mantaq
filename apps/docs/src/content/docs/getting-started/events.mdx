@@ -16,7 +16,8 @@ Something outside the machine has to say that a change happened. Events are the 
 ## How
 
 <Step n={3}>
-  `eat` carries the food, read as `event.payload`. With no food the handler returns `{}`, which
+  `eat` carries the food, read as `event.payload`; its type is the `<{ food: string }>` generic
+  on the `event(...)` call that declares `eat`. With no food the handler returns `{}`, which
   keeps them `hungry`; returning nothing does the same. Click `eat`: the person moves to `full`.
   More in [Events](/mantaq/core-concepts/events/).
 </Step>

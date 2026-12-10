@@ -2,7 +2,7 @@ import { Actor, event, machine, state, VirtualClock } from "@mantaq/core";
 import { expect, test } from "vite-plus/test";
 import { matches, withTimeout } from "@mantaq/sugar";
 
-/** designing.md section 5 timer template (placeholder timeout, not final). It has no failure handling: its only effect is withTimeout, so no failure path is tested. */
+/** designing.md timer template (section 0, step 5) (placeholder timeout, not final). It has no failure handling: its only effect is withTimeout, so no failure path is tested. */
 const waitingForAnswer = state("waitingForAnswer")();
 const answerTimedOut = state("answerTimedOut")();
 const inviteClosed = state("inviteClosed")().final();

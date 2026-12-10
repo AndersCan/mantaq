@@ -236,7 +236,7 @@ Mantaq uses two event queues: **external** (user-sent) and **internal** (effect-
 
 **External events** are sent via `actor.send()` and must be declared in `inputs`. They trigger transitions on the current state.
 
-**Internal events** are emitted from effects via `emit()` and must be declared in `internal`. They are queued and processed after the current transition completes.
+**Internal events** are emitted from effects via `emit()` or by a transition handler, and must be declared in `internal`. They are queued and processed after the current transition completes: a handler's emit in the same send, an effect's when the effect emits.
 
 ```ts
 import { Actor, VirtualClock, state, event } from "@mantaq/core";
