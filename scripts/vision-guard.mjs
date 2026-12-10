@@ -52,7 +52,9 @@ const CLOCK_FILE = join(CORE_SRC, "real-clock.ts");
 // types and the builder carry a `Time` type parameter (+~15 lines, ceiling 1930).
 // Raised again 2026-12-02: the builder is grouped by state (m.state(s).on / .effect,
 // m.any().on), so a state chain and the any-chain have their own types (+~35 lines, ceiling 1960).
-const BUDGET_TOTAL_LINES = 1960;
+// Raised again 2026-12-10: an effect's synchronous emit waits until its step's transition is
+// reported, as the docs say, so a dispatch marks the step it runs (+5 lines, ceiling 1965).
+const BUDGET_TOTAL_LINES = 1965;
 const BUDGET_FILE_LINES = 650;
 const BUDGET_EXPORTS = 33;
 
