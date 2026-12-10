@@ -49,7 +49,7 @@ type HandlerFn<
     actor: AnyActor<ActorContext>;
     state: StateInput<Current>;
   },
-) => TransitionResult<To, EventTypeOf<Outputs[number]>> | void;
+) => TransitionResult<To, EventTypeOf<Outputs[number]>, CreatedOf<Outputs[number]>> | void;
 
 interface HandlerOptions<
   Current extends AnyStateRef,

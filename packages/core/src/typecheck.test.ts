@@ -146,6 +146,36 @@ describe("handler emit typing", () => {
   });
 });
 
+describe("handler emit payload typing", () => {
+  test("a handler's emit checks an internal event's payload like an effect's emit", () => {
+    const begin = event("GO")();
+    const chosen = event("CHOSEN")<{ x: number }>();
+    const idle = state("idle")();
+    const router = state("router")();
+    const actor = Actor({
+      inputs: [begin],
+      internal: [chosen],
+      states: [idle, router],
+      initial: idle,
+      setup: (m) => {
+        m.state(idle).on(begin, {
+          to: [router],
+          handler: () => ({ state: router, emit: [chosen.create({ x: 1 })] }),
+        });
+        // @ts-expect-error CHOSEN carries { x: number }, so an entry with no payload does not compile
+        // suppressed: emit entries are created events, payload required
+        m.state(router).on(begin, { handler: () => ({ emit: [{ type: "CHOSEN" }] }) });
+        m.state(router).on(chosen, {
+          // @ts-expect-error the payload must have the declared shape
+          // suppressed: emit entries are created events, payload checked
+          handler: () => ({ emit: [{ type: "CHOSEN", payload: { x: "1" } }] }),
+        });
+      },
+    });
+    expect(actor.state.name).toBe("idle");
+  });
+});
+
 describe("type level contract — type = behavior", () => {
   test("send validates its argument against the declared inputs", () => {
     const clicked = event("CLICKED")<{ x: number }>();

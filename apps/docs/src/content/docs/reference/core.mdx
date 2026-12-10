@@ -290,14 +290,18 @@ type EffectInput<ActorContext, Payload = unknown> = {
 ### `TransitionResult`
 
 ```ts
-type TransitionResult<AllowedState = AnyStateRef, AllowedEmit = string> = {
+type TransitionResult<
+  AllowedState = AnyStateRef,
+  AllowedEmit = string,
+  Emit = { type: AllowedEmit; payload?: unknown },
+> = {
   state?: AllowedState | { state: AllowedState; payload?: unknown };
   payload?: unknown;
-  emit?: Array<{ type: AllowedEmit }>;
+  emit?: Emit[];
 };
 ```
 
-Internal type. Not exported. Handler returns infer from it.
+Handler returns infer from it. A handler's `emit` takes created events (`chosen.create({ x: 1 })`), so an internal event or output with a required payload does not compile without it, as in an effect's `emit`.
 
 ### `InternalEvent`
 
