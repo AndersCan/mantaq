@@ -3,10 +3,10 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, expect, test } from "vite-plus/test";
-import { decodeLiveSteps } from "../../viz/src/moves.ts";
+import { decodeLiveSteps } from "../../../viz/src/moves.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const PACKAGE = join(HERE, "..");
+const PACKAGE = join(HERE, "../..");
 const SCRATCH = mkdtempSync(join(PACKAGE, ".record-board-"));
 afterAll(() => rmSync(SCRATCH, { recursive: true, force: true }));
 
@@ -49,7 +49,7 @@ function stepsOf(line: string) {
 }
 
 const KITCHEN = {
-  path: join(HERE, "../../../apps/docs/src/design/dropped-message.ts"),
+  path: join(HERE, "../../../../apps/docs/src/design/dropped-message.ts"),
   factory: "cookMachine",
 };
 
@@ -83,12 +83,12 @@ test("a send whose handler threw is the last step", () => {
   actor.send({ type: "pick", payload: { side: "b" } });
   expect(actor.state.name).toBe("picked");
 });`,
-    { path: join(HERE, "fixtures/throwing.ts"), factory: "throwing" },
+    { path: join(HERE, "../fixtures/throwing.ts"), factory: "throwing" },
   );
   expect(lines).toEqual(["on the board: ?machine=throwing&step=pick%3D%7B%22side%22%3A%22b%22%7D"]);
 });
 
-const WALK = { path: join(HERE, "fixtures/board-walk.ts"), factory: "boardWalk" };
+const WALK = { path: join(HERE, "../fixtures/board-walk.ts"), factory: "boardWalk" };
 
 test("a payload that is not JSON prints that the board cannot show it, a passing test prints nothing", () => {
   const { lines } = boardLines(
@@ -130,7 +130,7 @@ test("a send to another machine that threw keeps its region", () => {
   made.helper.send({ type: "poke" } as never);
   expect(made.helper.state.name).toBe("loud");
 });`,
-    { path: join(HERE, "fixtures/board-walk.ts"), factory: "boardPair" },
+    { path: join(HERE, "../fixtures/board-walk.ts"), factory: "boardPair" },
   );
   expect(lines).toEqual([
     "on the board: ?machine=boardPair&step=ping%3D%7B%7D&step=helper%3Epoke%3D%7B%7D",
@@ -138,7 +138,7 @@ test("a send to another machine that threw keeps its region", () => {
 });
 
 test("a clock advance is a step, before or after an event", () => {
-  const TIMED = { path: join(HERE, "fixtures/timed.ts"), factory: "timed" };
+  const TIMED = { path: join(HERE, "../fixtures/timed.ts"), factory: "timed" };
   const before = boardLines(
     "advance",
     `test("early", () => {
@@ -175,7 +175,7 @@ test("a walk the board cannot replay on the factory's defaults is not shown", ()
   actor.send({ type: "pushDoor" });
   expect(actor.state.name).toBe("openedDoor");
 });`,
-    { path: join(HERE, "fixtures/locked-door.ts"), factory: "lockedDoor" },
+    { path: join(HERE, "../fixtures/locked-door.ts"), factory: "lockedDoor" },
   );
   expect(ends.lines).toEqual(["on the board: not shown"]);
   const throws = boardLines(
@@ -185,7 +185,7 @@ test("a walk the board cannot replay on the factory's defaults is not shown", ()
   actor.send({ type: "ping" });
   expect(actor.state.name).toBe("idle");
 });`,
-    { path: join(HERE, "fixtures/board-walk.ts"), factory: "boardNeeds" },
+    { path: join(HERE, "../fixtures/board-walk.ts"), factory: "boardNeeds" },
   );
   expect(throws.lines).toEqual(["on the board: not shown"]);
 });
@@ -199,7 +199,7 @@ test("a throw keeps its place among the steps that came after it", () => {
   made.actor.send({ type: "cooked" } as never);
   expect(made.waiter.state.name).toBe("carrying");
 });`,
-    { path: join(HERE, "fixtures/board-walk.ts"), factory: "boardRelay" },
+    { path: join(HERE, "../fixtures/board-walk.ts"), factory: "boardRelay" },
   );
   // Swapped, the board hands the waiter a dish first and the throw never happens.
   expect(lines).toEqual([

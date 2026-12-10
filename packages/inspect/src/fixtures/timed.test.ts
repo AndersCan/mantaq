@@ -1,6 +1,6 @@
 import { VirtualClock } from "@mantaq/core";
 import { expect, test } from "vite-plus/test";
-import { recordRuns } from "../record.ts";
+import { recordRuns } from "../record/record.ts";
 import { timed } from "./timed.ts";
 
 const make = recordRuns(timed);

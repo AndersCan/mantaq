@@ -9,7 +9,7 @@ import { inspect } from "./inspect.ts";
 import { toViz, toVizMachine } from "./structure.ts";
 import { machineFindings, validateViz } from "@mantaq/viz";
 import { coverageGoal, withTestCoverage } from "./fuzz/coverage.ts";
-import { normalizeRun } from "./runs.ts";
+import { normalizeRun } from "./record/runs.ts";
 import { childEvents, execute } from "./fuzz/run.ts";
 import { fuzz, shrink } from "./fuzz/fuzz.ts";
 import { expectAllStatesReached } from "./reach.ts";

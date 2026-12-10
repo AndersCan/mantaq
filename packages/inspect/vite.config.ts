@@ -8,7 +8,7 @@ export default defineConfig({
       vite: "src/vite.ts",
       astro: "src/astro.ts",
       "astro-client": "src/astro/client.ts",
-      record: "src/record.ts",
+      record: "src/record/record.ts",
       drive: "src/drive/drive.ts",
       "live-entry": "src/live-page/live-entry.ts",
       "preview-entry": "src/live-page/preview-entry.ts",

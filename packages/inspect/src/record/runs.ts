@@ -2,8 +2,8 @@ import type { VizJson, VizRun, VizStep } from "@mantaq/viz";
 import { Either } from "@mantaq/utils";
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { recordedSteps, replaySteps } from "./live-page/replay.ts";
-import type { FuzzTarget } from "./fuzz/run.ts";
+import { recordedSteps, replaySteps } from "../live-page/replay.ts";
+import type { FuzzTarget } from "../fuzz/run.ts";
 
 /** Between the run name and the reason in a drop warning. */
 export const RUN_DROPPED = " dropped: ";

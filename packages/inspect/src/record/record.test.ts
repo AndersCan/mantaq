@@ -3,25 +3,25 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, test } from "vite-plus/test";
-import { EXAMPLE_ROOT } from "./examples.ts";
-import { inspectModule } from "./inspect.ts";
+import { EXAMPLE_ROOT } from "../examples.ts";
+import { inspectModule } from "../inspect.ts";
 import { recordRuns } from "./record.ts";
-import { deadline } from "./fixtures/machine-values.ts";
+import { deadline } from "../fixtures/machine-values.ts";
 import { normalizeRun } from "./runs.ts";
-import type { FuzzTarget } from "./fuzz/run.ts";
+import type { FuzzTarget } from "../fuzz/run.ts";
 import { VirtualClock } from "@mantaq/core";
 import { Either } from "@mantaq/utils";
-import { checkoutMachine } from "../../../apps/docs/src/content/docs/checkout.ts";
+import { checkoutMachine } from "../../../../apps/docs/src/content/docs/checkout.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const PACKAGE = join(HERE, "..");
+const PACKAGE = join(HERE, "../..");
 const SCRATCH = mkdtempSync(join(PACKAGE, ".record-"));
 afterAll(() => rmSync(SCRATCH, { recursive: true, force: true }));
 
 function testFile(
   dir: string,
   body: string,
-  { fixture, factory } = { fixture: join(HERE, "fixtures/timed.ts"), factory: "timed" },
+  { fixture, factory } = { fixture: join(HERE, "../fixtures/timed.ts"), factory: "timed" },
 ): string {
   mkdirSync(dir, { recursive: true });
   writeFileSync(
@@ -72,8 +72,8 @@ test("two actors", () => {
 
 describe("recordRuns", () => {
   test("the fixture records itself into its committed file", () => {
-    const committed = readFileSync(join(HERE, "fixtures/__runs__/timed.test.json"), "utf8");
-    const result = run(join(HERE, "fixtures"), { CI: "1" });
+    const committed = readFileSync(join(HERE, "../fixtures/__runs__/timed.test.json"), "utf8");
+    const result = run(join(HERE, "../fixtures"), { CI: "1" });
     expect(result).toMatchObject({ ok: true });
     expect(committed).toContain('"times out"');
   });
@@ -219,7 +219,7 @@ test("empty", () => { make.create().send({ type: "start", payload: {} } as never
 
 describe("recordRuns replays a test that passes options", () => {
   const door = {
-    fixture: join(HERE, "fixtures/locked-door.ts"),
+    fixture: join(HERE, "../fixtures/locked-door.ts"),
     factory: "lockedDoor",
   };
   const unlocked = `test("unlocked", () => { const actor = make.create({ clock: VirtualClock() }); actor.send({ type: "pushDoor" }); expect(actor.state.name).toBe("openedDoor"); });`;
@@ -257,7 +257,7 @@ ${unlocked}`,
 });
 
 describe("recordRuns on a machine(...) value", () => {
-  const timed = { fixture: join(HERE, "fixtures/machine-values.ts"), factory: "deadline" };
+  const timed = { fixture: join(HERE, "../fixtures/machine-values.ts"), factory: "deadline" };
 
   test("records the events and the clock advance from create({ clock }) and create()", () => {
     const dir = join(SCRATCH, "machine-value");
@@ -304,7 +304,7 @@ test("without one", () => {
   actor.send({ type: "wake" });
   expect(actor.state.name).toBe("awake");
 });`,
-      { fixture: join(HERE, "fixtures/machine-values.ts"), factory: "sleeper" },
+      { fixture: join(HERE, "../fixtures/machine-values.ts"), factory: "sleeper" },
     );
     expect(run(dir, {}).ok).toBe(true);
     const recorded = JSON.parse(readFileSync(file, "utf8")) as { sleeper: { end: string }[] };
@@ -320,7 +320,7 @@ test("without one", () => {
   actor.send({ type: "wake" });
   expect(actor.state.name).toBe("awake");
 });`,
-      { fixture: join(HERE, "fixtures/machine-gated.ts"), factory: "gated" },
+      { fixture: join(HERE, "../fixtures/machine-gated.ts"), factory: "gated" },
     );
     const result = run(dir, {});
     expect(result.output).toContain("This test passed: open.");
@@ -339,7 +339,7 @@ test("without one", () => {
   actor.send({ type: "PAY_CLICKED" });
   payment.send({ type: "CARD_CHARGED" });
 });`,
-      { fixture: join(HERE, "fixtures/renamed-wire.ts"), factory: "renamedCheckout" },
+      { fixture: join(HERE, "../fixtures/renamed-wire.ts"), factory: "renamedCheckout" },
     );
     const result = run(dir, {});
     expect(result.ok).toBe(true);
@@ -356,7 +356,7 @@ test("without one", () => {
   });
 });
 
-const REMEMBERED = join(HERE, "fixtures/remembered-ask.ts");
+const REMEMBERED = join(HERE, "../fixtures/remembered-ask.ts");
 
 function declinesAfterClose(): string {
   return `
@@ -413,7 +413,7 @@ describe("recordRuns plays the page's walk with effects held", () => {
   });
 
   const goes = `test("goes", () => { make.create().send({ type: "go" }); });`;
-  const UNSTEADY = join(HERE, "fixtures/unsteady.ts");
+  const UNSTEADY = join(HERE, "../fixtures/unsteady.ts");
 
   test("a replay that ends elsewhere is the replay check's to report: the run is recorded", () => {
     const dir = join(SCRATCH, "held-replay-ends-elsewhere");

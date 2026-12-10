@@ -6,14 +6,14 @@ import type { VizStep } from "@mantaq/viz";
 import { Either } from "@mantaq/utils";
 import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
-import { EXAMPLE_ROOT } from "./examples.ts";
-import { checkout as checkoutAfterTimer } from "./fixtures/lost-after-timer.ts";
-import { renamedCheckout } from "./fixtures/renamed-wire.ts";
-import { timed as timedMachine } from "./fixtures/timed.ts";
-import { inspect, inspectModule } from "./inspect.ts";
-import { recordedSteps, replaySteps } from "./live-page/replay.ts";
+import { EXAMPLE_ROOT } from "../examples.ts";
+import { checkout as checkoutAfterTimer } from "../fixtures/lost-after-timer.ts";
+import { renamedCheckout } from "../fixtures/renamed-wire.ts";
+import { timed as timedMachine } from "../fixtures/timed.ts";
+import { inspect, inspectModule } from "../inspect.ts";
+import { recordedSteps, replaySteps } from "../live-page/replay.ts";
 import { foundSteps, heldSteps, normalizeRun, readRuns } from "./runs.ts";
-import type { FuzzTarget } from "./fuzz/run.ts";
+import type { FuzzTarget } from "../fuzz/run.ts";
 
 const FIXTURES = join(EXAMPLE_ROOT, "packages/inspect/src/fixtures");
 
