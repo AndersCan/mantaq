@@ -1,6 +1,6 @@
 import { VirtualClock } from "@mantaq/core";
 import { toVizMachine } from "../../structure/structure.ts";
-import { EXAMPLE_ROOT } from "../../examples.ts";
+import { EXAMPLE_ROOT } from "../../inspect/examples.ts";
 import { credit } from "../../fixtures/credit.ts";
 import { switchy } from "../../fixtures/switchy.ts";
 import { loopAsConstStates } from "../../fixtures/loop-as-const-states.ts";

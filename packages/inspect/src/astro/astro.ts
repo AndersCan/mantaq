@@ -13,21 +13,21 @@
  * Throwing in the hook and in the component frontmatter is Astro's failure
  * channel: it stops the build and prints the message.
  */
-import { serializeViz } from "@mantaq/viz";
-import type { VizMachine } from "@mantaq/viz";
-import type { AstroIntegration } from "astro";
-import type { Plugin } from "vite";
-import { vizDocument } from "../inspect.ts";
-import type { FuzzSettings } from "../inspect.ts";
+import { inspectEntry, inspectFile } from "../inspect/load.ts";
 import { layoutOverview, machineLinks, outputRoutes } from "./overview.ts";
-import { scanAppCode } from "../ast/wires/wires.ts";
-import { findingLines } from "../gate/gate.ts";
-import { RUN_DROPPED } from "../record/runs.ts";
-import { inspectEntry, inspectFile } from "../load.ts";
-import { TARGETS, TARGETS_RESOLVED, targetsSource } from "../vite/vite.ts";
-import { existsSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
+import { TARGETS, TARGETS_RESOLVED, targetsSource } from "../vite/vite.ts";
+import type { AstroIntegration } from "astro";
+import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { findingLines } from "../gate/gate.ts";
+import type { FuzzSettings } from "../inspect/inspect.ts";
+import type { Plugin } from "vite";
+import { RUN_DROPPED } from "../record/runs.ts";
+import { scanAppCode } from "../ast/wires/wires.ts";
+import { serializeViz } from "@mantaq/viz";
+import { vizDocument } from "../inspect/inspect.ts";
+import type { VizMachine } from "@mantaq/viz";
 
 export interface MantaqAstroOptions {
   /** Machine files, relative to the Astro root or absolute. Paths, not globs. */

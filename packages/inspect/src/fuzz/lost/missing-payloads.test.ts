@@ -4,7 +4,7 @@ import { describe, expect, test } from "vite-plus/test";
 import { fuzz } from "../fuzz.ts";
 import { execute } from "../run.ts";
 import type { FuzzTarget } from "../run.ts";
-import { inspect } from "../../inspect.ts";
+import { inspect } from "../../inspect/inspect.ts";
 
 const off = state("off")();
 const on = state("on")();

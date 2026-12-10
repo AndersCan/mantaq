@@ -5,7 +5,7 @@ import { expect, test } from "vite-plus/test";
 import { createDriver } from "./drive.ts";
 import { checkout } from "../fixtures/checkout.ts";
 import { withTimeout } from "@mantaq/sugar";
-import { inspect, inspectModule } from "../inspect.ts";
+import { inspect, inspectModule } from "../inspect/inspect.ts";
 
 const idle = state("idle")();
 const waiting = state("waiting")();

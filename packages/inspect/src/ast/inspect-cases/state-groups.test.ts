@@ -4,7 +4,7 @@ import { astroMachines } from "../../astro/astro.ts";
 import { createServer } from "vite";
 import { Either } from "@mantaq/utils";
 import { grouped } from "../../fixtures/grouped.ts";
-import { inspect } from "../../inspect.ts";
+import { inspect } from "../../inspect/inspect.ts";
 import { join } from "node:path";
 import { mantaqViz } from "../../vite/vite.ts";
 import { parseViz } from "@mantaq/viz";

@@ -1,7 +1,7 @@
 import { inspectModule } from "./inspect.ts";
 import { expect, test } from "vite-plus/test";
 
-const file = new URL("./fixtures/kitchen.ts", import.meta.url).pathname;
+const file = new URL("../fixtures/kitchen.ts", import.meta.url).pathname;
 
 test("fuzz drives the returned pool: its states and the cooks' states get hits", async () => {
   const result = await inspectModule(file, { load: (path) => import(path) });

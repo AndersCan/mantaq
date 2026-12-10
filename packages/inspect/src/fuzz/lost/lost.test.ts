@@ -3,7 +3,7 @@ import type { Clock } from "@mantaq/core";
 import type { VizStep } from "@mantaq/viz";
 import { onOutput, withTimeout } from "@mantaq/sugar";
 import { expect, test } from "vite-plus/test";
-import { inspect } from "../../inspect.ts";
+import { inspect } from "../../inspect/inspect.ts";
 import { execute } from "../run.ts";
 
 const browsing = state("browsing")();

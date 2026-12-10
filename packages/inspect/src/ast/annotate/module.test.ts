@@ -1,4 +1,4 @@
-import { EXAMPLE_ROOT } from "../../examples.ts";
+import { EXAMPLE_ROOT } from "../../inspect/examples.ts";
 import { analyzeModule } from "./annotate.ts";
 import type { ModuleAnalysis } from "./annotate.ts";
 import { Either } from "@mantaq/utils";

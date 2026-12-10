@@ -1,4 +1,4 @@
-import { kitchen } from "./fixtures/kitchen.ts";
+import { kitchen } from "../fixtures/kitchen.ts";
 import { inspect } from "./inspect.ts";
 import { expect, test } from "vite-plus/test";
 

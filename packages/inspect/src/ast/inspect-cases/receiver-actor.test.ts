@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { expect, test } from "vite-plus/test";
-import { EXAMPLE_ROOT } from "../../examples.ts";
-import { inspectModule } from "../../inspect.ts";
+import { EXAMPLE_ROOT } from "../../inspect/examples.ts";
+import { inspectModule } from "../../inspect/inspect.ts";
 
 const FIXTURES = join(EXAMPLE_ROOT, "packages/inspect/src/fixtures");
 

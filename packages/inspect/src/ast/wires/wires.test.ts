@@ -1,6 +1,6 @@
 import { receiverMachine } from "../../fixtures/wired/receiver.ts";
 import { sender as senderMachine } from "../../fixtures/wired/sender.ts";
-import { inspectModule } from "../../inspect.ts";
+import { inspectModule } from "../../inspect/inspect.ts";
 import { duo as duoMachine } from "../../fixtures/wired-unheard/duo.ts";
 import { quiet as quietMachine } from "../../fixtures/wired/quiet.ts";
 import { sketchDraft as sketchMachine } from "../../fixtures/wired/sketch.ts";

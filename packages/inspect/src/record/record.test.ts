@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, test } from "vite-plus/test";
-import { EXAMPLE_ROOT } from "../examples.ts";
-import { inspectModule } from "../inspect.ts";
+import { EXAMPLE_ROOT } from "../inspect/examples.ts";
+import { inspectModule } from "../inspect/inspect.ts";
 import { recordRuns } from "./record.ts";
 import { deadline } from "../fixtures/machine-values.ts";
 import { normalizeRun } from "./runs.ts";

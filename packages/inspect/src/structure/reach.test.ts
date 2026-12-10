@@ -1,7 +1,7 @@
 import { Actor, event, state, machine as asMachine } from "@mantaq/core";
 import type { Clock } from "@mantaq/core";
 import { describe, expect, test } from "vite-plus/test";
-import { inspect } from "../inspect.ts";
+import { inspect } from "../inspect/inspect.ts";
 import { expectAllStatesReached, expectReached, missedReach, reachedStates } from "./reach.ts";
 
 const idle = state("idle")();

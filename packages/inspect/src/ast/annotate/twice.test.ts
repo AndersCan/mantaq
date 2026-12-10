@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import { annotateMachine } from "./annotate.ts";
-import { EXAMPLE_ROOT } from "../../examples.ts";
+import { EXAMPLE_ROOT } from "../../inspect/examples.ts";
 import { join } from "node:path";
 import { toVizMachine } from "../../structure/structure.ts";
 import { twice } from "../../fixtures/twice.ts";

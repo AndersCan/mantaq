@@ -1,5 +1,5 @@
 import { toViz } from "../structure/structure.ts";
-import { exampleInputs, exampleTargets } from "../examples.ts";
+import { exampleInputs, exampleTargets } from "../inspect/examples.ts";
 import { fuzz } from "../fuzz/fuzz.ts";
 import { fuzzedMachine } from "../fuzz/to-viz.ts";
 import { VIZ_SCHEMA_VERSION, serializeViz, parseViz } from "@mantaq/viz";

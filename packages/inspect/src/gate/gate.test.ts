@@ -9,7 +9,7 @@ import type { Clock } from "@mantaq/core";
 import { documented } from "../fixtures/documented.ts";
 import { door as doorMachine } from "../fixtures/factories.ts";
 import { droppedMessage } from "../fixtures/dropped-message.ts";
-import { inspect } from "../inspect.ts";
+import { inspect } from "../inspect/inspect.ts";
 import { throwing as throwingMachine } from "../fixtures/throwing.ts";
 import { vagueNames } from "../fixtures/vague-names.ts";
 

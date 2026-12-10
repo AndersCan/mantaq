@@ -2,7 +2,7 @@ import { VirtualClock } from "@mantaq/core";
 import { toViz } from "../structure/structure.ts";
 import { checkout } from "../fixtures/checkout.ts";
 import { renamedCheckout } from "../fixtures/renamed-wire.ts";
-import { inspect } from "../inspect.ts";
+import { inspect } from "../inspect/inspect.ts";
 import { parseViz, validateViz, VIZ_SCHEMA_VERSION } from "@mantaq/viz";
 import { Either } from "@mantaq/utils";
 import { describe, expect, test } from "vite-plus/test";

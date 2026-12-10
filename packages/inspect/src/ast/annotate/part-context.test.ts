@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
 import { analyzeModule } from "./annotate.ts";
 import { Either } from "@mantaq/utils";
-import { EXAMPLE_ROOT } from "../../examples.ts";
+import { EXAMPLE_ROOT } from "../../inspect/examples.ts";
 import { join } from "node:path";
 
 const file = join(EXAMPLE_ROOT, "packages/inspect/src/fixtures/part-context.ts");

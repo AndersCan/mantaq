@@ -1,10 +1,10 @@
-import type { VizInput } from "./structure/structure.ts";
-import { auth } from "./fixtures/auth.ts";
-import { checkout } from "./fixtures/checkout.ts";
-import { credit } from "./fixtures/credit.ts";
-import { retry } from "./fixtures/retry.ts";
-import { saga } from "./fixtures/saga.ts";
-import type { FuzzTarget } from "./fuzz/run.ts";
+import type { VizInput } from "../structure/structure.ts";
+import { auth } from "../fixtures/auth.ts";
+import { checkout } from "../fixtures/checkout.ts";
+import { credit } from "../fixtures/credit.ts";
+import { retry } from "../fixtures/retry.ts";
+import { saga } from "../fixtures/saga.ts";
+import type { FuzzTarget } from "../fuzz/run.ts";
 import type { VizJson, VizStep } from "@mantaq/viz";
 import { VirtualClock } from "@mantaq/core";
 import { join, resolve } from "node:path";
@@ -53,9 +53,9 @@ const retryPayloads: Record<string, VizJson[]> = {
 };
 
 /** Repo root: AST locations are reported relative to it. */
-export const EXAMPLE_ROOT = resolve(import.meta.dirname, "..", "..", "..");
+export const EXAMPLE_ROOT = resolve(import.meta.dirname, "..", "..", "..", "..");
 
-const FIXTURES = join(import.meta.dirname, "fixtures");
+const FIXTURES = join(import.meta.dirname, "..", "fixtures");
 
 /** An example machine: fuzz target plus the file that registers its handlers. */
 export interface Example extends FuzzTarget {

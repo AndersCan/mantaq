@@ -1,5 +1,5 @@
-import { inspect, missingPayloadBlock } from "../inspect.ts";
-import type { Inspected, InspectTarget } from "../inspect.ts";
+import { inspect, missingPayloadBlock } from "../inspect/inspect.ts";
+import type { Inspected, InspectTarget } from "../inspect/inspect.ts";
 import type { VizEdge, VizMachine } from "@mantaq/viz";
 
 export interface ReachTransition {

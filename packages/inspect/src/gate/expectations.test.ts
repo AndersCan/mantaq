@@ -13,8 +13,8 @@ import { fuzz } from "../fuzz/fuzz.ts";
 import { execute } from "../fuzz/run.ts";
 import type { FuzzTarget } from "../fuzz/run.ts";
 import { expectNoDesignErrors } from "./gate.ts";
-import { EXAMPLE_ROOT } from "../examples.ts";
-import { inspect, inspectModule } from "../inspect.ts";
+import { EXAMPLE_ROOT } from "../inspect/examples.ts";
+import { inspect, inspectModule } from "../inspect/inspect.ts";
 import { join } from "node:path";
 
 const EXPECTED = join(EXAMPLE_ROOT, "packages/inspect/src/fixtures/expected.ts");

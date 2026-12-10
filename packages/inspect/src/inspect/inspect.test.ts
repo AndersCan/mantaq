@@ -1,6 +1,6 @@
 import { EXAMPLE_ROOT } from "./examples.ts";
-import { checkout as checkoutMachine } from "./fixtures/checkout.ts";
-import { door } from "./fixtures/factories.ts";
+import { checkout as checkoutMachine } from "../fixtures/checkout.ts";
+import { door } from "../fixtures/factories.ts";
 import { inspect, inspectModule } from "./inspect.ts";
 import type { VizStep } from "@mantaq/viz";
 import { join } from "node:path";

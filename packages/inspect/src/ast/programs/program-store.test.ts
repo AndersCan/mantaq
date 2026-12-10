@@ -1,7 +1,7 @@
 import { createProgramStore, forgetFile } from "./program-store.ts";
 import { describe, expect, test } from "vite-plus/test";
-import type { InspectedModule } from "../../inspect.ts";
-import { inspectModule } from "../../inspect.ts";
+import type { InspectedModule } from "../../inspect/inspect.ts";
+import { inspectModule } from "../../inspect/inspect.ts";
 import { join } from "node:path";
 import type { ProgramStore } from "./program-store.ts";
 import { targetsSource } from "../../vite/vite.ts";

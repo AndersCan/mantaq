@@ -1,7 +1,7 @@
 import { annotateMachine } from "../ast/annotate/annotate.ts";
 import { toVizMachine } from "../structure/structure.ts";
-import { EXAMPLE_ROOT, exampleTargets } from "../examples.ts";
-import type { Example } from "../examples.ts";
+import { EXAMPLE_ROOT, exampleTargets } from "../inspect/examples.ts";
+import type { Example } from "../inspect/examples.ts";
 import type { VizComparison, VizMachine } from "@mantaq/viz";
 import { fuzz } from "./fuzz.ts";
 import { branchDistance, guidance, literalPool } from "./guided.ts";

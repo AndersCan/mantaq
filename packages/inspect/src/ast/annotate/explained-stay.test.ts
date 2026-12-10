@@ -3,7 +3,7 @@ import type { VizEdge, VizMachine } from "@mantaq/viz";
 import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
 import { meal9 } from "../../../../../apps/docs/src/tutorial/meal-09.ts";
-import { EXAMPLE_ROOT } from "../../examples.ts";
+import { EXAMPLE_ROOT } from "../../inspect/examples.ts";
 import { credit as creditMachine } from "../../fixtures/credit.ts";
 import { toVizMachine } from "../../structure/structure.ts";
 import { annotateMachine } from "./annotate.ts";
