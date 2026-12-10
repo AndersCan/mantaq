@@ -4,7 +4,7 @@ import { expect, test } from "vite-plus/test";
 import { openViz } from "./harness.ts";
 import type { VizHarness } from "./harness.ts";
 
-const docs = join(import.meta.dirname, "../../../apps/docs/src");
+const docs = join(import.meta.dirname, "../../../../apps/docs/src");
 
 async function withViz(file: string, run: (viz: VizHarness) => Promise<void>): Promise<void> {
   const opened = await openViz({ file });

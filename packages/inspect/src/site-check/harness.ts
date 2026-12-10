@@ -22,7 +22,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { build } from "vite";
 import { serve } from "./check-site.ts";
-import { mantaqViz } from "./vite.ts";
+import { mantaqViz } from "../vite.ts";
 
 export interface VizHarness {
   /** The current state id. */

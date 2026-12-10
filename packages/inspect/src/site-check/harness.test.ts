@@ -5,8 +5,9 @@ import { join } from "node:path";
 import { expect, onTestFinished, test } from "vite-plus/test";
 import { openViz, type VizHarness } from "./harness.ts";
 
-const docs = (file: string) =>
-  join(import.meta.dirname, "../../../apps/docs/src/content/docs", file);
+function docs(file: string) {
+  return join(import.meta.dirname, "../../../../apps/docs/src/content/docs", file);
+}
 const checkout = docs("checkout.ts");
 
 // one harness per test, closed in finally
@@ -84,7 +85,9 @@ test("takes a screenshot", async () => {
   });
 }, 60_000);
 
-const fixture = (file: string) => join(import.meta.dirname, "fixtures", file);
+function fixture(file: string) {
+  return join(import.meta.dirname, "..", "fixtures", file);
+}
 
 test("an event the state does not handle is a Left naming what it offers", async () => {
   await withViz(checkout, async (viz) => {
@@ -96,7 +99,7 @@ test("an event the state does not handle is a Left naming what it offers", async
 }, 60_000);
 
 test("an event whose guard blocks the arrow is a Left with the reason", async () => {
-  const meal = join(import.meta.dirname, "../../../apps/docs/src/tutorial/meal-06.ts");
+  const meal = join(import.meta.dirname, "../../../../apps/docs/src/tutorial/meal-06.ts");
   await withViz(meal, async (viz) => {
     const result = await viz.send("eat");
     expect(Either.getLeft(result)).toBe("eat is blocked: plates is 0");
@@ -215,7 +218,7 @@ test("the planted-bug machine shows six findings", async () => {
 }, 60_000);
 
 test("fills a choice field shown as a row of buttons", async () => {
-  const answer = join(import.meta.dirname, "fixtures", "answer.ts");
+  const answer = join(import.meta.dirname, "..", "fixtures", "answer.ts");
   await withViz(answer, async (viz) => {
     const asked = await viz.send("ask", { code: "c1", album: "Trip" });
     expect(Either.getRight(asked)).toEqual({ state: "waitingForAnswer", outcome: "transition" });
@@ -267,7 +270,7 @@ test("the current state stays inside the box on a phone after every send", async
 }, 60_000);
 
 test("a pool opens with its waiting box in the box", async () => {
-  const file = join(import.meta.dirname, "../../../apps/docs/src/pool/team-inbox.ts");
+  const file = join(import.meta.dirname, "../../../../apps/docs/src/pool/team-inbox.ts");
   const opened = await openViz({
     file,
     machine: "teamInbox",
@@ -307,7 +310,7 @@ test("a pool opens with its waiting box in the box", async () => {
 }, 60_000);
 
 test("a pool opens with its workers and the machine's state in a box wide enough for both", async () => {
-  const file = join(import.meta.dirname, "../../../apps/docs/src/pool/team-inbox.ts");
+  const file = join(import.meta.dirname, "../../../../apps/docs/src/pool/team-inbox.ts");
   const opened = await openViz({
     file,
     machine: "teamInbox",
