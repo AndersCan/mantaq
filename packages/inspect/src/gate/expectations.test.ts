@@ -1,4 +1,4 @@
-import { deadline } from "../fixtures/machine-values.ts";
+import type { deadline } from "../fixtures/machine-values.ts";
 import { VirtualClock } from "@mantaq/core";
 import { machineFindings } from "@mantaq/viz";
 import type { VizStep } from "@mantaq/viz";
@@ -6,7 +6,7 @@ import { describe, expect, expectTypeOf, test } from "vite-plus/test";
 import { checkExpectations, matches, printPattern } from "./expectations.ts";
 import type { Expectations } from "./expectations.ts";
 import { chained as chainedMachine } from "../fixtures/chained.ts";
-import { checkout } from "../fixtures/checkout.ts";
+import type { checkout } from "../fixtures/checkout.ts";
 import { expected, expectedExpectations } from "../fixtures/expected.ts";
 import { throwing } from "../fixtures/throwing.ts";
 import { fuzz } from "../fuzz/fuzz.ts";
