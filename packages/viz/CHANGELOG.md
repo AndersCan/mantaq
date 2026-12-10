@@ -13,6 +13,7 @@
 
 - _(minor)_
   [user]: The live page opens on a flow board of the document's machines, numbered in the order the app hands output along; a machine opens from its box and Flow goes back to the board.
+- _(minor)_ [user]: New exports `mountFlowBoard` and `flowOrderOf`: mount the flow board of a document's machines, numbered in the order the app hands output from one to the next.
 - _(patch)_ [user]: The board of one factory's machines numbers them in hand-over order and labels each arrow
 - _(patch)_ [user]: The flow board wraps into rows that fit the page, and a handoff back is a dashed lane under the flow
 - _(patch)_
@@ -24,6 +25,7 @@
 <sub>2026-12-02</sub>
 
 - _(patch)_ The missing-description findings and the `m.any().on` routing warning name the chain form (`m.state(s).on`, `m.any().on`, `.effect`) in place of `m.on`, `m.onAny` and `m.effect`.
+- _(patch)_ README: the `edge.from` and `edge.doc` rows name the chain form (`m.any().on`, `m.state(s).on`) in place of `m.onAny` and `m.on`.
 
 ## 0.43.0
 

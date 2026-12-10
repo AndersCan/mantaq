@@ -43,8 +43,10 @@ A built-in fuzzer sends random event sequences to every machine and reports stat
 ## Getting Started
 
 ```bash
-npm install @mantaq/core
+npm install @mantaq/core @mantaq/sugar
 ```
+
+The first machine needs only `@mantaq/core`; `@mantaq/sugar` adds timers and promise effects (`withTimeout`, `withPromise`).
 
 From the repo (development):
 

@@ -45,7 +45,7 @@
 <sub>2026-12-02</sub>
 
 - _(patch)_
-  The board run of a lost message the fuzzer found after a timer now plays the timer's event, so its last step is the `!` row.
+  The board run of a lost message the fuzzer found after a timer now plays the timer's event, and the `!` row sits under the timer's step.
 
 ## 0.51.0
 
