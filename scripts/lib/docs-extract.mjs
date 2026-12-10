@@ -1,6 +1,7 @@
 /** Pure source-text extractors shared by the docs:check gates. */
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
+import { builtinModules } from "node:module";
 import { join } from "node:path";
 
 export function walkFiles(dir) {
@@ -108,7 +109,11 @@ export function extractTsBlocks(source) {
  */
 export function nodeOnlyName(code) {
   const match = code.match(
-    /"node:[^"]*"|import\.meta\.(?:dirname|filename)|\bprocess\.|\b__dirname\b|\b__filename\b/,
+    /"node:[^"]*"|'node:[^']*'|import\.meta\.(?:dirname|filename)|\bprocess\.|\b__dirname\b|\b__filename\b/,
   );
-  return match ? match[0] : undefined;
+  if (match) return match[0];
+  for (const specifier of code.matchAll(/\b(?:from|import)\s*\(?\s*(["'])([^"'\n]+)\1/g)) {
+    if (builtinModules.includes(specifier[2])) return specifier[1] + specifier[2] + specifier[1];
+  }
+  return undefined;
 }
