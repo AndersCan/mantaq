@@ -10,8 +10,10 @@ export function partOf(machine: VizMachine, id: string): string {
   return machine.actors.find((actor) => id === actor || id.startsWith(`${actor}.`)) ?? "";
 }
 
+/** The box name of a part: an actor's own name, or the machine's id (told apart when an actor shares it). */
 export function partName(machine: VizMachine, part: string): string {
-  return part === "" ? machine.id : part;
+  if (part !== "") return part;
+  return machine.actors.includes(machine.id) ? `${machine.id} (machine)` : machine.id;
 }
 
 export interface PartKeyOptions {
