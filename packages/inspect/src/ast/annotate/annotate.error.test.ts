@@ -3,6 +3,8 @@ import { toVizMachine } from "../../structure.ts";
 import { EXAMPLE_ROOT } from "../../examples.ts";
 import { credit } from "../../fixtures/credit.ts";
 import { switchy } from "../../fixtures/switchy.ts";
+import { loopAsConstStates } from "../../fixtures/loop-as-const-states.ts";
+import { loopDynamicState } from "../../fixtures/loop-dynamic-state.ts";
 import { annotateMachine } from "./annotate.ts";
 import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
@@ -61,5 +63,80 @@ describe("AST never fails the run", () => {
         "no m.state(idle).on(apply) or m.any().on(apply) found in packages/inspect/src/fixtures/switchy.ts",
       snippet: null,
     });
+  });
+});
+
+describe("a loop over states whose names are not literals", () => {
+  test("its arrows are not analyzed with the reason, never another state's handler", () => {
+    const machine = annotateMachine(
+      toVizMachine({ id: "loop-dynamic-state", actor: loopDynamicState }),
+      {
+        file: join(FIXTURES, "loop-dynamic-state.ts"),
+        root: EXAMPLE_ROOT,
+      },
+    );
+    const arrows = [];
+    for (const edge of machine.edges) {
+      if (edge.kind !== "transition") continue;
+      arrows.push({
+        from: edge.from,
+        status: edge.explanation?.status,
+        reason: edge.explanation?.status === "not_analyzed" ? edge.explanation.reason : "",
+      });
+    }
+    expect(arrows).toEqual([
+      {
+        from: "a",
+        status: "not_analyzed",
+        reason: expect.stringContaining("type the states `as const`"),
+      },
+      {
+        from: "named at runtime",
+        status: "not_analyzed",
+        reason: expect.stringContaining("type the states `as const`"),
+      },
+    ]);
+  });
+
+  test("a state no registration names keeps the plain reason beside a literal loop", () => {
+    const machine = annotateMachine(
+      toVizMachine({ id: "loop-as-const-states", actor: loopAsConstStates }),
+      { file: join(FIXTURES, "loop-as-const-states.ts"), root: EXAMPLE_ROOT },
+    );
+    const [edge] = machine.edges.filter((candidate) => candidate.kind === "transition");
+    const stray = { ...edge, from: "zz" };
+    const [annotated] = annotateMachine(
+      { ...machine, edges: [stray] },
+      {
+        file: join(FIXTURES, "loop-as-const-states.ts"),
+        root: EXAMPLE_ROOT,
+      },
+    ).edges;
+    expect(annotated?.explanation?.status === "not_analyzed" && annotated.explanation.reason).toBe(
+      "no m.state(zz).on(GO) or m.any().on(GO) found in packages/inspect/src/fixtures/loop-as-const-states.ts",
+    );
+  });
+
+  test("an event no loop registers keeps the plain reason", () => {
+    const machine = annotateMachine(
+      toVizMachine({ id: "loop-dynamic-state", actor: loopDynamicState }),
+      {
+        file: join(FIXTURES, "loop-dynamic-state.ts"),
+        root: EXAMPLE_ROOT,
+      },
+    );
+    const [edge] = machine.edges.filter((candidate) => candidate.kind === "transition");
+    const stray = { ...edge, event: "OTHER" };
+    const [annotated] = annotateMachine(
+      { ...machine, edges: [stray] },
+      {
+        file: join(FIXTURES, "loop-dynamic-state.ts"),
+        root: EXAMPLE_ROOT,
+      },
+    ).edges;
+    expect(annotated?.explanation?.status).toBe("not_analyzed");
+    expect(annotated?.explanation?.status === "not_analyzed" && annotated.explanation.reason).toBe(
+      "no m.state(a).on(OTHER) or m.any().on(OTHER) found in packages/inspect/src/fixtures/loop-dynamic-state.ts",
+    );
   });
 });

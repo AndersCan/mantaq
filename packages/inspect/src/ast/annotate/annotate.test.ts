@@ -5,6 +5,7 @@ import { checkout } from "../../fixtures/checkout.ts";
 import { credit } from "../../fixtures/credit.ts";
 import { documented } from "../../fixtures/documented.ts";
 import { saga as sagaMachine } from "../../fixtures/saga.ts";
+import { loopDynamicWithAny } from "../../fixtures/loop-dynamic-with-any.ts";
 import { stateRouting } from "../../fixtures/state-routing.ts";
 import type { VizExplanation, VizMachine } from "@mantaq/viz";
 import { annotateMachine } from "./annotate.ts";
@@ -191,5 +192,25 @@ describe("AST: JSDoc becomes doc", () => {
     expect(machine.events.find((event) => event.id === "finish")?.doc).toBeNull();
     expect(machine.edges.find((edge) => edge.event === "finish")?.doc).toBeNull();
     expect(machine.edges.find((edge) => edge.kind === "initial")?.doc).toBeNull();
+  });
+});
+
+describe("a loop over non-literal state names beside m.any()", () => {
+  test("the any handler serves its event; the loop's event is not analyzed, not given the any handler", () => {
+    const machine = annotateMachine(
+      toVizMachine({ id: "loop-dynamic-with-any", actor: loopDynamicWithAny }),
+      {
+        file: join(EXAMPLE_ROOT, "packages/inspect/src/fixtures/loop-dynamic-with-any.ts"),
+        root: EXAMPLE_ROOT,
+      },
+    );
+    const byEvent = new Map<string, string | undefined>();
+    for (const edge of machine.edges) {
+      if (edge.kind === "transition") byEvent.set(edge.event, edge.explanation?.status);
+    }
+    expect(byEvent.get("STOP")).toBe("analyzed");
+    expect(byEvent.get("GO")).toBe("not_analyzed");
+    const stop = machine.edges.find((edge) => edge.event === "STOP");
+    expect(stop?.doc).toBe("Stops from any state.");
   });
 });

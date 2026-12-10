@@ -19,8 +19,10 @@ import { Either } from "@mantaq/utils";
 
 /** One explained registration, keyed the way runtime edges are: state + event. */
 export interface HandlerSite {
-  /** null = onAny. */
+  /** null = onAny, or a state name that is not a literal (see `unresolved`). */
   state: string | null;
+  /** The state name is not a literal: this site is not an onAny and serves no state's arrows by fallback. */
+  unresolved?: boolean;
   /** "" when the event is only known by `eventPattern`. */
   event: string;
   /** Regex source matching the events of a template-literal event type; null = exact `event`. */
@@ -59,6 +61,7 @@ function sitesOf(options: { loaded: LoadedSource; read: FileRead }): HandlerSite
     return [
       {
         state: registration.state,
+        unresolved: registration.unresolved,
         event: registration.event ?? "",
         eventPattern: registration.eventPattern,
         eventDoc: registration.eventDoc,
@@ -136,7 +139,9 @@ function siteFor(sites: ReadonlyArray<HandlerSite>, edge: VizEdge): HandlerSite 
   const state = localState(edge.from);
   return (
     sites.findLast((site) => site.state === state && eventMatches(site, edge.event)) ??
-    sites.findLast((site) => site.state === null && eventMatches(site, edge.event))
+    sites.findLast(
+      (site) => site.state === null && site.unresolved !== true && eventMatches(site, edge.event),
+    )
   );
 }
 
@@ -172,6 +177,17 @@ function elsewhereSite(
     : `no m.state(${state}).on(${edge.event}) or m.any().on(${edge.event}) found in ${context.file}`;
 }
 
+/** Why an arrow is not analyzed when a loop over non-literal state names registers its event. */
+function unresolvedReason(edge: VizEdge, sites: ReadonlyArray<HandlerSite>): string | undefined {
+  const unresolved = sites.some(
+    (site) => site.unresolved === true && eventMatches(site, edge.event),
+  );
+  if (!unresolved) {
+    return undefined;
+  }
+  return `m.state(${localState(edge.from)}).on(${edge.event}) is registered in a loop over state names that are not literal types; type the states \`as const\` so the arrow gets its own handler`;
+}
+
 function explain(
   edge: VizEdge,
   context: { docs: SourceDocs; file: string },
@@ -189,8 +205,9 @@ function explain(
   if (own) return { explanation: own.explanation, doc: own.doc, supplier: null };
   const other = elsewhereSite(edge, context);
   if (typeof other === "string") {
+    const reason = unresolvedReason(edge, context.docs.sites) ?? other;
     return {
-      explanation: { status: "not_analyzed", location: null, reason: other, snippet: null },
+      explanation: { status: "not_analyzed", location: null, reason, snippet: null },
       doc: null,
       supplier: null,
     };

@@ -19,6 +19,8 @@ export interface Registration {
   kind: "on" | "onAny";
   /** Resolved state name; null for onAny or when the type has no literal name. A loop over states gives one registration per state. */
   state: string | null;
+  /** True for `m.state(x)` whose state name is not a literal: it may be any state, unlike onAny. */
+  unresolved: boolean;
   event: string | null;
   /** Regex source for an event whose type is a template literal (`${N}.ITEM_ARRIVED`); null otherwise. */
   eventPattern: string | null;
@@ -464,8 +466,8 @@ function toRegistrations(checker: ts.TypeChecker, call: ts.CallExpression): Regi
     root.stateArg === undefined
       ? undefined
       : literalValues({ checker, expr: root.stateArg, name: "name" });
-  if (names === undefined) return [{ ...base, state: null }];
-  return names.map((state) => ({ ...base, state }));
+  if (names === undefined) return [{ ...base, state: null, unresolved: root.kind === "on" }];
+  return names.map((state) => ({ ...base, state, unresolved: false }));
 }
 
 export function locationOf(node: ts.Node, root: string): VizLocation {
