@@ -3,9 +3,9 @@ import { VirtualClock } from "@mantaq/core";
 import { serializeViz } from "@mantaq/viz";
 import { join } from "node:path";
 import { expect, test } from "vite-plus/test";
-import { ticker } from "./fixtures/ticker.ts";
-import { timed as timedMachine } from "./fixtures/timed.ts";
-import { inspect, inspectModule, vizDocument } from "./index.ts";
+import { ticker } from "../fixtures/ticker.ts";
+import { timed as timedMachine } from "../fixtures/timed.ts";
+import { inspect, inspectModule, vizDocument } from "../index.ts";
 import { mountDriven } from "./live-page.ts";
 
 function rowsOf(root: HTMLElement): string[] {
@@ -43,7 +43,7 @@ function open(text: string, options: Opened): HTMLElement {
 }
 
 test("a recorded timeout plays on the page: time passes, then the timeout arrives", async () => {
-  const inspected = await inspectModule(join(import.meta.dirname, "fixtures", "timed.ts"), {
+  const inspected = await inspectModule(join(import.meta.dirname, "..", "fixtures", "timed.ts"), {
     load: async () => ({ timed: timedMachine }),
     fuzz: false,
   });

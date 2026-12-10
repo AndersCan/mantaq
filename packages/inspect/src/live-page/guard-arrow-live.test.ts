@@ -1,15 +1,15 @@
 // @vitest-environment happy-dom
 import { VirtualClock } from "@mantaq/core";
-import { renderGraph } from "../../viz/src/viewer/graph.ts";
+import { renderGraph } from "../../../viz/src/viewer/graph.ts";
 import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
-import { meal6 } from "../../../apps/docs/src/tutorial/meal-06.ts";
-import { inspectModule, vizDocument } from "./index.ts";
+import { meal6 } from "../../../../apps/docs/src/tutorial/meal-06.ts";
+import { inspectModule, vizDocument } from "../index.ts";
 import { mountDriven } from "./live-page.ts";
 import { serializeViz } from "@mantaq/viz";
 import { sendVia } from "./send-via.ts";
 
-const file = join(import.meta.dirname, "../../../apps/docs/src/tutorial/meal-06.ts");
+const file = join(import.meta.dirname, "../../../../apps/docs/src/tutorial/meal-06.ts");
 
 describe("Getting started step 6", () => {
   test("one eat arrow says when it reaches full, and no fuzz loop is drawn", async () => {

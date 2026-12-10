@@ -3,12 +3,12 @@ import { VirtualClock } from "@mantaq/core";
 import { serializeViz } from "@mantaq/viz";
 import { join } from "node:path";
 import { expect, test } from "vite-plus/test";
-import { cookMachine } from "./fixtures/lost-dish.ts";
-import { expectNoDesignErrors } from "./gate.ts";
-import { inspectModule, vizDocument } from "./index.ts";
+import { cookMachine } from "../fixtures/lost-dish.ts";
+import { expectNoDesignErrors } from "../gate.ts";
+import { inspectModule, vizDocument } from "../index.ts";
 import { mountDriven } from "./live-page.ts";
 
-const file = join(import.meta.dirname, "fixtures/lost-dish.ts");
+const file = join(import.meta.dirname, "../fixtures/lost-dish.ts");
 
 function failureOf(): string {
   try {

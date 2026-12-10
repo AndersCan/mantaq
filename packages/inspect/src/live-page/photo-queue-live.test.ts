@@ -3,12 +3,12 @@ import { VirtualClock } from "@mantaq/core";
 import { serializeViz } from "@mantaq/viz";
 import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
-import { photoQueueMachine } from "../../../apps/docs/src/content/docs/photo-queue.ts";
-import { inspectModule, vizDocument } from "./index.ts";
+import { photoQueueMachine } from "../../../../apps/docs/src/content/docs/photo-queue.ts";
+import { inspectModule, vizDocument } from "../index.ts";
 import { mountDriven } from "./live-page.ts";
 import { sendVia } from "./send-via.ts";
 
-const file = join(import.meta.dirname, "../../../apps/docs/src/content/docs/photo-queue.ts");
+const file = join(import.meta.dirname, "../../../../apps/docs/src/content/docs/photo-queue.ts");
 
 async function mounted(): Promise<HTMLElement> {
   const inspected = await inspectModule(file, {

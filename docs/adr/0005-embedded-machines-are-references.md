@@ -46,7 +46,7 @@ effect fn, and adds the embedded machine to each document it writes.
 - A reader that wants the inside of an embedded state looks the id up in `machines`.
 - A producer that writes one document per file (the Astro integration) must also add each embedded
   machine, and the machines that it embeds, to that document.
-- The live page cuts a document down to the shown machine (`live-page.ts`). To enter an embedded
+- The live page cuts a document down to the shown machine (`live-page/live-page.ts`). To enter an embedded
   state, it must keep the machines that the shown one embeds.
 - The validator does not yet refuse two machines with the same id. With references, such a
   document is ambiguous. That check is a follow-up.

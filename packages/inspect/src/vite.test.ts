@@ -39,8 +39,9 @@ describe("mantaqViz", () => {
     expect(page).toContain('<main id="app" data-src="/__mantaq/viz.json">');
     expect(page).toContain("/@vite/client");
     expect(page).toContain("<style>");
-    const entry = page.match(/src="(\/@fs[^"]+live-entry\.ts)"/)?.[1];
-    expect((await fetch(`${origin}${entry ?? ""}`)).status).toBe(200);
+    const entry = page.match(/src="(\/@fs[^"]+live-entry\.ts)"/)?.[1] ?? "";
+    expect(entry).not.toBe("");
+    expect((await fetch(`${origin}${entry}`)).status).toBe(200);
   });
 
   test("serves the document of every matched file", async () => {
@@ -125,6 +126,9 @@ describe("mantaqViz previews", () => {
     expect(response.status).toBe(200);
     expect(html).toContain("/@vite/client");
     expect(html).toContain("preview-entry");
+    const entry = html.match(/src="(\/@fs[^"]+preview-entry\.ts)"/)?.[1] ?? "";
+    expect(entry).not.toBe("");
+    expect((await fetch(`${origin}${entry}`)).status).toBe(200);
     expect(html).toMatch(/<body[^>]*\sinert/);
   });
 
