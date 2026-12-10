@@ -1,9 +1,9 @@
 import { EXAMPLE_ROOT } from "./examples.ts";
-import { checkout } from "./fixtures/checkout.ts";
-import { door as doorMachine } from "./fixtures/factories.ts";
-import { expected } from "./fixtures/expected.ts";
-import { lockout } from "./fixtures/lockout.ts";
-import { timerThrow } from "./fixtures/timer-throw.ts";
+import { checkout } from "../fixtures/checkout.ts";
+import { door as doorMachine } from "../fixtures/factories.ts";
+import { expected } from "../fixtures/expected.ts";
+import { lockout } from "../fixtures/lockout.ts";
+import { timerThrow } from "../fixtures/timer-throw.ts";
 import { inspect, inspectModule } from "./inspect.ts";
 import { join } from "node:path";
 import { machineFindings } from "@mantaq/viz";

@@ -1,7 +1,7 @@
 import { inspectModule } from "./inspect.ts";
 import { expect, test } from "vite-plus/test";
 
-const file = new URL("./fixtures/pool.ts", import.meta.url).pathname;
+const file = new URL("../fixtures/pool.ts", import.meta.url).pathname;
 
 test("a pool returned as is offers its events' fields, so Context can set item and count", async () => {
   const result = await inspectModule(file, { load: (path) => import(path) });

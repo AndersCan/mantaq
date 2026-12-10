@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import { analyzeModule } from "./annotate.ts";
-import { EXAMPLE_ROOT } from "../../examples.ts";
+import { EXAMPLE_ROOT } from "../../inspect/examples.ts";
 import { join } from "node:path";
 
 describe("a loop over states with a state name that is not a literal", () => {

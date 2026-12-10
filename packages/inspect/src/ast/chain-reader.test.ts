@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import { loadSource, locationOf } from "./program.ts";
 import { Either } from "@mantaq/utils";
-import { EXAMPLE_ROOT } from "../examples.ts";
+import { EXAMPLE_ROOT } from "../inspect/examples.ts";
 import { explainRegistration } from "./handler.ts";
 import { join } from "node:path";
 

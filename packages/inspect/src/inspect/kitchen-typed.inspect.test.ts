@@ -1,6 +1,6 @@
 import { VirtualClock } from "@mantaq/core";
-import { createDriver } from "./drive/drive.ts";
-import { kitchen as kitchenMachine } from "./fixtures/kitchen-typed.ts";
+import { createDriver } from "../drive/drive.ts";
+import { kitchen as kitchenMachine } from "../fixtures/kitchen-typed.ts";
 import { inspectModule } from "./inspect.ts";
 import { expect, test } from "vite-plus/test";
 
@@ -10,7 +10,7 @@ function kitchen() {
   return { actor: made.actor, clock, made };
 }
 
-const file = new URL("./fixtures/kitchen-typed.ts", import.meta.url).pathname;
+const file = new URL("../fixtures/kitchen-typed.ts", import.meta.url).pathname;
 
 test("the returned pool's events carry their payload fields, so the Context tab can ask for them", async () => {
   const result = await inspectModule(file, { load: (path) => import(path) });

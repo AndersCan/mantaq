@@ -1,4 +1,4 @@
-import { exampleTargets, handWrittenBaselines } from "../examples.ts";
+import { exampleTargets, handWrittenBaselines } from "../inspect/examples.ts";
 import { coverageGoal, unreached, withTestCoverage } from "./coverage.ts";
 import { checkout as checkoutMachine } from "../fixtures/checkout.ts";
 import { toVizMachine } from "../structure/structure.ts";

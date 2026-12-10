@@ -1,8 +1,8 @@
-import { EXAMPLE_ROOT, exampleTargets, handWrittenBaselines } from "../examples.ts";
+import { EXAMPLE_ROOT, exampleTargets, handWrittenBaselines } from "../inspect/examples.ts";
 import type { VizActorRef, VizDocument, VizJson, VizStep } from "@mantaq/viz";
 import type { FuzzTarget } from "../fuzz/run.ts";
 import { grouped } from "../fixtures/grouped.ts";
-import { inspect } from "../inspect.ts";
+import { inspect } from "../inspect/inspect.ts";
 import { isActor } from "../fuzz/run.ts";
 import { join } from "node:path";
 import { lockedDoor } from "../fixtures/locked-door.ts";

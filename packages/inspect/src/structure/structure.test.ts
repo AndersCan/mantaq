@@ -1,5 +1,5 @@
 import { toViz } from "./structure.ts";
-import { exampleInputs } from "../examples.ts";
+import { exampleInputs } from "../inspect/examples.ts";
 import { auth } from "../fixtures/auth.ts";
 import { checkout as checkoutMachine } from "../fixtures/checkout.ts";
 import { saga } from "../fixtures/saga.ts";

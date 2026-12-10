@@ -1,8 +1,8 @@
 import { machineFindings } from "@mantaq/viz";
 import type { VizFinding, VizMachine, VizStep } from "@mantaq/viz";
 export { unreachableStates } from "@mantaq/viz";
-import { inspect, lostRunName, missingPayloadBlock } from "../inspect.ts";
-import type { InspectTarget } from "../inspect.ts";
+import { inspect, lostRunName, missingPayloadBlock } from "../inspect/inspect.ts";
+import type { InspectTarget } from "../inspect/inspect.ts";
 import type { LostMessage } from "../fuzz/fuzz.ts";
 
 /** Design errors of an inspected machine, one line each. Unreached edges and routing warnings are not errors. */

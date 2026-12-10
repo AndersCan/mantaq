@@ -18,14 +18,14 @@ export { branchDistance, branchDistanceGuide, guidance, literalPool } from "./fu
 export { annotateMachine } from "./ast/annotate/annotate.ts";
 export type { HandlerSite } from "./ast/annotate/annotate.ts";
 export type { AnalysisSource } from "./ast/program.ts";
-export { inspect, inspectModule, vizDocument } from "./inspect.ts";
+export { inspect, inspectModule, vizDocument } from "./inspect/inspect.ts";
 export type {
   FuzzSettings,
   Inspected,
   InspectedModule,
   InspectTarget,
   ModuleOptions,
-} from "./inspect.ts";
+} from "./inspect/inspect.ts";
 export type {
   AnyExpectations,
   ContextMatch,
@@ -33,8 +33,8 @@ export type {
   StateExpectations,
 } from "./gate/expectations.ts";
 export { machineBrief } from "./gate/brief.ts";
-export { inspectFile } from "./load.ts";
-export type { FileOptions } from "./load.ts";
+export { inspectFile } from "./inspect/load.ts";
+export type { FileOptions } from "./inspect/load.ts";
 export { designErrors, expectNoDesignErrors, unreachableStates } from "./gate/gate.ts";
 export { analyzeModule } from "./ast/annotate/annotate.ts";
 export type { ModuleAnalysis } from "./ast/annotate/annotate.ts";

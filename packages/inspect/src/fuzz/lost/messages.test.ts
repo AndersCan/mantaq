@@ -6,7 +6,7 @@ import { onOutput } from "@mantaq/sugar";
 import { expect, test } from "vite-plus/test";
 import { checkout } from "../../fixtures/lost-message.ts";
 import { renamedCheckout } from "../../fixtures/renamed-wire.ts";
-import { inspect } from "../../inspect.ts";
+import { inspect } from "../../inspect/inspect.ts";
 import { fuzz } from "../fuzz.ts";
 import { execute } from "../run.ts";
 import { fuzzedMachine } from "../to-viz.ts";
