@@ -6,7 +6,7 @@ import type { AnyExpectations, CheckedExpectation } from "./expectations.ts";
 import type { FuzzOptions, FuzzStop, LostMessage } from "./fuzz/fuzz.ts";
 import type { FuzzTarget, MissingPayload } from "./fuzz/run.ts";
 import type { ModuleAnalysis } from "./ast/annotate/annotate.ts";
-import type { RecordedRuns } from "./runs.ts";
+import type { RecordedRuns } from "./record/runs.ts";
 import type { VizDocument, VizJson, VizMachine, VizRun } from "@mantaq/viz";
 import { DEFAULT_SEED } from "@mantaq/pbt";
 import { Either } from "@mantaq/utils";
@@ -19,7 +19,7 @@ import { existsSync } from "node:fs";
 import { fuzz } from "./fuzz/fuzz.ts";
 import { fuzzedMachine } from "./fuzz/to-viz.ts";
 import { guidance } from "./fuzz/guided.ts";
-import { foundSteps, heldSteps, normalizeRun, readRuns, RUN_DROPPED } from "./runs.ts";
+import { foundSteps, heldSteps, normalizeRun, readRuns, RUN_DROPPED } from "./record/runs.ts";
 import { routingWarnings, unhandledSends, VIZ_SCHEMA_VERSION } from "@mantaq/viz";
 import { mapWarnings, toVizMachine } from "./structure.ts";
 

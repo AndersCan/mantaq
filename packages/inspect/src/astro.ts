@@ -22,7 +22,7 @@ import type { FuzzSettings } from "./inspect.ts";
 import { layoutOverview, machineLinks, outputRoutes } from "./astro/overview.ts";
 import { scanAppCode } from "./ast/wires/wires.ts";
 import { findingLines } from "./gate.ts";
-import { RUN_DROPPED } from "./runs.ts";
+import { RUN_DROPPED } from "./record/runs.ts";
 import { inspectEntry, inspectFile } from "./load.ts";
 import { TARGETS, TARGETS_RESOLVED, targetsSource } from "./vite.ts";
 import { existsSync } from "node:fs";

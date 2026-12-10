@@ -8,7 +8,7 @@ import { nestedRegions } from "../fixtures/nested-regions.ts";
 import { fuzz } from "../fuzz/fuzz.ts";
 import { execute } from "../fuzz/run.ts";
 import type { FuzzTarget } from "../fuzz/run.ts";
-import { normalizeRun } from "../runs.ts";
+import { normalizeRun } from "../record/runs.ts";
 import { toVizMachine } from "../structure.ts";
 
 const target: FuzzTarget = {

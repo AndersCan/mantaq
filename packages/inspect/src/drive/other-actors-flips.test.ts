@@ -1,5 +1,5 @@
 import { Either } from "@mantaq/utils";
-import { normalizeRun } from "../runs.ts";
+import { normalizeRun } from "../record/runs.ts";
 import { Actor, VirtualClock, event, machine as asMachine, state } from "@mantaq/core";
 import { expect, test } from "vite-plus/test";
 import { createDriver } from "./drive.ts";

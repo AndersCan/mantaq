@@ -39,7 +39,7 @@
     "./drive": "./src/drive/drive.ts",
     "./live-entry": "./src/live-page/live-entry.ts",
     "./preview-entry": "./src/live-page/preview-entry.ts",
-    "./record": "./src/record.ts",
+    "./record": "./src/record/record.ts",
     "./vite": "./src/vite.ts",
     "./package.json": "./package.json",
     "./astro/Machine.astro": "./src/astro/Machine.astro",
