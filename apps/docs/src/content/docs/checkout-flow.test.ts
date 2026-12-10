@@ -27,6 +27,12 @@ test("the parent walks cart, payment, packing and shipping on the child outputs"
   expect(steps).toEqual(["cart", "payment", "packing", "shipping", "shipping"]);
 });
 
+test("a child output emitted outside its step is dropped and the parent stays in cart", () => {
+  const { actor, payment } = start();
+  payment.send(approve.create());
+  expect(actor.snapshot().path[0]).toBe("cart");
+});
+
 test("a declined card sends the parent back to cart", () => {
   const { actor, cart, payment } = start();
   cart.send(checkOut.create());
