@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { VizMachine, VizState } from "@mantaq/viz";
-import { astroMachines } from "../../astro.ts";
+import { astroMachines } from "../../astro/astro.ts";
 import { createServer } from "vite";
 import { Either } from "@mantaq/utils";
 import { grouped } from "../../fixtures/grouped.ts";
 import { inspect } from "../../inspect.ts";
 import { join } from "node:path";
-import { mantaqViz } from "../../vite.ts";
+import { mantaqViz } from "../../vite/vite.ts";
 import { parseViz } from "@mantaq/viz";
 
 const FIXTURES = join(import.meta.dirname, "..", "..", "fixtures");

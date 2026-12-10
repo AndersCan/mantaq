@@ -7,14 +7,14 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "vite";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vite-plus/test";
-import { sendVia } from "./live-page/send-via.ts";
+import { sendVia } from "../live-page/send-via.ts";
 
 let out = "";
 
 beforeAll(async () => {
   out = mkdtempSync(join(import.meta.dirname, "site-"));
   await build({
-    root: join(import.meta.dirname, "fixtures"),
+    root: join(import.meta.dirname, "..", "fixtures"),
     configFile: false,
     logLevel: "silent",
     build: { outDir: out, emptyOutDir: true, minify: false },
@@ -56,9 +56,9 @@ describe("mantaqViz build", () => {
 });
 
 describe("mantaqViz build alongside an app", () => {
-  const app = join(import.meta.dirname, "fixtures", "app-site");
+  const app = join(import.meta.dirname, "..", "fixtures", "app-site");
   const dist = join(app, "dist");
-  const machine = (name: string) => join(import.meta.dirname, "fixtures", name);
+  const machine = (name: string) => join(import.meta.dirname, "..", "fixtures", name);
 
   afterAll(() => {
     rmSync(app, { recursive: true, force: true });

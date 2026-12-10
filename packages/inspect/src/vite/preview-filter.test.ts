@@ -1,4 +1,4 @@
-// Place in packages/inspect/src/vite.test.ts (or as its own file in packages/inspect/src).
+// Place in packages/inspect/src/vite/vite.test.ts (or as its own file in packages/inspect/src/vite).
 // Fails when the `.preview.ts` filter in machineFiles is removed:
 // the dev server then SSR-loads the preview file and warns "no exported machine(...) found".
 import { mantaqViz } from "./vite.ts";
@@ -11,7 +11,7 @@ test("a broad glob neither loads nor warns about a preview file", async () => {
   const logger = createLogger("silent");
   logger.warn = (message) => void logged.push(message);
   const dev = await createServer({
-    root: join(import.meta.dirname, "fixtures"),
+    root: join(import.meta.dirname, "..", "fixtures"),
     configFile: false,
     customLogger: logger,
     server: { port: 0, host: "127.0.0.1", watch: { ignored: ["**/*"] } },
