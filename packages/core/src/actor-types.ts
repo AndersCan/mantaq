@@ -70,8 +70,9 @@ export interface LastKnownState {
 export type TransitionResult<
   AllowedState extends AnyStateRef = AnyStateRef,
   AllowedEmit extends string = string,
+  Emit = { type: AllowedEmit; payload?: unknown },
 > = {
   state?: AllowedState | { state: AllowedState; payload?: unknown };
   payload?: unknown;
-  emit?: Array<{ type: AllowedEmit; payload?: unknown }>;
+  emit?: Emit[];
 };
