@@ -144,17 +144,32 @@ export function replaySteps(
   return Either.right({ steps, end });
 }
 
+/** The payload as JSON data, or Left when JSON.stringify rejects it or rewrites a value (a Date's toJSON). */
 function plainJson(payload: unknown): Either<string, VizJson> {
-  const text = Either.from(() => JSON.stringify(payload));
-  return Either.isLeft(text)
+  let rewritten = false;
+  const text = Either.from(() =>
+    JSON.stringify(payload, function (this: object, key: string, value: unknown) {
+      if (!Object.is(value, Reflect.get(this, key))) rewritten = true;
+      return value;
+    }),
+  );
+  return Either.isLeft(text) || rewritten
     ? Either.left("payload is not JSON")
     : Either.right(JSON.parse(text[1]));
 }
 
-/** The internal events the root took while one step played, other than the one the step is. */
-function foundAfter(step: VizStep, taken: ReadonlyArray<EventLike>): EventLike[] {
-  const own = step.kind === "event" && step.actor === undefined ? step.event : undefined;
-  const at = taken.findIndex((each) => each.type === own);
+/** An internal event a machine took while one step played: `region` names the other machine, absent for the root. */
+interface TakenLike extends EventLike {
+  region?: string;
+}
+
+/** The internal events taken while one step played, other than the one the step is. */
+function foundAfter(step: VizStep, taken: ReadonlyArray<TakenLike>): TakenLike[] {
+  if (step.kind !== "event") return [...taken];
+  const ref = step.actor;
+  if (ref !== undefined && !("region" in ref)) return [...taken];
+  const region = ref?.region;
+  const at = taken.findIndex((each) => each.type === step.event && each.region === region);
   return taken.filter((_, index) => index !== at);
 }
 
@@ -177,18 +192,31 @@ export function recordedSteps(
   if (Either.isLeft(begun)) return begun;
   const { actor, clock, parts } = begun[1];
   const internal = new Set(eventCatalog(actor).internal);
-  let taken: EventLike[] = [];
-  actor.on("transition", { fn: ({ event }) => void taken.push(event) });
+  let taken: TakenLike[] = [];
+  actor.on("transition", {
+    fn: ({ event }) => void (internal.has(event.type) && taken.push(event)),
+  });
+  for (const [region, part] of Object.entries(parts.actors)) {
+    const partInternal = new Set(eventCatalog(part).internal);
+    part.on("transition", {
+      fn: ({ event }) =>
+        void (
+          partInternal.has(event.type) &&
+          taken.push({ type: event.type, payload: event.payload, region })
+        ),
+    });
+  }
   const recorded: VizStep[] = [];
   let failure: string | undefined;
   for (const step of steps) {
     taken = [];
     applyStep(actor, { step, clock, internal, maps: parts.maps, actors: parts.actors });
     recorded.push(step);
-    for (const each of foundAfter(step, taken).filter((one) => internal.has(one.type))) {
+    for (const each of foundAfter(step, taken)) {
       const payload = plainJson(each.payload);
+      const actorRef = each.region === undefined ? {} : { actor: { region: each.region } };
       if (Either.isLeft(payload)) failure = payload[0];
-      else recorded.push({ kind: "event", event: each.type, payload: payload[1] });
+      else recorded.push({ kind: "event", event: each.type, payload: payload[1], ...actorRef });
     }
   }
   const end = actor.state.name;
