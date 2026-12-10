@@ -177,6 +177,8 @@ export function Actor<
   const subs = Subscribers<ActorContext>();
   let effectAbort: AbortController | undefined;
   let draining = false;
+  /** True while a step runs: an effect's synchronous emit waits in the queue until the step's transition is reported. */
+  let stepping = false;
   let pendingEffects: Array<Promise<void>> = [];
   let errorInfo: ErrorInfo | undefined;
   let lastEntry: LastKnownState | undefined;
@@ -311,11 +313,13 @@ export function Actor<
     const normalized: InternalEvent = { ...event, payload: event.payload ?? {} };
     const from = currentState.name;
     const previous = lastEntry;
+    const wasStepping = stepping;
     lastEntry = { state: currentState, context: contextValue };
     try {
       const transitions = actorOptions.transitions;
       const stateTransition = transitions[currentState.name]?.[event.type];
       const anyTransition = transitions["Any"]?.[event.type];
+      stepping = true;
       const outcome = step(normalized, { stateTransition, anyTransition });
       maybeEmitTransition(normalized, {
         from,
@@ -340,6 +344,7 @@ export function Actor<
       }
     } finally {
       lastEntry = previous;
+      stepping = wasStepping;
     }
   }
 
@@ -501,7 +506,7 @@ export function Actor<
       emit: (emitted: InternalEvent) => {
         if (errorInfo !== undefined || abort.signal.aborted) return;
         queue.push(emitted);
-        drain();
+        if (!stepping) drain();
       },
       clock,
       abort,

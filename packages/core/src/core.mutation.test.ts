@@ -1559,7 +1559,7 @@ describe("Actor error state directed mutation tests", () => {
     expect([anyCalls, afterRetrySnap.path[0]]).toEqual([1, "__error"]);
   });
 
-  test("the machine keeps the first error across reentrant drains", () => {
+  test("an effect that emits and then throws in the step fails on its own throw: the emit waits for the step", () => {
     const idle = state("idle")();
     const loading = state("loading")();
     const trigger = event("GO")();
@@ -1586,8 +1586,8 @@ describe("Actor error state directed mutation tests", () => {
     actor.send(trigger.create());
     const snap = actor.snapshot();
     expect({ reason: snap.error?.reason, eventType: snap.error?.event.type }).toEqual({
-      reason: "transition",
-      eventType: "BOOM",
+      reason: "effect",
+      eventType: "GO",
     });
   });
 
