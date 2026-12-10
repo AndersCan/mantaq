@@ -341,9 +341,13 @@ function plansOf(measure: Measure, order: FlowOrder): Plan[] {
     plan.level = channelUse[row];
     channelUse[row] += 1;
   }
-  const lanesBySpan = plans.filter((plan) => plan.back);
-  lanesBySpan.sort((first, second) => first.span - second.span);
-  for (const plan of lanesBySpan) plan.lane = lanesBySpan.indexOf(plan);
+  // A deeper lane's way up must lie left of every shallower lane's, so the lanes run from the rightmost target to the leftmost.
+  const lanesByTarget = plans.filter((plan) => plan.back);
+  lanesByTarget.sort(
+    (first, second) =>
+      measure.columns[second.target] - measure.columns[first.target] || first.span - second.span,
+  );
+  for (const plan of lanesByTarget) plan.lane = lanesByTarget.indexOf(plan);
   return plans;
 }
 
