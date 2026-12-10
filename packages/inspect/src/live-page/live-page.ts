@@ -6,7 +6,7 @@
  */
 import { flowOrderOf, mountFlowBoard, mountViewer, showIssues } from "@mantaq/viz/viewer";
 import type { VizDocument, VizDriver, VizOutputRoutes } from "@mantaq/viz";
-import { createDriver } from "../drive.ts";
+import { createDriver } from "../drive/drive.ts";
 import { replaySteps } from "./replay.ts";
 import { Either } from "@mantaq/utils";
 import type { FuzzTarget } from "../fuzz/run.ts";

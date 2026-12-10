@@ -5,7 +5,7 @@ import { VIZ_SCHEMA_VERSION } from "@mantaq/viz";
 import { mountViewer } from "@mantaq/viz/viewer";
 import { expect, test } from "vite-plus/test";
 import { createDriver } from "./drive.ts";
-import { toViz } from "./structure.ts";
+import { toViz } from "../structure.ts";
 
 const idle = state("idle")();
 const waiting = state("waiting")();

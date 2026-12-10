@@ -2,12 +2,12 @@ import { Actor, VirtualClock, event, state } from "@mantaq/core";
 import { withTimeout } from "@mantaq/sugar";
 import { describe, expect, test } from "vite-plus/test";
 import { createDriver } from "./drive.ts";
-import { checkout as checkoutMachine } from "./fixtures/checkout.ts";
-import { sender as senderMachine } from "./fixtures/wired/sender.ts";
-import { throwing } from "./fixtures/throwing.ts";
-import { meal6 } from "../../../apps/docs/src/tutorial/meal-06.ts";
+import { checkout as checkoutMachine } from "../fixtures/checkout.ts";
+import { sender as senderMachine } from "../fixtures/wired/sender.ts";
+import { throwing } from "../fixtures/throwing.ts";
+import { meal6 } from "../../../../apps/docs/src/tutorial/meal-06.ts";
 import type { VizJson } from "@mantaq/viz";
-import type { FuzzTarget } from "./fuzz/run.ts";
+import type { FuzzTarget } from "../fuzz/run.ts";
 
 const checkout: FuzzTarget = {
   id: "checkout",

@@ -4,8 +4,8 @@ import type { AnyActor } from "@mantaq/core";
 import type { VizActorRef, VizJson, VizLiveState, VizStep } from "@mantaq/viz";
 import { expect, test } from "vite-plus/test";
 import { createDriver } from "./drive.ts";
-import { droppedMessage } from "./fixtures/dropped-message.ts";
-import { kitchen as kitchenMachine } from "./fixtures/kitchen.ts";
+import { droppedMessage } from "../fixtures/dropped-message.ts";
+import { kitchen as kitchenMachine } from "../fixtures/kitchen.ts";
 
 const send = (name: string, options: { payload?: VizJson; actor?: VizActorRef } = {}): VizStep => ({
   kind: "event",

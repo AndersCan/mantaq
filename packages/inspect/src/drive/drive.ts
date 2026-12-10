@@ -9,8 +9,8 @@ import type {
   VizRemovedChild,
   VizStep,
 } from "@mantaq/viz";
-import { actorMapsOf } from "./maps.ts";
-import type { ActorMapLike } from "./maps.ts";
+import { actorMapsOf } from "../maps.ts";
+import type { ActorMapLike } from "../maps.ts";
 import {
   applyStep,
   isActor,
@@ -22,10 +22,10 @@ import {
   regionActors,
   targetOf,
   withActors,
-} from "./fuzz/run.ts";
+} from "../fuzz/run.ts";
 import type { AnyActor, VirtualClock } from "@mantaq/core";
 import { Either } from "@mantaq/utils";
-import type { FuzzTarget } from "./fuzz/run.ts";
+import type { FuzzTarget } from "../fuzz/run.ts";
 
 function json(text: string | null): VizJson {
   return parsed(text) as VizJson;

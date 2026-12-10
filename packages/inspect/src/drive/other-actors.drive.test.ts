@@ -1,9 +1,9 @@
 import { Actor, VirtualClock, event, state } from "@mantaq/core";
 import { expect, test } from "vite-plus/test";
+import { checkout } from "../fixtures/checkout.ts";
 import { createDriver } from "./drive.ts";
-import { execute } from "./fuzz/run.ts";
-import { normalizeRun } from "./runs.ts";
-import { checkout } from "./fixtures/checkout.ts";
+import { execute } from "../fuzz/run.ts";
+import { normalizeRun } from "../runs.ts";
 import { withTimeout } from "@mantaq/sugar";
 
 const idle = state("idle")();
