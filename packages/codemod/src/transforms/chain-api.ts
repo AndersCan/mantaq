@@ -92,6 +92,13 @@ function gapComments(pos: number, options: Scope): string[] {
   return [...trailing.map((range) => text.slice(range.pos, range.end)), ...later];
 }
 
+/** Comments written inside an old call's arguments, before its last argument (the options or the definition). */
+function argumentComments(node: ts.CallExpression, options: Scope): string[] {
+  const last = node.arguments[node.arguments.length - 1];
+  if (last === undefined) return [];
+  return commentsOf(options.file.text.slice(node.expression.end, last.getStart(options.file)));
+}
+
 function commentStart(statement: ts.Statement, options: Scope): number {
   const first = ts.getLeadingCommentRanges(options.file.text, statement.pos)?.[0];
   return first?.pos ?? statement.getStart(options.file);
@@ -244,8 +251,9 @@ function emitRun(run: readonly Member[], options: Scope): Edit {
       if (previous !== undefined) comments = gapComments(previous.end, options);
       else if (memberIndex === 0) comments = leadingComments(member.statement.pos, options);
       else comments = gapComments(member.statement.pos, options);
+      const inside = argumentComments(member.nodes[index], options);
       const group = groups.get(link.key) ?? { head: link.head, entries: [] };
-      group.entries.push({ link, comments });
+      group.entries.push({ link, comments: [...comments, ...inside] });
       groups.set(link.key, group);
     }
   }
@@ -331,7 +339,8 @@ function expressionChainEdit(input: ExpressionChain): Edit | undefined {
   for (const [index, entry] of calls.entries()) {
     const link = linkOf(entry.call, scope);
     if (link === undefined) return undefined;
-    const comments = index === 0 ? [] : gapComments(calls[index - 1].node.end, scope);
+    const gap = index === 0 ? [] : gapComments(calls[index - 1].node.end, scope);
+    const comments = [...gap, ...argumentComments(entry.node, scope)];
     const group = groups.get(link.key) ?? { head: link.head, entries: [] };
     group.entries.push({ link, comments });
     groups.set(link.key, group);
