@@ -1,6 +1,6 @@
 import { OUTLINE_ONLY, SHOWN_ATTRIBUTES } from "./shown.ts";
 import type { VizDocument, VizDriver, VizLiveState } from "@mantaq/viz";
-import { createDriver } from "../drive.ts";
+import { createDriver } from "../drive/drive.ts";
 import type { FuzzTarget } from "../fuzz/run.ts";
 import { mountViewer } from "@mantaq/viz/viewer";
 import { Window } from "happy-dom";

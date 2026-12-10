@@ -1,7 +1,7 @@
 import { Actor, VirtualClock, machine as asMachine, event, state } from "@mantaq/core";
 import { createActorMap } from "@mantaq/sugar";
 import { describe, expect, test } from "vite-plus/test";
-import { createDriver } from "./drive.ts";
+import { createDriver } from "./drive/drive.ts";
 import { photoQueue } from "./fixtures/photo-queue.ts";
 import { photoQueueDeadEnd } from "./fixtures/photo-queue-dead-end.ts";
 import { actorMapsOf } from "./maps.ts";

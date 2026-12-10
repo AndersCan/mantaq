@@ -1,7 +1,7 @@
 import { Actor, VirtualClock, event, state } from "@mantaq/core";
 import { describe, expect, test } from "vite-plus/test";
 import { createDriver } from "./drive.ts";
-import type { FuzzTarget } from "./fuzz/run.ts";
+import type { FuzzTarget } from "../fuzz/run.ts";
 
 describe("dryRun copy", () => {
   test("a real-mode driver's copy holds effect bodies: a dry run runs none", () => {

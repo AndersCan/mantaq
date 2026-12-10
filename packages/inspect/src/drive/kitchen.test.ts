@@ -1,10 +1,10 @@
 import { VirtualClock } from "@mantaq/core";
 import { describe, expect, test } from "vite-plus/test";
 import { createDriver } from "./drive.ts";
-import { kitchen as kitchenMachine } from "./fixtures/kitchen.ts";
-import { toViz } from "./structure.ts";
-import { normalizeRun } from "./runs.ts";
-import { execute } from "./fuzz/run.ts";
+import { kitchen as kitchenMachine } from "../fixtures/kitchen.ts";
+import { toViz } from "../structure.ts";
+import { normalizeRun } from "../runs.ts";
+import { execute } from "../fuzz/run.ts";
 import { Either } from "@mantaq/utils";
 
 function kitchen() {

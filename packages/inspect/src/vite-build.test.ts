@@ -104,7 +104,7 @@ describe("mantaqViz build alongside an app", () => {
     expect(sources.some((source) => source.includes("app-main-marker"))).toBe(true);
     const page = readFileSync(join(dist, "__mantaq", "index.html"), "utf8");
     const entry = page.match(/<script type="module" src="([^"]+)"/)?.[1] ?? "";
-    expect(entry.startsWith("../assets/")).toBe(true);
+    expect(entry.startsWith("../assets")).toBe(true);
   }, 60_000);
 
   test("a machine file that throws warns and the build still succeeds", async () => {

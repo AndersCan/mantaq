@@ -1,5 +1,5 @@
 import { VirtualClock } from "@mantaq/core";
-import { createDriver } from "./drive.ts";
+import { createDriver } from "./drive/drive.ts";
 import { kitchen as kitchenMachine } from "./fixtures/kitchen-typed.ts";
 import { inspectModule } from "./inspect.ts";
 import { expect, test } from "vite-plus/test";

@@ -9,7 +9,7 @@ export default defineConfig({
       astro: "src/astro.ts",
       "astro-client": "src/astro/client.ts",
       record: "src/record.ts",
-      drive: "src/drive.ts",
+      drive: "src/drive/drive.ts",
       "live-entry": "src/live-page/live-entry.ts",
       "preview-entry": "src/live-page/preview-entry.ts",
       "check-site-cli": "src/check-site-cli.ts",

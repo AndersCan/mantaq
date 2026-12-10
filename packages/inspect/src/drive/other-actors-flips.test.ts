@@ -1,11 +1,11 @@
 import { Either } from "@mantaq/utils";
-import { normalizeRun } from "./runs.ts";
+import { normalizeRun } from "../runs.ts";
 import { Actor, VirtualClock, event, machine as asMachine, state } from "@mantaq/core";
 import { expect, test } from "vite-plus/test";
 import { createDriver } from "./drive.ts";
-import { checkout } from "./fixtures/checkout.ts";
+import { checkout } from "../fixtures/checkout.ts";
 import { withTimeout } from "@mantaq/sugar";
-import { inspect, inspectModule } from "./inspect.ts";
+import { inspect, inspectModule } from "../inspect.ts";
 
 const idle = state("idle")();
 const waiting = state("waiting")();
@@ -54,7 +54,7 @@ test("a dry run refuses when the returned machine on the copy is not where the l
 });
 
 test("fuzz sends the returned inbox's own events: WORKERS_RESIZED gets hits", async () => {
-  const file = new URL("./fixtures/kitchen.ts", import.meta.url).pathname;
+  const file = new URL("../fixtures/kitchen.ts", import.meta.url).pathname;
   const result = await inspectModule(file, { load: (path) => import(path) });
   const machine = result.machines[0]!;
   const resized = machine.edges.filter((each) => each.event === "orders.WORKERS_RESIZED");
@@ -63,7 +63,7 @@ test("fuzz sends the returned inbox's own events: WORKERS_RESIZED gets hits", as
 }, 60_000);
 
 test("a returned machine's internal event is internal", async () => {
-  const { toViz } = await import("./structure.ts");
+  const { toViz } = await import("../structure.ts");
   const machine = toViz([{ id: "x", ...create() }]).machines[0]!;
   expect(machine.events.find((each) => each.id === "expired")?.internal).toBe(true);
 });

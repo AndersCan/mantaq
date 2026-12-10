@@ -3,13 +3,13 @@ import { DEFAULT_SEED } from "@mantaq/pbt";
 import { Either } from "@mantaq/utils";
 import { describe, expect, test } from "vite-plus/test";
 import { createDriver } from "./drive.ts";
-import { uploadRegions } from "./fixtures/upload-regions.ts";
-import { nestedRegions } from "./fixtures/nested-regions.ts";
-import { fuzz } from "./fuzz/fuzz.ts";
-import { execute } from "./fuzz/run.ts";
-import type { FuzzTarget } from "./fuzz/run.ts";
-import { normalizeRun } from "./runs.ts";
-import { toVizMachine } from "./structure.ts";
+import { uploadRegions } from "../fixtures/upload-regions.ts";
+import { nestedRegions } from "../fixtures/nested-regions.ts";
+import { fuzz } from "../fuzz/fuzz.ts";
+import { execute } from "../fuzz/run.ts";
+import type { FuzzTarget } from "../fuzz/run.ts";
+import { normalizeRun } from "../runs.ts";
+import { toVizMachine } from "../structure.ts";
 
 const target: FuzzTarget = {
   id: "uploadRegions",
