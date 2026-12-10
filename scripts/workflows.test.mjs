@@ -123,3 +123,39 @@ test("a nested version key does not bypass the bump check", () => {
   const extra = '  "config": {\n    "version": "9.9.9"\n  },\n';
   assert.equal(classify(pkg(), { after: pkg({ extra }) }), "unchanged");
 });
+
+test("a minified root version bump counts as a version change", () => {
+  const before = '{"name":"demo","version":"1.0.0","private":true}\n';
+  const after = '{"name":"demo","version":"1.0.1","private":true}\n';
+  assert.equal(classify(before, { after }), "changed");
+});
+
+test("a tab-indented root version bump counts as a version change", () => {
+  const before = '{\n\t"name": "demo",\n\t"version": "1.0.0",\n\t"private": true\n}\n';
+  const after = '{\n\t"name": "demo",\n\t"version": "1.0.1",\n\t"private": true\n}\n';
+  assert.equal(classify(before, { after }), "changed");
+});
+
+test("a version bump merged to main after the PR branched does not count", () => {
+  const dir = mkdtempSync(join(tmpdir(), "wf-test-"));
+  function git(...args) {
+    execFileSync("git", args, { cwd: dir, stdio: "pipe" });
+  }
+  try {
+    git("init", "-q", "-b", "main");
+    commitPackageJson({ dir, body: pkg(), message: "base" });
+    git("checkout", "-q", "-b", "feat");
+    const extra = '  "dependencies": {\n    "left-pad": "1.0.0"\n  },\n';
+    const head = commitPackageJson({ dir, body: pkg({ extra }), message: "dep" });
+    git("checkout", "-q", "main");
+    const base = commitPackageJson({ dir, body: pkg({ version: "1.0.1" }), message: "bump" });
+    const script = `${versionChangedFn()}\nif version_changed "$1" "$2"; then echo changed; else echo unchanged; fi\n`;
+    const result = execFileSync("bash", ["-c", script, "bash", base, head], {
+      cwd: dir,
+      encoding: "utf8",
+    }).trim();
+    assert.equal(result, "unchanged");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

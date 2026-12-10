@@ -39,10 +39,30 @@ jobs:
           # Version PRs from `bumpy version` bump package.json versions and
           # remove .bumpy files, so "no bump files" is expected. Only a change
           # to a top-level "version" field counts: a dependency edit does not.
+          # Args: base and head revs (the PR's own changes, from the merge-base),
+          # or just base to compare the working tree against it.
           version_changed() {
-            local diff
-            diff=$(git diff -U0 "$@" -- '*package.json' 2>/dev/null) || true
-            grep -Eq '^[-+]  "version"[[:space:]]*:' <<<"$diff"
+            local base="$1" head="${2:-}" old new file a b
+            if [ -n "$head" ]; then
+              old=$(git merge-base "$base" "$head" 2>/dev/null) || true
+              new="$head"
+            else
+              old="$base"
+              new=""
+            fi
+            [ -n "$old" ] || return 1
+            while IFS= read -r file; do
+              a=$(git show "$old:$file" 2>/dev/null | jq -r '.version // empty' 2>/dev/null) || true
+              if [ -n "$new" ]; then
+                b=$(git show "$new:$file" 2>/dev/null | jq -r '.version // empty' 2>/dev/null) || true
+              else
+                b=$(jq -r '.version // empty' "$file" 2>/dev/null) || true
+              fi
+              if [ "$a" != "$b" ]; then
+                return 0
+              fi
+            done < <(git diff --name-only "$old" ${new:+"$new"} -- '*package.json' 2>/dev/null)
+            return 1
           }
           base="${{ github.event.pull_request.base.sha }}"
           head="${{ github.event.pull_request.head.sha }}"
@@ -53,7 +73,7 @@ jobs:
             exit 0
           fi
           # Fallback: also check working tree diff for local runs
-          if version_changed HEAD || version_changed origin/main...HEAD; then
+          if version_changed HEAD || version_changed origin/main HEAD; then
             echo "Version bump detected, ignoring bumpy check failure"
             vp exec bumpy ci check --comment --no-fail || true
             exit 0
