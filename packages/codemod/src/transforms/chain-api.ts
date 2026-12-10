@@ -92,6 +92,13 @@ function gapComments(pos: number, options: Scope): string[] {
   return [...trailing.map((range) => text.slice(range.pos, range.end)), ...later];
 }
 
+/** Comments written inside an old call's arguments, before its last argument (the options or the definition). */
+function argumentComments(node: ts.CallExpression, options: Scope): string[] {
+  const last = node.arguments[node.arguments.length - 1];
+  if (last === undefined) return [];
+  return commentsOf(options.file.text.slice(node.expression.end, last.getStart(options.file)));
+}
+
 function commentStart(statement: ts.Statement, options: Scope): number {
   const first = ts.getLeadingCommentRanges(options.file.text, statement.pos)?.[0];
   return first?.pos ?? statement.getStart(options.file);
@@ -144,7 +151,10 @@ function withoutProperty(container: ts.ObjectLiteralExpression, options: Removal
     start = previous.end;
   }
   const head = file.text.slice(container.getStart(file), start);
-  const tail = file.text.slice(end, container.end);
+  const lone = next === undefined && previous === undefined;
+  const rest = file.text.slice(end, container.end);
+  // A lone property takes its trailing comma with it: `{ , }` does not parse.
+  const tail = lone ? rest.replace(/^(\s*),/, "$1") : rest;
   const comments = commentsOf(file.text.slice(start, end)).join("");
   if (comments === "") return head + tail;
   return previous !== undefined && next === undefined
@@ -241,8 +251,9 @@ function emitRun(run: readonly Member[], options: Scope): Edit {
       if (previous !== undefined) comments = gapComments(previous.end, options);
       else if (memberIndex === 0) comments = leadingComments(member.statement.pos, options);
       else comments = gapComments(member.statement.pos, options);
+      const inside = argumentComments(member.nodes[index], options);
       const group = groups.get(link.key) ?? { head: link.head, entries: [] };
-      group.entries.push({ link, comments });
+      group.entries.push({ link, comments: [...comments, ...inside] });
       groups.set(link.key, group);
     }
   }
@@ -307,16 +318,64 @@ function isChainPart(node: ts.CallExpression): boolean {
   return ts.isPropertyAccessExpression(parent) && parent.expression === node;
 }
 
+interface ExpressionChain {
+  node: ts.CallExpression;
+  chain: OldChain;
+  scope: Scope;
+}
+
+/**
+ * A chain of several links in expression position: one chain per state, joined by commas in parentheses,
+ * because a state builder cannot switch to another state.
+ */
+function expressionChainEdit(input: ExpressionChain): Edit | undefined {
+  const { node, chain, scope } = input;
+  const { file } = scope;
+  const { calls, receiver } = chain;
+  if (calls.some((entry) => nestsBuilderCall(entry.node, scope))) return undefined;
+  const receiverText = receiver.getText(file);
+  const indent = lineIndent(node.getStart(file), scope);
+  const groups = new Map<string, Group>();
+  for (const [index, entry] of calls.entries()) {
+    const link = linkOf(entry.call, scope);
+    if (link === undefined) return undefined;
+    const gap = index === 0 ? [] : gapComments(calls[index - 1].node.end, scope);
+    const comments = [...gap, ...argumentComments(entry.node, scope)];
+    const group = groups.get(link.key) ?? { head: link.head, entries: [] };
+    group.entries.push({ link, comments });
+    groups.set(link.key, group);
+  }
+  const parts = [...groups.values()].map((group) => {
+    const lines = [`${receiverText}.${group.head}`];
+    for (const entry of group.entries) {
+      for (const comment of entry.comments) lines.push(...reindent(comment, { indent }));
+      lines.push(`${indent}  ${entry.link.text}`);
+    }
+    return lines.join("\n");
+  });
+  const joined = parts.join(`,\n${indent}`);
+  return {
+    start: node.getStart(file),
+    end: node.end,
+    text: parts.length === 1 ? parts[0] : `(${joined})`,
+  };
+}
+
 /** A single old call in expression position (`(m) => m.on(…)`, `return m.on(…)`), rewritten in place. */
 function expressionEdits(options: Scope): Edit[] {
   const { file } = options;
   const edits: Edit[] = [];
   for (const node of allNodes(file)) {
     if (!ts.isCallExpression(node) || isChainPart(node)) continue;
-    const { calls, receiver } = oldChain(node, options);
-    const receiverText = receiver.getText(file);
-    if (calls.length !== 1 || !SIMPLE_RECEIVER.test(receiverText)) continue;
-    const [only] = calls;
+    const chain = oldChain(node, options);
+    const receiverText = chain.receiver.getText(file);
+    if (chain.calls.length === 0 || !SIMPLE_RECEIVER.test(receiverText)) continue;
+    if (chain.calls.length > 1) {
+      const edit = expressionChainEdit({ node, chain, scope: options });
+      if (edit !== undefined) edits.push(edit);
+      continue;
+    }
+    const [only] = chain.calls;
     if (nestsBuilderCall(only.node, options)) continue;
     const link = linkOf(only.call, options);
     if (link === undefined) continue;

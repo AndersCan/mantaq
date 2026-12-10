@@ -83,17 +83,6 @@ export const part = (m: ActorBuilder<[typeof idle], [typeof go], [], [], unknown
     expect(run(text, [chainApi])).toBe(text);
   });
 
-  test("a chain of calls in expression position", () => {
-    const text = `${HEADER}export const actor = Actor({
-  inputs: [go, stop],
-  states: [idle, busy, done],
-  initial: idle,
-  setup: (m) => m.on(idle, { event: go, handler: h }).on(busy, { event: stop, handler: h }),
-});
-`;
-    expect(run(text, [chainApi])).toBe(text);
-  });
-
   test("an unresolved call in expression position", () => {
     const text = `${HEADER}export const actor = Actor({
   inputs: [go, stop],
