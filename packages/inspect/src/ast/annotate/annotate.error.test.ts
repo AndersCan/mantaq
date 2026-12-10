@@ -1,5 +1,5 @@
 import { VirtualClock } from "@mantaq/core";
-import { toVizMachine } from "../../structure.ts";
+import { toVizMachine } from "../../structure/structure.ts";
 import { EXAMPLE_ROOT } from "../../examples.ts";
 import { credit } from "../../fixtures/credit.ts";
 import { switchy } from "../../fixtures/switchy.ts";

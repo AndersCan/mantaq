@@ -9,8 +9,8 @@ import type {
   VizRemovedChild,
   VizStep,
 } from "@mantaq/viz";
-import { actorMapsOf } from "../maps.ts";
-import type { ActorMapLike } from "../maps.ts";
+import { actorMapsOf } from "../structure/maps.ts";
+import type { ActorMapLike } from "../structure/maps.ts";
 import {
   applyStep,
   isActor,

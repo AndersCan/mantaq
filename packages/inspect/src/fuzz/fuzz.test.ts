@@ -1,7 +1,7 @@
 import { exampleTargets, handWrittenBaselines } from "../examples.ts";
 import { coverageGoal, unreached, withTestCoverage } from "./coverage.ts";
 import { checkout as checkoutMachine } from "../fixtures/checkout.ts";
-import { toVizMachine } from "../structure.ts";
+import { toVizMachine } from "../structure/structure.ts";
 import { conditional as conditionalMachine } from "../fixtures/conditional.ts";
 import { lockout as lockoutMachine } from "../fixtures/lockout.ts";
 import { stateRouting } from "../fixtures/state-routing.ts";

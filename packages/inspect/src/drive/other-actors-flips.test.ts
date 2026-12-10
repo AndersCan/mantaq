@@ -63,7 +63,7 @@ test("fuzz sends the returned inbox's own events: WORKERS_RESIZED gets hits", as
 }, 60_000);
 
 test("a returned machine's internal event is internal", async () => {
-  const { toViz } = await import("../structure.ts");
+  const { toViz } = await import("../structure/structure.ts");
   const machine = toViz([{ id: "x", ...create() }]).machines[0]!;
   expect(machine.events.find((each) => each.id === "expired")?.internal).toBe(true);
 });

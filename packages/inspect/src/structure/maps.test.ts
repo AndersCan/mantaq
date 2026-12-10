@@ -1,23 +1,23 @@
 import { Actor, VirtualClock, machine as asMachine, event, state } from "@mantaq/core";
-import { createActorMap } from "@mantaq/sugar";
+import { childEvents, execute } from "../fuzz/run.ts";
+import { coverageGoal, withTestCoverage } from "../fuzz/coverage.ts";
 import { describe, expect, test } from "vite-plus/test";
-import { createDriver } from "./drive/drive.ts";
-import { photoQueue } from "./fixtures/photo-queue.ts";
-import { photoQueueDeadEnd } from "./fixtures/photo-queue-dead-end.ts";
-import { actorMapsOf } from "./maps.ts";
-import { inspect } from "./inspect.ts";
-import { toViz, toVizMachine } from "./structure.ts";
+import { fuzz, shrink } from "../fuzz/fuzz.ts";
 import { machineFindings, validateViz } from "@mantaq/viz";
-import { coverageGoal, withTestCoverage } from "./fuzz/coverage.ts";
-import { normalizeRun } from "./record/runs.ts";
-import { childEvents, execute } from "./fuzz/run.ts";
-import { fuzz, shrink } from "./fuzz/fuzz.ts";
-import { expectAllStatesReached } from "./reach.ts";
+import { toViz, toVizMachine } from "./structure.ts";
+import { actorMapsOf } from "./maps.ts";
+import { createActorMap } from "@mantaq/sugar";
+import { createDriver } from "../drive/drive.ts";
 import { DEFAULT_SEED } from "@mantaq/pbt";
-import { fileURLToPath } from "node:url";
-import { inspectFile } from "./load.ts";
 import { Either } from "@mantaq/utils";
-import type { FuzzTarget } from "./fuzz/run.ts";
+import { expectAllStatesReached } from "./reach.ts";
+import { fileURLToPath } from "node:url";
+import type { FuzzTarget } from "../fuzz/run.ts";
+import { inspect } from "../inspect.ts";
+import { inspectFile } from "../load.ts";
+import { normalizeRun } from "../record/runs.ts";
+import { photoQueue } from "../fixtures/photo-queue.ts";
+import { photoQueueDeadEnd } from "../fixtures/photo-queue-dead-end.ts";
 
 const target: FuzzTarget = {
   id: "photoQueue",
@@ -747,7 +747,7 @@ describe("fuzzing sends to map children", () => {
 describe("the docs photo queue", () => {
   test("fuzzing reaches every child state and edge, with no findings", async () => {
     const file = fileURLToPath(
-      new URL("../../../apps/docs/src/content/docs/photo-queue.ts", import.meta.url),
+      new URL("../../../../apps/docs/src/content/docs/photo-queue.ts", import.meta.url),
     );
     const result = await inspectFile(file, { fuzz: { seed: 1, iterations: 5000 } });
     const machine = result.machines.find((each) => each.id === "photoQueue");

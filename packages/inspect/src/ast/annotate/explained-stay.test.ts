@@ -5,7 +5,7 @@ import { describe, expect, test } from "vite-plus/test";
 import { meal9 } from "../../../../../apps/docs/src/tutorial/meal-09.ts";
 import { EXAMPLE_ROOT } from "../../examples.ts";
 import { credit as creditMachine } from "../../fixtures/credit.ts";
-import { toVizMachine } from "../../structure.ts";
+import { toVizMachine } from "../../structure/structure.ts";
 import { annotateMachine } from "./annotate.ts";
 
 const MEAL = {

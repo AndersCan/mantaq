@@ -3,7 +3,7 @@ import { describe, expect, test } from "vite-plus/test";
 import { createDriver } from "./drive.ts";
 import { teamInbox as teamInboxMachine } from "../fixtures/pool.ts";
 import { uploadRegions } from "../fixtures/upload-regions.ts";
-import { toViz } from "../structure.ts";
+import { toViz } from "../structure/structure.ts";
 
 function teamInbox() {
   const clock = VirtualClock();

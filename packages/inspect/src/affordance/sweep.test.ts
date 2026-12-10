@@ -3,7 +3,7 @@ import { Actor, event, state, VirtualClock } from "@mantaq/core";
 import { expect, test } from "vite-plus/test";
 import { failureLines, sweep } from "./sweep.ts";
 import type { SweepCase } from "./sweep.ts";
-import { toViz } from "../structure.ts";
+import { toViz } from "../structure/structure.ts";
 
 const idle = state("idle")();
 const busy = state("busy")();

@@ -1,8 +1,8 @@
 import type { VizActorRef, VizJson, VizStep } from "@mantaq/viz";
 import type { AnyActor, InternalEvent, VirtualClock } from "@mantaq/core";
 import { Either } from "@mantaq/utils";
-import { actorMapsOf } from "../maps.ts";
-import type { ActorMapLike } from "../maps.ts";
+import { actorMapsOf } from "../structure/maps.ts";
+import type { ActorMapLike } from "../structure/maps.ts";
 import { matches } from "../expectations.ts";
 import type { CheckedExpectation } from "../expectations.ts";
 

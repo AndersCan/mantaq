@@ -1,6 +1,6 @@
 import { VirtualClock } from "@mantaq/core";
 import { annotateMachine } from "../ast/annotate/annotate.ts";
-import { toVizMachine } from "../structure.ts";
+import { toVizMachine } from "../structure/structure.ts";
 import { EXAMPLE_ROOT, exampleTargets } from "../examples.ts";
 import { stateRouting } from "../fixtures/state-routing.ts";
 import { routingWarnings } from "@mantaq/viz";

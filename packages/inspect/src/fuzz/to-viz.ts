@@ -1,4 +1,4 @@
-import { toVizMachine } from "../structure.ts";
+import { toVizMachine } from "../structure/structure.ts";
 import { ANY_STATE, coveredByAny } from "@mantaq/viz";
 import type { VizEdge, VizEvent, VizFuzzMessage, VizMachine } from "@mantaq/viz";
 import { edgeHits, stateVisits } from "./coverage.ts";

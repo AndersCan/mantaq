@@ -3,7 +3,7 @@ import { annotateMachine } from "./annotate.ts";
 import { anyTwice } from "../../fixtures/any-twice.ts";
 import { EXAMPLE_ROOT } from "../../examples.ts";
 import { join } from "node:path";
-import { toVizMachine } from "../../structure.ts";
+import { toVizMachine } from "../../structure/structure.ts";
 
 describe("the same event twice on m.any()", () => {
   test("the arrow carries the doc and explanation of the later link, the one that runs", () => {

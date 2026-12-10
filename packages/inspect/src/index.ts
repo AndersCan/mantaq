@@ -1,5 +1,5 @@
-export { toViz, toVizMachine } from "./structure.ts";
-export type { VizInput } from "./structure.ts";
+export { toViz, toVizMachine } from "./structure/structure.ts";
+export type { VizInput } from "./structure/structure.ts";
 export { fuzz, shrink } from "./fuzz/fuzz.ts";
 export type { CorpusEntry, FuzzOptions, FuzzResult, FuzzStop, LostMessage } from "./fuzz/fuzz.ts";
 export { eventCatalog, execute } from "./fuzz/run.ts";
@@ -39,5 +39,10 @@ export { designErrors, expectNoDesignErrors, unreachableStates } from "./gate.ts
 export { analyzeModule } from "./ast/annotate/annotate.ts";
 export type { ModuleAnalysis } from "./ast/annotate/annotate.ts";
 export type { MachineExport } from "./ast/discover.ts";
-export { expectAllStatesReached, expectReached, missedReach, reachedStates } from "./reach.ts";
-export type { ReachExpectation, ReachTransition } from "./reach.ts";
+export {
+  expectAllStatesReached,
+  expectReached,
+  missedReach,
+  reachedStates,
+} from "./structure/reach.ts";
+export type { ReachExpectation, ReachTransition } from "./structure/reach.ts";

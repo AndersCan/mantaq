@@ -9,7 +9,7 @@ import { fuzz } from "../fuzz/fuzz.ts";
 import { execute } from "../fuzz/run.ts";
 import type { FuzzTarget } from "../fuzz/run.ts";
 import { normalizeRun } from "../record/runs.ts";
-import { toVizMachine } from "../structure.ts";
+import { toVizMachine } from "../structure/structure.ts";
 
 const target: FuzzTarget = {
   id: "uploadRegions",

@@ -1,5 +1,5 @@
 import { VirtualClock } from "@mantaq/core";
-import { toVizMachine } from "../structure.ts";
+import { toVizMachine } from "../structure/structure.ts";
 import { checkout as checkoutMachine } from "../fixtures/checkout.ts";
 import { saga as sagaMachine } from "../fixtures/saga.ts";
 import { movesFrom, unhandledSends } from "@mantaq/viz";

@@ -10,7 +10,7 @@ import { inspectModule } from "../../inspect.ts";
 import { join } from "node:path";
 import { timeouts } from "../../fixtures/effect-timeouts.ts";
 import { toViz } from "../../index.ts";
-import { toVizMachine } from "../../structure.ts";
+import { toVizMachine } from "../../structure/structure.ts";
 import { VirtualClock } from "@mantaq/core";
 import type { VizMachine } from "@mantaq/viz";
 

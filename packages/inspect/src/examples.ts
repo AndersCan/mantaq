@@ -1,4 +1,4 @@
-import type { VizInput } from "./structure.ts";
+import type { VizInput } from "./structure/structure.ts";
 import { auth } from "./fixtures/auth.ts";
 import { checkout } from "./fixtures/checkout.ts";
 import { credit } from "./fixtures/credit.ts";
