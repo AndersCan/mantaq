@@ -1,16 +1,16 @@
+import { analyzeModule, annotateWith } from "./ast/annotate/annotate.ts";
 import type { AnalysisSource } from "./ast/program.ts";
 import type { ProgramStore } from "./ast/programs/program-store.ts";
 import type { AnyActor, Machine } from "@mantaq/core";
 import type { AnyExpectations, CheckedExpectation } from "./expectations.ts";
 import type { FuzzOptions, FuzzStop, LostMessage } from "./fuzz/fuzz.ts";
 import type { FuzzTarget, MissingPayload } from "./fuzz/run.ts";
-import type { ModuleAnalysis } from "./ast/annotate.ts";
+import type { ModuleAnalysis } from "./ast/annotate/annotate.ts";
 import type { RecordedRuns } from "./runs.ts";
 import type { VizDocument, VizJson, VizMachine, VizRun } from "@mantaq/viz";
 import { DEFAULT_SEED } from "@mantaq/pbt";
 import { Either } from "@mantaq/utils";
 import { VirtualClock } from "@mantaq/core";
-import { analyzeModule, annotateWith } from "./ast/annotate.ts";
 import { checkExpectations } from "./expectations.ts";
 import { contextText, isActor } from "./fuzz/run.ts";
 import { coverageGoal, unreached, withTestCoverage } from "./fuzz/coverage.ts";

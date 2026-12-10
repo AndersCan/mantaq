@@ -1,19 +1,19 @@
 import { describe, expect, test } from "vite-plus/test";
 import { annotateMachine } from "./annotate.ts";
-import { anyTwice } from "../fixtures/any-twice.ts";
-import { EXAMPLE_ROOT } from "../examples.ts";
+import { EXAMPLE_ROOT } from "../../examples.ts";
 import { join } from "node:path";
-import { toVizMachine } from "../structure.ts";
+import { toVizMachine } from "../../structure.ts";
+import { twice } from "../../fixtures/twice.ts";
 
-describe("the same event twice on m.any()", () => {
+describe("the same event twice on one state", () => {
   test("the arrow carries the doc and explanation of the later link, the one that runs", () => {
-    const machine = annotateMachine(toVizMachine({ id: "anyTwice", actor: anyTwice }), {
-      file: join(EXAMPLE_ROOT, "packages/inspect/src/fixtures/any-twice.ts"),
+    const machine = annotateMachine(toVizMachine({ id: "twice", actor: twice }), {
+      file: join(EXAMPLE_ROOT, "packages/inspect/src/fixtures/twice.ts"),
       root: EXAMPLE_ROOT,
     });
     const arrows = [];
     for (const edge of machine.edges) {
-      if (edge.from !== "*") continue;
+      if (edge.from !== "a") continue;
       arrows.push({
         from: edge.from,
         to: edge.to,
@@ -22,7 +22,7 @@ describe("the same event twice on m.any()", () => {
       });
     }
     expect(arrows).toEqual([
-      { from: "*", to: "c", doc: "Goes to c instead: this one runs.", line: 17 },
+      { from: "a", to: "c", doc: "Goes to c instead: this one runs.", line: 17 },
     ]);
   });
 });

@@ -27,7 +27,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { livePageHtml, serializeViz, UPDATE_EVENT } from "@mantaq/viz";
 import { normalizePath, searchForWorkspaceRoot } from "vite";
 import { projectRoot, vizDocument } from "./inspect.ts";
-import { analyzeModule } from "./ast/annotate.ts";
+import { analyzeModule } from "./ast/annotate/annotate.ts";
 import { Either } from "@mantaq/utils";
 import { fileURLToPath } from "node:url";
 import type { LoadSourceOptions } from "./ast/program.ts";

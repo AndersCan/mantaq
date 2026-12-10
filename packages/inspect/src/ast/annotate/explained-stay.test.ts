@@ -2,10 +2,10 @@ import { VirtualClock } from "@mantaq/core";
 import type { VizEdge, VizMachine } from "@mantaq/viz";
 import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
-import { meal9 } from "../../../../apps/docs/src/tutorial/meal-09.ts";
-import { EXAMPLE_ROOT } from "../examples.ts";
-import { credit as creditMachine } from "../fixtures/credit.ts";
-import { toVizMachine } from "../structure.ts";
+import { meal9 } from "../../../../../apps/docs/src/tutorial/meal-09.ts";
+import { EXAMPLE_ROOT } from "../../examples.ts";
+import { credit as creditMachine } from "../../fixtures/credit.ts";
+import { toVizMachine } from "../../structure.ts";
 import { annotateMachine } from "./annotate.ts";
 
 const MEAL = {

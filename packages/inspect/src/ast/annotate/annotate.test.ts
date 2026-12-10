@@ -1,11 +1,11 @@
 import { VirtualClock } from "@mantaq/core";
-import { toVizMachine } from "../structure.ts";
-import { EXAMPLE_ROOT, exampleTargets } from "../examples.ts";
-import { checkout } from "../fixtures/checkout.ts";
-import { credit } from "../fixtures/credit.ts";
-import { documented } from "../fixtures/documented.ts";
-import { saga as sagaMachine } from "../fixtures/saga.ts";
-import { stateRouting } from "../fixtures/state-routing.ts";
+import { toVizMachine } from "../../structure.ts";
+import { EXAMPLE_ROOT, exampleTargets } from "../../examples.ts";
+import { checkout } from "../../fixtures/checkout.ts";
+import { credit } from "../../fixtures/credit.ts";
+import { documented } from "../../fixtures/documented.ts";
+import { saga as sagaMachine } from "../../fixtures/saga.ts";
+import { stateRouting } from "../../fixtures/state-routing.ts";
 import type { VizExplanation, VizMachine } from "@mantaq/viz";
 import { annotateMachine } from "./annotate.ts";
 import { join } from "node:path";

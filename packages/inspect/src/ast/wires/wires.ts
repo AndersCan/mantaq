@@ -1,4 +1,4 @@
-import { locationOf, tsconfigOptions } from "./program.ts";
+import { locationOf, tsconfigOptions } from "../program.ts";
 import type { VizMachine } from "@mantaq/viz";
 import { dirname } from "node:path";
 import ts from "typescript";

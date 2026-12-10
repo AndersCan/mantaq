@@ -1,7 +1,7 @@
 import { Either } from "@mantaq/utils";
 import { join } from "node:path";
 import { expect, test } from "vite-plus/test";
-import { EXAMPLE_ROOT } from "../examples.ts";
+import { EXAMPLE_ROOT } from "../../examples.ts";
 import { analyzeModule } from "./annotate.ts";
 
 const OPEN = [
