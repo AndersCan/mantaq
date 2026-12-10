@@ -2,7 +2,7 @@
  * A counter with expectations next to it: the fuzzer reaches three bumps (a
  * never-see), and cannot reach a negative count (a must-see).
  */
-import type { Expectations } from "../expectations.ts";
+import type { Expectations } from "../gate/expectations.ts";
 import { Actor, event, machine, state } from "@mantaq/core";
 
 /** Nothing has started yet. */

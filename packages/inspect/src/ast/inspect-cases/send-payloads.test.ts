@@ -2,7 +2,7 @@ import { Either } from "@mantaq/utils";
 import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
 import { EXAMPLE_ROOT } from "../../examples.ts";
-import { designErrors } from "../../gate.ts";
+import { designErrors } from "../../gate/gate.ts";
 import { inspectModule } from "../../inspect.ts";
 import { analyzeModule } from "../annotate/annotate.ts";
 

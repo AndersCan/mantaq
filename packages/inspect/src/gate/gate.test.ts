@@ -1,20 +1,20 @@
 import { Actor, event, state, machine as asMachine } from "@mantaq/core";
 import type { Clock } from "@mantaq/core";
 import { describe, expect, test } from "vite-plus/test";
-import { door as doorMachine } from "./fixtures/factories.ts";
-import { documented } from "./fixtures/documented.ts";
-import { vagueNames } from "./fixtures/vague-names.ts";
-import { throwing as throwingMachine } from "./fixtures/throwing.ts";
-import { checkout as checkoutMachine } from "./fixtures/lost-message.ts";
-import { droppedMessage } from "./fixtures/dropped-message.ts";
+import { door as doorMachine } from "../fixtures/factories.ts";
+import { documented } from "../fixtures/documented.ts";
+import { vagueNames } from "../fixtures/vague-names.ts";
+import { throwing as throwingMachine } from "../fixtures/throwing.ts";
+import { checkout as checkoutMachine } from "../fixtures/lost-message.ts";
+import { droppedMessage } from "../fixtures/dropped-message.ts";
 import { onOutput, withTimeout } from "@mantaq/sugar";
 import { designErrors, expectNoDesignErrors, unreachableStates } from "./gate.ts";
-import { inspect } from "./inspect.ts";
-import { deadline, sleeper } from "./fixtures/machine-values.ts";
+import { inspect } from "../inspect.ts";
+import { deadline, sleeper } from "../fixtures/machine-values.ts";
 import { join, relative } from "node:path";
 
 const picks = { pick: [{ side: "a" as const }, { side: "b" as const }] };
-const FIXTURES = join(import.meta.dirname, "fixtures");
+const FIXTURES = join(import.meta.dirname, "..", "fixtures");
 
 const idle = state("idle")();
 const running = state("running")();

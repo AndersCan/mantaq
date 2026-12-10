@@ -1,6 +1,6 @@
 import { machineBrief } from "./brief.ts";
-import { EXAMPLE_ROOT } from "./examples.ts";
-import { inspectFile } from "./load.ts";
+import { EXAMPLE_ROOT } from "../examples.ts";
+import { inspectFile } from "../load.ts";
 import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
 import type { VizMachine } from "@mantaq/viz";
