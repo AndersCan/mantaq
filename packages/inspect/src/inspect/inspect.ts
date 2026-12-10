@@ -12,7 +12,7 @@ import { DEFAULT_SEED } from "@mantaq/pbt";
 import { Either } from "@mantaq/utils";
 import { VirtualClock } from "@mantaq/core";
 import { checkExpectations } from "../gate/expectations.ts";
-import { contextText, isActor } from "../fuzz/run.ts";
+import { clashingNamesOf, contextText, isActor } from "../fuzz/run.ts";
 import { coverageGoal, unreached, withTestCoverage } from "../fuzz/coverage.ts";
 import { dirname, join } from "node:path";
 import { existsSync } from "node:fs";
@@ -312,6 +312,10 @@ function inspectWith(target: InspectTarget, options: InspectWithOptions = {}): I
     warnings: [
       ...unanalyzed,
       ...mapWarnings(created.made),
+      ...clashingNamesOf(created.made, created.actor).map(
+        (name) =>
+          `${name}: the factory returns an actor under a region's name, so it is not drawn. Rename one of them.`,
+      ),
       ...expected.warnings,
       ...unchecked,
       ...(quiet ? [] : notes),
