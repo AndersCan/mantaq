@@ -88,12 +88,12 @@ describe("a loop over states whose names are not literals", () => {
       {
         from: "a",
         status: "not_analyzed",
-        reason: expect.stringContaining("type the states `as const`"),
+        reason: expect.stringContaining("give each state a literal name"),
       },
       {
         from: "named at runtime",
         status: "not_analyzed",
-        reason: expect.stringContaining("type the states `as const`"),
+        reason: expect.stringContaining("give each state a literal name"),
       },
     ]);
   });

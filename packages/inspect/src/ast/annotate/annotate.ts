@@ -185,7 +185,7 @@ function unresolvedReason(edge: VizEdge, sites: ReadonlyArray<HandlerSite>): str
   if (!unresolved) {
     return undefined;
   }
-  return `m.state(${localState(edge.from)}).on(${edge.event}) is registered in a loop over state names that are not literal types; type the states \`as const\` so the arrow gets its own handler`;
+  return `m.state(${localState(edge.from)}).on(${edge.event}) is registered in a loop over state names that are not literal types; give each state a literal name (a \`const\` initialized to a string literal, not a \`string\`-typed value) so the arrow gets its own handler`;
 }
 
 function explain(
