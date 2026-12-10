@@ -321,6 +321,20 @@ export function otherActorsOf(
   );
 }
 
+/** Names of other actors the factory returned that otherActorsOf leaves out because a region has the same name. */
+export function clashingNamesOf(made: unknown, root: AnyActor<unknown>): string[] {
+  if (typeof made !== "object" || made === null) return [];
+  const regions = regionActors(root);
+  const names: string[] = [];
+  for (const name of Object.keys(made).sort()) {
+    const value: unknown = Reflect.get(made, name);
+    const clashes = regions.some((each) => each.path === name && each.actor !== value);
+    const isOther = name !== "actor" && isActor(value) && value !== root;
+    if (isOther && clashes) names.push(name);
+  }
+  return names;
+}
+
 /** Region actors followed by the other machines the factory returned, each as a path and an actor. */
 export function withActors(
   regions: Array<{ path: string; actor: AnyActor<unknown> }>,
