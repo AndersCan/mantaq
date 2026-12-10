@@ -297,6 +297,14 @@ function makeSend(
   };
 }
 
+function makeTempDir(root: string): Either<string, string> {
+  try {
+    return Either.right(mkdtempSync(join(root, "mantaq-harness-")));
+  } catch (error: unknown) {
+    return Either.left(`could not make a temp folder in ${root}: ${firstLine(error)}`);
+  }
+}
+
 async function buildPage(file: string, dir: string): Promise<Either<string, VizMachine[]>> {
   const dist = join(dir, "dist");
   try {
@@ -382,7 +390,10 @@ function describe(
 }
 
 export async function openViz(options: OpenVizOptions): Promise<Either<string, VizHarness>> {
-  const dir = mkdtempSync(join(options.tempRoot ?? tmpdir(), "mantaq-harness-"));
+  const root = options.tempRoot ?? tmpdir();
+  const made = makeTempDir(root);
+  if (Either.isLeft(made)) return made;
+  const dir = made[1];
   const opened: { browser?: Browser; server?: Server } = {};
   let closed = false;
   const close = async () => {
