@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
 const mountDriven = vi.hoisted(() => vi.fn());
-vi.mock("../live-page.ts", () => ({ mountDriven }));
+vi.mock("../live-page/live-page.ts", () => ({ mountDriven }));
 vi.mock("@mantaq/viz/viewer.css", () => ({}));
 
 function machineRoot(data: Record<string, string>): void {

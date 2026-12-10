@@ -125,6 +125,9 @@ describe("mantaqViz previews", () => {
     expect(response.status).toBe(200);
     expect(html).toContain("/@vite/client");
     expect(html).toContain("preview-entry");
+    const entry = html.match(/src="(\/@fs[^"]+preview-entry\.ts)"/)?.[1] ?? "";
+    expect(entry).not.toBe("");
+    expect((await fetch(`${origin}${entry}`)).status).toBe(200);
     expect(html).toMatch(/<body[^>]*\sinert/);
   });
 

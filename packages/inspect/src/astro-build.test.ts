@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vite-plus/test";
-import { sendVia } from "./send-via.ts";
+import { sendVia } from "./live-page/send-via.ts";
 
 process.env["ASTRO_TELEMETRY_DISABLED"] = "1";
 

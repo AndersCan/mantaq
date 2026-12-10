@@ -10,8 +10,8 @@ export default defineConfig({
       "astro-client": "src/astro/client.ts",
       record: "src/record.ts",
       drive: "src/drive.ts",
-      "live-entry": "src/live-entry.ts",
-      "preview-entry": "src/preview-entry.ts",
+      "live-entry": "src/live-page/live-entry.ts",
+      "preview-entry": "src/live-page/preview-entry.ts",
       "check-site-cli": "src/check-site-cli.ts",
     },
     dts: {

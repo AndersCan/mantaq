@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { expect, test } from "vite-plus/test";
-import { inspect, vizDocument } from "./index.ts";
-import { checkout } from "./fixtures/lost-after-timer.ts";
+import { inspect, vizDocument } from "../index.ts";
+import { checkout } from "../fixtures/lost-after-timer.ts";
 import { mountDriven } from "./live-page.ts";
 import { serializeViz } from "@mantaq/viz";
 import { VirtualClock } from "@mantaq/core";

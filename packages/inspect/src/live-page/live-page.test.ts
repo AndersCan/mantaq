@@ -2,19 +2,19 @@
 import { VirtualClock } from "@mantaq/core";
 import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
-import { answer as answerMachine } from "./fixtures/answer.ts";
-import { checkout as checkoutMachine } from "./fixtures/checkout.ts";
-import { stateRouting } from "./fixtures/state-routing.ts";
-import { nestedRegions } from "./fixtures/nested-regions.ts";
-import { stubborn } from "./fixtures/machine-values.ts";
-import { grouped } from "./fixtures/grouped.ts";
-import { timed as timedMachine } from "./fixtures/timed.ts";
-import { inspectModule, vizDocument } from "./index.ts";
+import { answer as answerMachine } from "../fixtures/answer.ts";
+import { checkout as checkoutMachine } from "../fixtures/checkout.ts";
+import { stateRouting } from "../fixtures/state-routing.ts";
+import { nestedRegions } from "../fixtures/nested-regions.ts";
+import { stubborn } from "../fixtures/machine-values.ts";
+import { grouped } from "../fixtures/grouped.ts";
+import { timed as timedMachine } from "../fixtures/timed.ts";
+import { inspectModule, vizDocument } from "../index.ts";
 import { mountDriven, mountLiveDriven, takeTargets } from "./live-page.ts";
 import { serializeViz } from "@mantaq/viz";
 import { sendVia } from "./send-via.ts";
 
-const file = join(import.meta.dirname, "fixtures", "checkout.ts");
+const file = join(import.meta.dirname, "..", "fixtures", "checkout.ts");
 
 interface SetFieldOptions {
   /** How the arrow's edge id ends, e.g. `-answered-accepted`. */
@@ -37,7 +37,7 @@ function setField(root: HTMLElement, options: SetFieldOptions): void {
 }
 
 async function groupedText(): Promise<string> {
-  const inspected = await inspectModule(join(import.meta.dirname, "fixtures", "grouped.ts"), {
+  const inspected = await inspectModule(join(import.meta.dirname, "..", "fixtures", "grouped.ts"), {
     load: () => Promise.resolve({ grouped }),
     fuzz: false,
   });
@@ -198,10 +198,13 @@ describe("mountDriven machines without timers", () => {
   }
 
   async function answerText(): Promise<string> {
-    const inspected = await inspectModule(join(import.meta.dirname, "fixtures", "answer.ts"), {
-      load: async () => ({ answer: answerMachine }),
-      fuzz: false,
-    });
+    const inspected = await inspectModule(
+      join(import.meta.dirname, "..", "fixtures", "answer.ts"),
+      {
+        load: async () => ({ answer: answerMachine }),
+        fuzz: false,
+      },
+    );
     return serializeViz(vizDocument(inspected.machines));
   }
 
@@ -221,7 +224,7 @@ describe("mountDriven machines without timers", () => {
 
 describe("mountDriven timers when effects run", () => {
   async function timedText(): Promise<string> {
-    const inspected = await inspectModule(join(import.meta.dirname, "fixtures", "timed.ts"), {
+    const inspected = await inspectModule(join(import.meta.dirname, "..", "fixtures", "timed.ts"), {
       load: async () => ({ timed: timedMachine }),
       fuzz: false,
     });
@@ -260,7 +263,7 @@ describe("mountDriven timers when effects run", () => {
 
 describe("mountDriven values", () => {
   test("the answer events send the code the machine is waiting on and the value changed in the send form", async () => {
-    const answerFile = join(import.meta.dirname, "fixtures", "answer.ts");
+    const answerFile = join(import.meta.dirname, "..", "fixtures", "answer.ts");
     const inspected = await inspectModule(answerFile, {
       load: async () => ({ answer: answerMachine }),
       fuzz: false,
@@ -286,7 +289,7 @@ describe("mountDriven values", () => {
 
 describe("mountDriven arrows that land elsewhere", () => {
   test("the declined arrow fires and sends answer declined", async () => {
-    const answerFile = join(import.meta.dirname, "fixtures", "answer.ts");
+    const answerFile = join(import.meta.dirname, "..", "fixtures", "answer.ts");
     const inspected = await inspectModule(answerFile, {
       load: async () => ({ answer: answerMachine }),
       fuzz: false,
@@ -317,7 +320,7 @@ describe("mountDriven arrows that land elsewhere", () => {
 describe("mountDriven stateRouting", () => {
   test("an arrow that stays in first is locked, says where it stays, and a click sends nothing", async () => {
     const inspected = await inspectModule(
-      join(import.meta.dirname, "fixtures", "state-routing.ts"),
+      join(import.meta.dirname, "..", "fixtures", "state-routing.ts"),
       {
         load: async () => ({ stateRouting }),
         fuzz: false,
@@ -363,7 +366,7 @@ describe("mountDriven stateRouting", () => {
 
   test("an arrow whose handler throws stays open and a click shows the error", async () => {
     const inspected = await inspectModule(
-      join(import.meta.dirname, "fixtures", "nested-regions.ts"),
+      join(import.meta.dirname, "..", "fixtures", "nested-regions.ts"),
       {
         load: async () => ({ nestedRegions }),
         fuzz: false,
@@ -393,7 +396,7 @@ describe("mountDriven stateRouting", () => {
 
 describe("mountDriven dry run payload", () => {
   test("the dry run sends the code the walk is waiting on, as Send does", async () => {
-    const answerFile = join(import.meta.dirname, "fixtures", "answer.ts");
+    const answerFile = join(import.meta.dirname, "..", "fixtures", "answer.ts");
     const inspected = await inspectModule(answerFile, {
       load: async () => ({ answer: answerMachine }),
       fuzz: false,
@@ -423,7 +426,7 @@ describe("mountDriven dry run payload", () => {
   });
 
   test("a value changed in the send form keeps the other arrow locked", async () => {
-    const answerFile = join(import.meta.dirname, "fixtures", "answer.ts");
+    const answerFile = join(import.meta.dirname, "..", "fixtures", "answer.ts");
     const inspected = await inspectModule(answerFile, {
       load: async () => ({ answer: answerMachine }),
       fuzz: false,
@@ -860,7 +863,7 @@ describe("a link naming several machines", () => {
 describe("mountDriven: a machine(...) built on a clock it was not given", () => {
   test("is drawn but not live, so no time control moves the wrong clock", async () => {
     const inspected = await inspectModule(
-      join(import.meta.dirname, "fixtures", "machine-values.ts"),
+      join(import.meta.dirname, "..", "fixtures", "machine-values.ts"),
       {
         load: async () => ({ stubborn }),
         fuzz: false,

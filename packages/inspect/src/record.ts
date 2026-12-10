@@ -7,7 +7,7 @@ import { basename, dirname, join } from "node:path";
 import { afterEach, expect } from "vite-plus/test";
 import { isActor, messageOf, otherActorsOf } from "./fuzz/run.ts";
 import type { FuzzTarget } from "./fuzz/run.ts";
-import { replaySteps } from "./replay.ts";
+import { replaySteps } from "./live-page/replay.ts";
 import { heldSteps, normalizeRun, RUN_DROPPED } from "./runs.ts";
 
 interface Recorded {

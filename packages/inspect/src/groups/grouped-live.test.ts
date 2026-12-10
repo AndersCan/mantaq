@@ -3,7 +3,7 @@ import { describe, expect, test } from "vite-plus/test";
 import { inspectModule, vizDocument } from "../index.ts";
 import { grouped } from "../fixtures/grouped.ts";
 import { join } from "node:path";
-import { mountDriven } from "../live-page.ts";
+import { mountDriven } from "../live-page/live-page.ts";
 import { serializeViz } from "@mantaq/viz";
 import { VirtualClock } from "@mantaq/core";
 

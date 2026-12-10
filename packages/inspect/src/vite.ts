@@ -378,12 +378,14 @@ function invalidateVirtual(server: ViteDevServer): void {
 }
 
 function liveEntry(): string {
-  const name = import.meta.url.endsWith(".ts") ? "./live-entry.ts" : "./live-entry.mjs";
+  const name = import.meta.url.endsWith(".ts") ? "./live-page/live-entry.ts" : "./live-entry.mjs";
   return fileURLToPath(import.meta.resolve(name));
 }
 
 function previewEntry(): string {
-  const name = import.meta.url.endsWith(".ts") ? "./preview-entry.ts" : "./preview-entry.mjs";
+  const name = import.meta.url.endsWith(".ts")
+    ? "./live-page/preview-entry.ts"
+    : "./preview-entry.mjs";
   return fileURLToPath(import.meta.resolve(name));
 }
 
