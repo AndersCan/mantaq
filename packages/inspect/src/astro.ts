@@ -20,7 +20,7 @@ import type { Plugin } from "vite";
 import { vizDocument } from "./inspect.ts";
 import type { FuzzSettings } from "./inspect.ts";
 import { layoutOverview, machineLinks, outputRoutes } from "./astro/overview.ts";
-import { scanAppCode } from "./ast/wires.ts";
+import { scanAppCode } from "./ast/wires/wires.ts";
 import { findingLines } from "./gate.ts";
 import { RUN_DROPPED } from "./runs.ts";
 import { inspectEntry, inspectFile } from "./load.ts";

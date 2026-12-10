@@ -1,6 +1,6 @@
 import { ignoredIn, layoutOverview, machineLinks, outputRoutes } from "./overview.ts";
 import type { VizMachine } from "@mantaq/viz";
-import type { Wire } from "../ast/wires.ts";
+import type { Wire } from "../ast/wires/wires.ts";
 import { describe, expect, test } from "vite-plus/test";
 
 function machine(id: string, outputs: string[], inputs: string[], internal: string[] = []) {

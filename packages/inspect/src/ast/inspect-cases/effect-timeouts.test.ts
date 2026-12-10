@@ -1,16 +1,16 @@
-import * as collisions from "../fixtures/timeout-collisions.ts";
-import * as quiet from "../fixtures/timeout-quiet.ts";
-import * as values from "../fixtures/machine-values.ts";
+import * as collisions from "../../fixtures/timeout-collisions.ts";
+import * as quiet from "../../fixtures/timeout-quiet.ts";
+import * as values from "../../fixtures/machine-values.ts";
 import { describe, expect, test } from "vite-plus/test";
 import { validateViz, VIZ_SCHEMA_VERSION } from "@mantaq/viz";
-import { annotateMachine } from "./annotate.ts";
+import { annotateMachine } from "../annotate/annotate.ts";
 import { Either } from "@mantaq/utils";
-import { EXAMPLE_ROOT } from "../examples.ts";
-import { inspectModule } from "../inspect.ts";
+import { EXAMPLE_ROOT } from "../../examples.ts";
+import { inspectModule } from "../../inspect.ts";
 import { join } from "node:path";
-import { timeouts } from "../fixtures/effect-timeouts.ts";
-import { toViz } from "../index.ts";
-import { toVizMachine } from "../structure.ts";
+import { timeouts } from "../../fixtures/effect-timeouts.ts";
+import { toViz } from "../../index.ts";
+import { toVizMachine } from "../../structure.ts";
 import { VirtualClock } from "@mantaq/core";
 import type { VizMachine } from "@mantaq/viz";
 

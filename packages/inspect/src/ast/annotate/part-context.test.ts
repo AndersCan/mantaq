@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
 import { analyzeModule } from "./annotate.ts";
 import { Either } from "@mantaq/utils";
-import { EXAMPLE_ROOT } from "../examples.ts";
+import { EXAMPLE_ROOT } from "../../examples.ts";
 import { join } from "node:path";
 
 const file = join(EXAMPLE_ROOT, "packages/inspect/src/fixtures/part-context.ts");
@@ -21,8 +21,8 @@ test("a returned actor's context fields land in partContext by its name; `actor`
 });
 
 test("inspectModule carries partContext into the viz machine", async () => {
-  const { inspectModule } = await import("../index.ts");
-  const { shop } = await import("../fixtures/part-context.ts");
+  const { inspectModule } = await import("../../index.ts");
+  const { shop } = await import("../../fixtures/part-context.ts");
   const inspected = await inspectModule(file, {
     load: () => Promise.resolve({ shop }),
     fuzz: false,

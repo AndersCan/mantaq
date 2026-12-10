@@ -1,12 +1,12 @@
 import { join } from "node:path";
 import { expect, test } from "vite-plus/test";
-import { EXAMPLE_ROOT } from "../examples.ts";
-import { inspectModule } from "../inspect.ts";
+import { EXAMPLE_ROOT } from "../../examples.ts";
+import { inspectModule } from "../../inspect.ts";
 
 const FIXTURES = join(EXAMPLE_ROOT, "packages/inspect/src/fixtures");
 
-test("a helper called inside create does not lend its handler to the edge", async () => {
-  const result = await inspectModule(join(FIXTURES, "review770e/app.ts"), {
+test("a helper called in a property other than create does not lend its handler to the edge", async () => {
+  const result = await inspectModule(join(FIXTURES, "review770d/app.ts"), {
     load: (path) => import(path),
     fuzz: false,
   });

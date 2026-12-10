@@ -1,9 +1,9 @@
 import { Either } from "@mantaq/utils";
 import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
-import { EXAMPLE_ROOT } from "../examples.ts";
-import { inspectModule } from "../inspect.ts";
-import { loadSource } from "./program.ts";
+import { EXAMPLE_ROOT } from "../../examples.ts";
+import { inspectModule } from "../../inspect.ts";
+import { loadSource } from "../program.ts";
 
 const FIXTURES = join(EXAMPLE_ROOT, "packages/inspect/src/fixtures");
 

@@ -9,12 +9,12 @@ import type {
   VizMachine,
   VizState,
 } from "@mantaq/viz";
-import type { AnalysisSource, FileRead, LoadedSource, LoadSourceOptions } from "./program.ts";
-import { machineExports } from "./discover.ts";
-import type { MachineExport } from "./discover.ts";
-import { explainRegistration } from "./handler.ts";
-import { payloadFields, payloadSamples } from "./payloads.ts";
-import { loadSource } from "./program.ts";
+import type { AnalysisSource, FileRead, LoadedSource, LoadSourceOptions } from "../program.ts";
+import { payloadFields, payloadSamples } from "../payloads.ts";
+import { machineExports } from "../discover.ts";
+import type { MachineExport } from "../discover.ts";
+import { explainRegistration } from "../handler.ts";
+import { loadSource } from "../program.ts";
 import { Either } from "@mantaq/utils";
 
 /** One explained registration, keyed the way runtime edges are: state + event. */

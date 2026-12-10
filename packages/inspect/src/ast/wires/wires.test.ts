@@ -1,9 +1,9 @@
-import { receiverMachine } from "../fixtures/wired/receiver.ts";
-import { sender as senderMachine } from "../fixtures/wired/sender.ts";
-import { inspectModule } from "../inspect.ts";
-import { duo as duoMachine } from "../fixtures/wired-unheard/duo.ts";
-import { quiet as quietMachine } from "../fixtures/wired/quiet.ts";
-import { sketchDraft as sketchMachine } from "../fixtures/wired/sketch.ts";
+import { receiverMachine } from "../../fixtures/wired/receiver.ts";
+import { sender as senderMachine } from "../../fixtures/wired/sender.ts";
+import { inspectModule } from "../../inspect.ts";
+import { duo as duoMachine } from "../../fixtures/wired-unheard/duo.ts";
+import { quiet as quietMachine } from "../../fixtures/wired/quiet.ts";
+import { sketchDraft as sketchMachine } from "../../fixtures/wired/sketch.ts";
 import { scanAppCode } from "./wires.ts";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,8 +11,8 @@ import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, test } from "vite-plus/test";
 
-const DIR = join(import.meta.dirname, "..", "fixtures", "wired");
-const ROOT = join(import.meta.dirname, "..", "fixtures");
+const DIR = join(import.meta.dirname, "..", "..", "fixtures", "wired");
+const ROOT = join(import.meta.dirname, "..", "..", "fixtures");
 
 /**
  * A scratch app dir outside the package: another test's TypeScript scan reads

@@ -1,8 +1,8 @@
 import { VirtualClock } from "@mantaq/core";
-import { toVizMachine } from "../structure.ts";
-import { EXAMPLE_ROOT } from "../examples.ts";
-import { credit } from "../fixtures/credit.ts";
-import { switchy } from "../fixtures/switchy.ts";
+import { toVizMachine } from "../../structure.ts";
+import { EXAMPLE_ROOT } from "../../examples.ts";
+import { credit } from "../../fixtures/credit.ts";
+import { switchy } from "../../fixtures/switchy.ts";
 import { annotateMachine } from "./annotate.ts";
 import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";

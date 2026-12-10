@@ -1,5 +1,5 @@
 import type { VizMachine, VizOutputRoutes } from "@mantaq/viz";
-import type { NotRun, Unheard, Wire } from "../ast/wires.ts";
+import type { NotRun, Unheard, Wire } from "../ast/wires/wires.ts";
 import { Graph, layout } from "@dagrejs/dagre";
 import type { EdgeLabel, GraphLabel, NodeLabel, Point } from "@dagrejs/dagre";
 
