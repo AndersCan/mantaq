@@ -4,12 +4,12 @@ import { VIZ_SCHEMA_VERSION, parseViz } from "@mantaq/viz";
 import type { VizStep } from "@mantaq/viz";
 import { onOutput } from "@mantaq/sugar";
 import { expect, test } from "vite-plus/test";
-import { checkout } from "../fixtures/lost-message.ts";
-import { renamedCheckout } from "../fixtures/renamed-wire.ts";
-import { inspect } from "../inspect.ts";
-import { fuzz } from "./fuzz.ts";
-import { execute } from "./run.ts";
-import { fuzzedMachine } from "./to-viz.ts";
+import { checkout } from "../../fixtures/lost-message.ts";
+import { renamedCheckout } from "../../fixtures/renamed-wire.ts";
+import { inspect } from "../../inspect.ts";
+import { fuzz } from "../fuzz.ts";
+import { execute } from "../run.ts";
+import { fuzzedMachine } from "../to-viz.ts";
 
 const click: VizStep = { kind: "event", event: "PAY_CLICKED", payload: null };
 const charged: VizStep = {

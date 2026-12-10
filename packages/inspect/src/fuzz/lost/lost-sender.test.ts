@@ -2,7 +2,7 @@ import { Actor, VirtualClock, event, state } from "@mantaq/core";
 import type { VizStep } from "@mantaq/viz";
 import { onOutput } from "@mantaq/sugar";
 import { expect, test } from "vite-plus/test";
-import { execute } from "./run.ts";
+import { execute } from "../run.ts";
 
 const idle = state("idle")();
 const go = event("GO")();
