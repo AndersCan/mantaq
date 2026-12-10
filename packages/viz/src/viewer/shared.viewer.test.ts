@@ -318,10 +318,14 @@ test("each `?` beside an arrow label has a hover title that says it opens Detail
   const helps = [...root.querySelectorAll<SVGElement>("g.edge-help")];
   expect(helps.length).toBeGreaterThan(0);
   for (const each of helps) {
+    const label = each.getAttribute("aria-label");
     const title = each.querySelector(":scope > title");
-    expect({ text: title?.textContent, hidden: title?.getAttribute("aria-hidden") }).toEqual({
-      text: expect.stringMatching(/^Details of .+/),
-      hidden: "true",
-    });
+    expect({ text: title?.textContent, label, hidden: title?.getAttribute("aria-hidden") }).toEqual(
+      {
+        text: label,
+        label,
+        hidden: "true",
+      },
+    );
   }
 });

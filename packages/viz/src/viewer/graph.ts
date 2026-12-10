@@ -490,6 +490,7 @@ function helpGroup(doc: Document, options: HelpOptions): SVGGElement {
       class: "edge-help",
       "data-details-edge": placed.edge.id,
       "data-members": placed.members === undefined ? null : JSON.stringify(placed.members),
+      "aria-label": `Details of ${aria}`,
     },
     [
       svg(doc, "title", { "aria-hidden": "true" }, [`Details of ${aria}`]),
