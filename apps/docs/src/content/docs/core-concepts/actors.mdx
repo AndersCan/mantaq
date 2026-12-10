@@ -59,6 +59,8 @@ unsub(); // stop listening
 
 Fires at once, then on every change.
 
+`actor.on(...)` subscribes to what a running actor does. It is not the builder's `.on`: inside `setup`, `m.state(s).on(event, …)` declares the handler state `s` runs for `event`.
+
 ### Settled
 
 ```ts
