@@ -328,10 +328,20 @@ interface EffectKey {
   effect: string;
 }
 
+/** The state's name as written and each dotted suffix of it, longest first (a region prefix is dropped last). */
+function stateNameCandidates(id: string): string[] {
+  const parts = id.split(".");
+  const suffixes = parts.map((_, index) => parts.slice(index));
+  return suffixes.map((suffix) => suffix.join("."));
+}
+
 function timeoutsOf(notes: StateNotes, options: EffectKey): VizEffect["timeouts"] {
-  const key = `${localState(options.state)}\u0000${options.effect}`;
-  const supplier = [notes.own, ...notes.lent].find((docs) => docs.effectTimeouts.has(key));
-  return supplier?.effectTimeouts.get(key);
+  for (const name of stateNameCandidates(options.state)) {
+    const key = `${name}\u0000${options.effect}`;
+    const supplier = [notes.own, ...notes.lent].find((docs) => docs.effectTimeouts.has(key));
+    if (supplier !== undefined) return supplier.effectTimeouts.get(key);
+  }
+  return undefined;
 }
 
 function annotateStates(states: ReadonlyArray<VizState>, notes: StateNotes): VizState[] {
