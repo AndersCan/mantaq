@@ -21,3 +21,8 @@ Waiting is part of the behaviour: food left on the stove burns. Treating time as
   `internal`. A timer needs time: `create` gets a `clock`, and you pass it to `Actor`. Forget it and
   TypeScript stops at the timer.
 </Step>
+
+A timer belongs to the state whose effect starts it: leaving `cooking` stops `cookTimer`, so a late
+`overcooked` never arrives. For a timer that repeats across two states, such as a light that turns
+red, then green, then red again, give each state its own `withTimeout` effect; each state starts
+its timer on entry and the other state's timer is already stopped.
