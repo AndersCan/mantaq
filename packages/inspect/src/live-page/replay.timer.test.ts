@@ -56,6 +56,60 @@ describe("a timer whose payload is a Date", () => {
   });
 });
 
+const lost = event("LOST")<{ value: unknown }>();
+
+function valueTimer(value: unknown): FuzzTarget {
+  return {
+    id: "valueTimer",
+    create: () => {
+      const clock = VirtualClock();
+      const actor = Actor({
+        inputs: [payClicked],
+        internal: [lost],
+        states: [browsing, waiting, gaveUp],
+        initial: browsing,
+        clock,
+        setup: (m) => {
+          m.state(browsing).on(payClicked, { to: [waiting], handler: () => ({ state: waiting }) });
+          m.state(waiting)
+            .effect({
+              name: "deadline",
+              sends: [lost],
+              fn: (input) => withTimeout(3000, { input, event: () => lost.create({ value }) }),
+            })
+            .on(lost, { to: [gaveUp], handler: () => ({ state: gaveUp }) });
+        },
+      });
+      return { actor, clock };
+    },
+  };
+}
+
+describe("a timer whose payload JSON would change or drop", () => {
+  const cases: Array<[string, unknown]> = [
+    ["NaN", NaN],
+    ["Infinity", Infinity],
+    ["-0", -0],
+    ["a Set", new Set(["a"])],
+    ["an undefined field", { n: undefined }],
+  ];
+  for (const [name, value] of cases) {
+    test(`is not written in as data when it is ${name}`, () => {
+      expect(recordedSteps(valueTimer(value), { steps })).toEqual(
+        Either.left("payload is not JSON"),
+      );
+    });
+  }
+
+  test("is still written in when it is plain JSON data", () => {
+    const payload = { n: 1.5, tags: ["a", true, 0], nested: { ok: "yes" } };
+    const written = { kind: "event" as const, event: "LOST", payload: { value: payload } };
+    expect(recordedSteps(valueTimer(payload), { steps })).toEqual(
+      Either.right({ steps: [...steps, written], end: "gaveUp" }),
+    );
+  });
+});
+
 const kickoff = event("GO")();
 const check = event("CHECK")();
 const start = event("START")();
@@ -130,5 +184,17 @@ describe("a lost message found after a child machine's timer", () => {
       { kind: "event", event: "TIMED_OUT", payload: {}, actor: { region: "child" } },
       { kind: "event", event: "CHECK", payload: {} },
     ]);
+  });
+});
+
+describe("a child machine's own event step", () => {
+  test("is recorded once, not doubled by the copy the child took", () => {
+    const played = [
+      { kind: "event" as const, event: "GO", payload: {} },
+      { kind: "event" as const, event: "TIMED_OUT", payload: {}, actor: { region: "child" } },
+    ];
+    expect(recordedSteps(childTimer, { steps: played })).toEqual(
+      Either.right({ steps: played, end: "running" }),
+    );
   });
 });

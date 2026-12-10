@@ -144,18 +144,27 @@ export function replaySteps(
   return Either.right({ steps, end });
 }
 
-/** The payload as JSON data, or Left when JSON.stringify rejects it or rewrites a value (a Date's toJSON). */
+/** The payload as JSON data, or Left when JSON.stringify rejects it or changes a value (a Date's toJSON, a Set, NaN). */
 function plainJson(payload: unknown): Either<string, VizJson> {
   let rewritten = false;
   const text = Either.from(() =>
     JSON.stringify(payload, function (this: object, key: string, value: unknown) {
-      if (!Object.is(value, Reflect.get(this, key))) rewritten = true;
+      if (!Object.is(value, Reflect.get(this, key)) || !keepsJson(value)) rewritten = true;
       return value;
     }),
   );
   return Either.isLeft(text) || rewritten
     ? Either.left("payload is not JSON")
     : Either.right(JSON.parse(text[1]));
+}
+
+/** False for a value JSON changes or drops: NaN, Infinity, -0, undefined, a function, a Set or a Map. */
+function keepsJson(value: unknown): boolean {
+  if (typeof value === "number") return Number.isFinite(value) && !Object.is(value, -0);
+  if (typeof value === "object" && value !== null) {
+    return Array.isArray(value) || Object.prototype.toString.call(value) === "[object Object]";
+  }
+  return value === null || typeof value === "string" || typeof value === "boolean";
 }
 
 /** An internal event a machine took while one step played: `region` names the other machine, absent for the root. */
