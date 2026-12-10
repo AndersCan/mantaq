@@ -157,7 +157,7 @@ const first = state("first")();
 const second = state("second")();
 const third = state("third")();
 
-test("a receiver whose own effect moves it first still has the message on the entry for the event", () => {
+test("a receiver's own effect emit comes after the entry for the event, which keeps the message", () => {
   const driver = createDriver(
     {
       id: "a",
@@ -198,8 +198,8 @@ test("a receiver whose own effect moves it first still has the message on the en
   );
   const live = driver.step(send("GO"));
   expect(live.after.map((entry) => [entry.event, entry.message])).toEqual([
-    ["TICK", undefined],
     ["PING", { sender: "", dropped: null }],
+    ["TICK", undefined],
   ]);
 });
 
