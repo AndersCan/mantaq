@@ -3,8 +3,8 @@ import type { AnyActor, InternalEvent, VirtualClock } from "@mantaq/core";
 import { Either } from "@mantaq/utils";
 import { actorMapsOf } from "../structure/maps.ts";
 import type { ActorMapLike } from "../structure/maps.ts";
-import { matches } from "../expectations.ts";
-import type { CheckedExpectation } from "../expectations.ts";
+import { matches } from "../gate/expectations.ts";
+import type { CheckedExpectation } from "../gate/expectations.ts";
 
 /** A machine the fuzzer can drive: a fresh actor plus the virtual clock it runs on. */
 export interface FuzzTarget {

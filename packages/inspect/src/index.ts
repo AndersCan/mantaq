@@ -31,11 +31,11 @@ export type {
   ContextMatch,
   Expectations,
   StateExpectations,
-} from "./expectations.ts";
-export { machineBrief } from "./brief.ts";
+} from "./gate/expectations.ts";
+export { machineBrief } from "./gate/brief.ts";
 export { inspectFile } from "./load.ts";
 export type { FileOptions } from "./load.ts";
-export { designErrors, expectNoDesignErrors, unreachableStates } from "./gate.ts";
+export { designErrors, expectNoDesignErrors, unreachableStates } from "./gate/gate.ts";
 export { analyzeModule } from "./ast/annotate/annotate.ts";
 export type { ModuleAnalysis } from "./ast/annotate/annotate.ts";
 export type { MachineExport } from "./ast/discover.ts";

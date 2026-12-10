@@ -21,7 +21,7 @@ import { vizDocument } from "../inspect.ts";
 import type { FuzzSettings } from "../inspect.ts";
 import { layoutOverview, machineLinks, outputRoutes } from "./overview.ts";
 import { scanAppCode } from "../ast/wires/wires.ts";
-import { findingLines } from "../gate.ts";
+import { findingLines } from "../gate/gate.ts";
 import { RUN_DROPPED } from "../record/runs.ts";
 import { inspectEntry, inspectFile } from "../load.ts";
 import { TARGETS, TARGETS_RESOLVED, targetsSource } from "../vite/vite.ts";
