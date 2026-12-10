@@ -12,7 +12,7 @@ let origin = "";
 
 beforeAll(async () => {
   server = await createServer({
-    root: join(import.meta.dirname, "fixtures"),
+    root: join(import.meta.dirname, "..", "fixtures"),
     configFile: false,
     logLevel: "silent",
     server: { port: 0, host: "127.0.0.1", watch: { ignored: ["**/*"] } },
@@ -58,7 +58,7 @@ describe("mantaqViz", () => {
     const sent: unknown[] = [];
     const send = server.ws.send.bind(server.ws);
     server.ws.send = (payload: unknown) => sent.push(payload);
-    server.watcher.emit("all", "change", join(import.meta.dirname, "fixtures", "retry.ts"));
+    server.watcher.emit("all", "change", join(import.meta.dirname, "..", "fixtures", "retry.ts"));
     server.ws.send = send;
     expect(sent).toEqual([{ type: "custom", event: UPDATE_EVENT }]);
   });
@@ -70,7 +70,7 @@ describe("mantaqViz", () => {
     server.watcher.emit(
       "all",
       "change",
-      join(import.meta.dirname, "fixtures", "__runs__", "x.test.json"),
+      join(import.meta.dirname, "..", "fixtures", "__runs__", "x.test.json"),
     );
     server.ws.send = send;
     expect(sent).toEqual([{ type: "custom", event: UPDATE_EVENT }]);
@@ -80,7 +80,7 @@ describe("mantaqViz", () => {
     const sent: unknown[] = [];
     const send = server.ws.send.bind(server.ws);
     server.ws.send = (payload: unknown) => sent.push(payload);
-    server.watcher.emit("all", "change", join(import.meta.dirname, "fixtures", "data.json"));
+    server.watcher.emit("all", "change", join(import.meta.dirname, "..", "fixtures", "data.json"));
     server.ws.send = send;
     expect(sent).toEqual([]);
   });
@@ -146,7 +146,7 @@ describe("mantaqViz fuzz budget", () => {
     const logger = createLogger("silent");
     logger.warn = (message) => void logged.push(message);
     const dev = await createServer({
-      root: join(import.meta.dirname, "fixtures"),
+      root: join(import.meta.dirname, "..", "fixtures"),
       configFile: false,
       customLogger: logger,
       server: { port: 0, host: "127.0.0.1", watch: { ignored: ["**/*"] } },
@@ -176,7 +176,7 @@ describe("mantaqViz fuzz budget", () => {
 });
 
 describe("targetsSource: machine(...) exports", () => {
-  const source = targetsSource([join(import.meta.dirname, "fixtures/machine-values.ts")]);
+  const source = targetsSource([join(import.meta.dirname, "..", "fixtures/machine-values.ts")]);
 
   test("each is keyed by its id and built on a clock the page owns", () => {
     expect(source).toContain(
@@ -189,7 +189,9 @@ describe("targetsSource: machine(...) exports", () => {
   });
 
   test("a legacy factory next to a machine is not a target", () => {
-    const mixed = targetsSource([join(import.meta.dirname, "fixtures/machine-and-factory.ts")]);
+    const mixed = targetsSource([
+      join(import.meta.dirname, "..", "fixtures/machine-and-factory.ts"),
+    ]);
     expect(mixed).toContain('"solo"');
     expect(mixed).not.toContain("createLegacyActor");
     expect(mixed).not.toContain('"legacy"');
@@ -198,7 +200,7 @@ describe("targetsSource: machine(...) exports", () => {
 
 describe("targetsSource: a machine export named apart from its id", () => {
   test("is keyed by the machine id, as the document is", () => {
-    const source = targetsSource([join(import.meta.dirname, "fixtures/machine-renamed.ts")]);
+    const source = targetsSource([join(import.meta.dirname, "..", "fixtures/machine-renamed.ts")]);
     expect(source).toContain(
       '"lamp": () => { const clock = VirtualClock(); const made = m0["deskLamp"].create({ clock });',
     );
@@ -206,7 +208,7 @@ describe("targetsSource: a machine export named apart from its id", () => {
 });
 
 describe("mantaqViz after a save", () => {
-  const fixtures = join(import.meta.dirname, "fixtures");
+  const fixtures = join(import.meta.dirname, "..", "fixtures");
   let root = "";
   let dev: ViteDevServer;
   let address = "";
@@ -233,7 +235,7 @@ describe("mantaqViz after a save", () => {
   }
 
   beforeAll(async () => {
-    root = mkdtempSync(join(import.meta.dirname, "..", ".vite-save-"));
+    root = mkdtempSync(join(import.meta.dirname, "..", "..", ".vite-save-"));
     mkdirSync(join(root, "__runs__"));
     writeFileSync(join(root, "retry.ts"), readFileSync(join(fixtures, "retry.ts"), "utf8"));
     writeFileSync(join(root, "credit.ts"), readFileSync(join(fixtures, "credit.ts"), "utf8"));

@@ -41,7 +41,7 @@ packages/*/reports
 .astro/
 .vitest/
 packages/inspect/src/fixtures/credit.notes.md
-packages/inspect/src/astro-site-*
+packages/inspect/src/astro/astro-site-*
 packages/inspect/src/site-check/check-site-*/
 
 # `vp pack` in packages/inspect (dts generator tsgo) writes declarations next to these sources.

@@ -18,20 +18,20 @@ import {
   forgetFile,
   forgetPrograms,
   hasProgram,
-} from "./ast/programs/program-store.ts";
-import { entryId, entryModuleId, inspectEntry, inspectFile, runOf } from "./load.ts";
+} from "../ast/programs/program-store.ts";
+import { entryId, entryModuleId, inspectEntry, inspectFile, runOf } from "../load.ts";
 import type { EnvironmentModuleNode, Plugin, ViteDevServer } from "vite";
 import { existsSync, globSync, readFileSync } from "node:fs";
-import type { FuzzSettings, InspectedModule } from "./inspect.ts";
+import type { FuzzSettings, InspectedModule } from "../inspect.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { livePageHtml, serializeViz, UPDATE_EVENT } from "@mantaq/viz";
 import { normalizePath, searchForWorkspaceRoot } from "vite";
-import { projectRoot, vizDocument } from "./inspect.ts";
-import { analyzeModule } from "./ast/annotate/annotate.ts";
+import { projectRoot, vizDocument } from "../inspect.ts";
+import { analyzeModule } from "../ast/annotate/annotate.ts";
 import { Either } from "@mantaq/utils";
 import { fileURLToPath } from "node:url";
-import type { LoadSourceOptions } from "./ast/program.ts";
-import type { ProgramStore } from "./ast/programs/program-store.ts";
+import type { LoadSourceOptions } from "../ast/program.ts";
+import type { ProgramStore } from "../ast/programs/program-store.ts";
 
 /** @deprecated No mantaq code imports this export; removed in a later release. */
 export const STYLESHEETS = ["@mantaq/viz/viewer.css", "@mantaq/viz/page.css"];
@@ -378,7 +378,7 @@ function invalidateVirtual(server: ViteDevServer): void {
 }
 
 function entryPath(stem: string): string {
-  const name = import.meta.url.endsWith(".ts") ? `./live-page/${stem}.ts` : `./${stem}.mjs`;
+  const name = import.meta.url.endsWith(".ts") ? `../live-page/${stem}.ts` : `./${stem}.mjs`;
   return fileURLToPath(import.meta.resolve(name));
 }
 

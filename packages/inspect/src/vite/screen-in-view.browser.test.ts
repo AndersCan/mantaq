@@ -12,7 +12,7 @@ let origin = "";
 
 beforeAll(async () => {
   server = await createServer({
-    root: join(import.meta.dirname, "fixtures"),
+    root: join(import.meta.dirname, "..", "fixtures"),
     configFile: false,
     logLevel: "silent",
     server: { port: 0, host: "127.0.0.1", watch: { ignored: ["**/*"] } },

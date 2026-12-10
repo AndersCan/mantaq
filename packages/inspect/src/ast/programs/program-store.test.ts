@@ -4,7 +4,7 @@ import type { InspectedModule } from "../../inspect.ts";
 import { inspectModule } from "../../inspect.ts";
 import { join } from "node:path";
 import type { ProgramStore } from "./program-store.ts";
-import { targetsSource } from "../../vite.ts";
+import { targetsSource } from "../../vite/vite.ts";
 import ts from "typescript";
 
 const FIXTURES = join(import.meta.dirname, "../../fixtures");

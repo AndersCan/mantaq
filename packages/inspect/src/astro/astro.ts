@@ -17,14 +17,14 @@ import { serializeViz } from "@mantaq/viz";
 import type { VizMachine } from "@mantaq/viz";
 import type { AstroIntegration } from "astro";
 import type { Plugin } from "vite";
-import { vizDocument } from "./inspect.ts";
-import type { FuzzSettings } from "./inspect.ts";
-import { layoutOverview, machineLinks, outputRoutes } from "./astro/overview.ts";
-import { scanAppCode } from "./ast/wires/wires.ts";
-import { findingLines } from "./gate.ts";
-import { RUN_DROPPED } from "./record/runs.ts";
-import { inspectEntry, inspectFile } from "./load.ts";
-import { TARGETS, TARGETS_RESOLVED, targetsSource } from "./vite.ts";
+import { vizDocument } from "../inspect.ts";
+import type { FuzzSettings } from "../inspect.ts";
+import { layoutOverview, machineLinks, outputRoutes } from "./overview.ts";
+import { scanAppCode } from "../ast/wires/wires.ts";
+import { findingLines } from "../gate.ts";
+import { RUN_DROPPED } from "../record/runs.ts";
+import { inspectEntry, inspectFile } from "../load.ts";
+import { TARGETS, TARGETS_RESOLVED, targetsSource } from "../vite/vite.ts";
 import { existsSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -164,9 +164,7 @@ export function astroMachines(context: {
   failOnFindings?: boolean;
 }): Plugin {
   const client = fileURLToPath(
-    import.meta.resolve(
-      import.meta.url.endsWith(".ts") ? "./astro/client.ts" : "./astro-client.mjs",
-    ),
+    import.meta.resolve(import.meta.url.endsWith(".ts") ? "./client.ts" : "./astro-client.mjs"),
   );
   let documents: Promise<string> | null = null;
   return {

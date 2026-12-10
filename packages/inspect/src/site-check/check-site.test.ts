@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
-import { mantaqViz } from "../astro.ts";
+import { mantaqViz } from "../astro/astro.ts";
 import { checkSite, fileFor, serve } from "./check-site.ts";
 
 process.env["ASTRO_TELEMETRY_DISABLED"] = "1";

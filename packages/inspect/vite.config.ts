@@ -5,8 +5,8 @@ export default defineConfig({
   pack: {
     entry: {
       index: "src/index.ts",
-      vite: "src/vite.ts",
-      astro: "src/astro.ts",
+      vite: "src/vite/vite.ts",
+      astro: "src/astro/astro.ts",
       "astro-client": "src/astro/client.ts",
       record: "src/record/record.ts",
       drive: "src/drive/drive.ts",

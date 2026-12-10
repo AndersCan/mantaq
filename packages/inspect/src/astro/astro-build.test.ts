@@ -7,26 +7,26 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vite-plus/test";
-import { sendVia } from "./live-page/send-via.ts";
+import { sendVia } from "../live-page/send-via.ts";
 
 process.env["ASTRO_TELEMETRY_DISABLED"] = "1";
 
 let site = "";
 let wiredSite = "";
-const retry = "../fixtures/retry.ts";
-const clean = "../fixtures/clean.ts";
-const timed = "../fixtures/timed.ts";
-const orphan = "../fixtures/orphan.ts";
-const retryAgain = "../fixtures/retry-again.ts";
-const empty = "../fixtures/no-machines.ts";
-const linked = "../fixtures/linked.ts";
-const wiredSender = "../fixtures/wired/sender.ts";
-const wiredReceiver = "../fixtures/wired/receiver.ts";
-const wiredSketch = "../fixtures/wired/sketch.ts";
-const wiredQuiet = "../fixtures/wired/quiet.ts";
-const deadEnd = "../fixtures/dead-end.ts";
-const timeBlind = "../fixtures/clock-blind.ts";
-const badExpectations = "../fixtures/bad-expectations.ts";
+const retry = "../../fixtures/retry.ts";
+const clean = "../../fixtures/clean.ts";
+const timed = "../../fixtures/timed.ts";
+const orphan = "../../fixtures/orphan.ts";
+const retryAgain = "../../fixtures/retry-again.ts";
+const empty = "../../fixtures/no-machines.ts";
+const linked = "../../fixtures/linked.ts";
+const wiredSender = "../../fixtures/wired/sender.ts";
+const wiredReceiver = "../../fixtures/wired/receiver.ts";
+const wiredSketch = "../../fixtures/wired/sketch.ts";
+const wiredQuiet = "../../fixtures/wired/quiet.ts";
+const deadEnd = "../../fixtures/dead-end.ts";
+const timeBlind = "../../fixtures/clock-blind.ts";
+const badExpectations = "../../fixtures/bad-expectations.ts";
 
 function page(sources: string[]): string {
   const tags = sources.map((src) => `<Machine src="${src}" />`).join("\n");
@@ -361,7 +361,7 @@ describe("mantaqViz for Astro", () => {
     }, 120_000);
 
     test("a recorded run that does not replay fails", async () => {
-      const source = join(import.meta.dirname, "fixtures", "clean.ts");
+      const source = join(import.meta.dirname, "..", "fixtures", "clean.ts");
       await withSite([clean], async (root) => {
         mkdirSync(join(root, "m", "__runs__"), { recursive: true });
         writeFileSync(join(root, "m", "clean.ts"), `export * from ${JSON.stringify(source)};\n`);
