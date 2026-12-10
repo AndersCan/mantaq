@@ -328,8 +328,18 @@ function inspectWith(target: InspectTarget, options: InspectWithOptions = {}): I
 export function inspect(target: InspectTarget): Inspected {
   return inspectWith(
     target,
-    target.source === undefined ? {} : { analysis: analyzeModule(target.source) },
+    target.source === undefined ? {} : { analysis: analysisOf(target, target.source) },
   );
+}
+
+/** The source's analysis, or a Left when the file does not export the machine by its id. */
+function analysisOf(target: InspectTarget, source: AnalysisSource): Either<string, ModuleAnalysis> {
+  const analysis = analyzeModule(source);
+  if (Either.isLeft(analysis)) return analysis;
+  const defined = analysis[1].machines.some((each) => each.id === target.machine.id);
+  return defined
+    ? analysis
+    : Either.left(`${source.file} does not define machine "${target.machine.id}"`);
 }
 
 /** The export that holds the expectations for machine `id`: any name, `machine` names the id, `states` is an object. */
