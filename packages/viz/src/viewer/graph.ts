@@ -31,7 +31,7 @@ import type { VizEdge, VizMachine } from "../schema.ts";
 import { drawnNodeName } from "./groups/fold-groups.ts";
 import { Either } from "@mantaq/utils";
 import { isNever } from "../is-never.ts";
-import { placeFlow } from "./flow/place.ts";
+import { LABEL_LINE, placeFlow } from "./flow/place.ts";
 import type { Point } from "@dagrejs/dagre";
 
 export type Selection = { kind: "edge"; id: string } | { kind: "state"; id: string };
@@ -711,9 +711,20 @@ function arrowGroup(doc: Document, arrow: FlowArrow): SVGElement {
         "stroke-dasharray": arrow.back ? "4 3" : null,
         style: `--viz-dot-gap: ${arrow.dotGap}`,
       }),
-      svg(doc, "text", { x: arrow.label.x, y: arrow.label.y, "text-anchor": "middle" }, [
-        arrow.text,
-      ]),
+      svg(
+        doc,
+        "text",
+        {
+          x: arrow.label.x,
+          y: arrow.label.y - (arrow.lines.length - 1) * LABEL_LINE,
+          "text-anchor": "middle",
+        },
+        arrow.lines.length === 1
+          ? [arrow.text]
+          : arrow.lines.map((line, index) =>
+              svg(doc, "tspan", { x: arrow.label.x, dy: index === 0 ? 0 : LABEL_LINE }, [line]),
+            ),
+      ),
     ],
   );
 }
