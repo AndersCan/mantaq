@@ -313,11 +313,19 @@ describe("a shared node over a folded group", () => {
   });
 });
 
-test("each `?` beside an arrow label has a hover title that says it opens Details", () => {
+test("each `?` beside an arrow label has a hover title that says it opens Details, hidden from screen readers", () => {
   const { root } = mount();
   const helps = [...root.querySelectorAll<SVGElement>("g.edge-help")];
   expect(helps.length).toBeGreaterThan(0);
   for (const each of helps) {
-    expect(each.querySelector(":scope > title")?.textContent).toBe(each.getAttribute("aria-label"));
+    const label = each.getAttribute("aria-label");
+    const title = each.querySelector(":scope > title");
+    expect({ text: title?.textContent, label, hidden: title?.getAttribute("aria-hidden") }).toEqual(
+      {
+        text: label,
+        label,
+        hidden: "true",
+      },
+    );
   }
 });
