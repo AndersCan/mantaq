@@ -1,6 +1,6 @@
 import { VirtualClock } from "@mantaq/core";
 // @vitest-environment happy-dom
-import { toViz } from "../structure.ts";
+import { toViz } from "../structure/structure.ts";
 import { exampleInputs, exampleTargets } from "../examples.ts";
 import { DEFAULT_SEED } from "@mantaq/pbt";
 

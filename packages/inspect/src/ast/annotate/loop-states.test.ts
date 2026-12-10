@@ -3,7 +3,7 @@ import { annotateMachine } from "./annotate.ts";
 import { EXAMPLE_ROOT } from "../../examples.ts";
 import { join } from "node:path";
 import { loopStates } from "../../fixtures/loop-states.ts";
-import { toVizMachine } from "../../structure.ts";
+import { toVizMachine } from "../../structure/structure.ts";
 
 describe("a loop over states", () => {
   test("each arrow carries the explanation of the link its own state's loop made", () => {

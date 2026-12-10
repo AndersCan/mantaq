@@ -21,7 +21,7 @@ import { fuzzedMachine } from "./fuzz/to-viz.ts";
 import { guidance } from "./fuzz/guided.ts";
 import { foundSteps, heldSteps, normalizeRun, readRuns, RUN_DROPPED } from "./record/runs.ts";
 import { routingWarnings, unhandledSends, VIZ_SCHEMA_VERSION } from "@mantaq/viz";
-import { mapWarnings, toVizMachine } from "./structure.ts";
+import { mapWarnings, toVizMachine } from "./structure/structure.ts";
 
 const DEFAULT_ITERATIONS = 2000;
 

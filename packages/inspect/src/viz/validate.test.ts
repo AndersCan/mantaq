@@ -1,4 +1,4 @@
-import { toViz } from "../structure.ts";
+import { toViz } from "../structure/structure.ts";
 import { exampleInputs, exampleTargets } from "../examples.ts";
 import { fuzz } from "../fuzz/fuzz.ts";
 import { fuzzedMachine } from "../fuzz/to-viz.ts";

@@ -1,9 +1,9 @@
 import { toViz } from "./structure.ts";
-import { exampleInputs } from "./examples.ts";
-import { auth } from "./fixtures/auth.ts";
-import { checkout as checkoutMachine } from "./fixtures/checkout.ts";
-import { saga } from "./fixtures/saga.ts";
-import { conditional } from "./fixtures/conditional.ts";
+import { exampleInputs } from "../examples.ts";
+import { auth } from "../fixtures/auth.ts";
+import { checkout as checkoutMachine } from "../fixtures/checkout.ts";
+import { saga } from "../fixtures/saga.ts";
+import { conditional } from "../fixtures/conditional.ts";
 import { serializeViz } from "@mantaq/viz";
 import { Actor, VirtualClock, event, state } from "@mantaq/core";
 import { describe, expect, test } from "vite-plus/test";

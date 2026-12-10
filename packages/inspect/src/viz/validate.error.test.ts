@@ -1,5 +1,5 @@
 import { VirtualClock } from "@mantaq/core";
-import { toViz } from "../structure.ts";
+import { toViz } from "../structure/structure.ts";
 import { checkout } from "../fixtures/checkout.ts";
 import { renamedCheckout } from "../fixtures/renamed-wire.ts";
 import { inspect } from "../inspect.ts";

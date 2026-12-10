@@ -1,10 +1,4 @@
-import { VIZ_SCHEMA_VERSION } from "@mantaq/viz";
-import type { VizDocument, VizEdge, VizEvent, VizMachine, VizState } from "@mantaq/viz";
-import type { AnyActor } from "@mantaq/core";
-import { actorMapsOf } from "./maps.ts";
-import type { ActorMapLike } from "./maps.ts";
-import { Either } from "@mantaq/utils";
-import { eventTypes, isActor, otherActorsOf, regionActors } from "./fuzz/run.ts";
+import { eventTypes, isActor, otherActorsOf, regionActors } from "../fuzz/run.ts";
 import {
   INITIAL_NODE_ID,
   buildGraph,
@@ -13,6 +7,12 @@ import {
   type GraphEdge,
   type GraphNode,
 } from "@mantaq/traversal";
+import type { VizDocument, VizEdge, VizEvent, VizMachine, VizState } from "@mantaq/viz";
+import type { ActorMapLike } from "./maps.ts";
+import { actorMapsOf } from "./maps.ts";
+import type { AnyActor } from "@mantaq/core";
+import { Either } from "@mantaq/utils";
+import { VIZ_SCHEMA_VERSION } from "@mantaq/viz";
 
 export interface VizInput {
   id: string;

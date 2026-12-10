@@ -5,7 +5,7 @@ import { mountViewer } from "@mantaq/viz/viewer";
 import { expect, test } from "vite-plus/test";
 import { createDriver } from "./drive.ts";
 import { teamInbox } from "../fixtures/pool.ts";
-import { toViz } from "../structure.ts";
+import { toViz } from "../structure/structure.ts";
 
 const create = () => {
   const clock = VirtualClock();

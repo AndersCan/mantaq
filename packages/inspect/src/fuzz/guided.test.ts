@@ -1,5 +1,5 @@
 import { annotateMachine } from "../ast/annotate/annotate.ts";
-import { toVizMachine } from "../structure.ts";
+import { toVizMachine } from "../structure/structure.ts";
 import { EXAMPLE_ROOT, exampleTargets } from "../examples.ts";
 import type { Example } from "../examples.ts";
 import type { VizComparison, VizMachine } from "@mantaq/viz";

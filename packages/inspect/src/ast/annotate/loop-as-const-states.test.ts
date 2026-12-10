@@ -3,7 +3,7 @@ import { annotateMachine } from "./annotate.ts";
 import { EXAMPLE_ROOT } from "../../examples.ts";
 import { join } from "node:path";
 import { loopAsConstStates } from "../../fixtures/loop-as-const-states.ts";
-import { toVizMachine } from "../../structure.ts";
+import { toVizMachine } from "../../structure/structure.ts";
 
 describe("a loop over an as const array of states", () => {
   test("each arrow carries the handler of the loop its own state is registered in", () => {

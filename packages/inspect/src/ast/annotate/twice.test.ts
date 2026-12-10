@@ -2,7 +2,7 @@ import { describe, expect, test } from "vite-plus/test";
 import { annotateMachine } from "./annotate.ts";
 import { EXAMPLE_ROOT } from "../../examples.ts";
 import { join } from "node:path";
-import { toVizMachine } from "../../structure.ts";
+import { toVizMachine } from "../../structure/structure.ts";
 import { twice } from "../../fixtures/twice.ts";
 
 describe("the same event twice on one state", () => {
