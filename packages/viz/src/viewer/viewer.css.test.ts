@@ -211,3 +211,10 @@ test("the crumb shown now is plain text: no frame, no pointer and no focus ring"
 test("a line that appears above the canvas does not scroll the page", () => {
   expect(listed(".viz")).toMatch(/overflow-anchor:\s*none/);
 });
+
+test("a timer arrow's first dot clears its state's frame: the dash pattern starts 3px past the start", () => {
+  const timer = listed(".viz .edge.internal path");
+  expect(timer).toMatch(/stroke-dasharray:\s*1 var\(--viz-dot-gap, 3\)/);
+  expect(timer).toMatch(/stroke-dashoffset:\s*-3px/);
+  expect(listed(".viz .message path")).not.toMatch(/stroke-dashoffset/);
+});

@@ -324,7 +324,13 @@
   fill: var(--muted);
 }
 
-.viz .edge.internal path,
+.viz .edge.internal path {
+  stroke-dasharray: 1 var(--viz-dot-gap, 3);
+  /* The first dot sits 3px past the start, clear of the state's frame, which is drawn over the arrow's first dot. */
+  stroke-dashoffset: -3px;
+  stroke-linecap: round;
+}
+
 .viz .message path {
   stroke-dasharray: 1 var(--viz-dot-gap, 3);
   stroke-linecap: round;
