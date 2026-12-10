@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
 import { Either } from "@mantaq/utils";
 import { join } from "node:path";
-import { openViz } from "../harness.ts";
+import { openViz } from "../site-check/harness.ts";
 
 test("regions() and sendTo read the state inside a folded group of a region", async () => {
   const opened = await openViz({

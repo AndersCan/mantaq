@@ -5,18 +5,18 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
-import { mantaqViz } from "./astro.ts";
+import { mantaqViz } from "../astro.ts";
 import { checkSite, fileFor, serve } from "./check-site.ts";
 
 process.env["ASTRO_TELEMETRY_DISABLED"] = "1";
 
-const retry = "../fixtures/retry.ts";
-const linked = "../fixtures/linked.ts";
-const deaf = "../fixtures/deaf.ts";
-const orphan = "../fixtures/orphan.ts";
-const stay = "../fixtures/stay.ts";
-const timed = "../fixtures/timed.ts";
-const parts = "../fixtures/parts.ts";
+const retry = "../../fixtures/retry.ts";
+const linked = "../../fixtures/linked.ts";
+const deaf = "../../fixtures/deaf.ts";
+const orphan = "../../fixtures/orphan.ts";
+const stay = "../../fixtures/stay.ts";
+const timed = "../../fixtures/timed.ts";
+const parts = "../../fixtures/parts.ts";
 
 let good = "";
 let broken = "";
@@ -84,7 +84,7 @@ beforeAll(async () => {
     "other.astro": viewerPage(retry),
   });
   const fixture = (name: string) =>
-    readFileSync(join(import.meta.dirname, "fixtures", name), "utf8");
+    readFileSync(join(import.meta.dirname, "..", "fixtures", name), "utf8");
   const step = (event: string) => [{ kind: "event", event, payload: {} }];
   story = await makeSite(
     ["m/timed.ts", "m/retry.ts"],
@@ -122,7 +122,7 @@ describe("checkSite", () => {
         "/: page error: boom",
         "/: the overview box orphan opens this page, but no viewer here holds orphan",
         "/blank/: blank.ts () draws no diagram",
-        "/deaf/: ../fixtures/deaf.ts (deaf) is live but offers no event to send",
+        "/deaf/: ../../fixtures/deaf.ts (deaf) is live but offers no event to send",
         "/machines/: overview box receiver links to /gone/?machine=receiver, which is not built",
         "/machines/: overview box sender links to /gone/?machine=sender, which is not built",
       ].sort(),

@@ -42,7 +42,7 @@ if (!existsSync(join(dist, "index.html"))) {
   process.exit(1);
 }
 
-const { serve } = await import("../packages/inspect/src/check-site.ts");
+const { serve } = await import("../packages/inspect/src/site-check/check-site.ts");
 const { server, origin } = await serve(dist, base);
 
 const require = createRequire(join(root, "packages/inspect/package.json"));

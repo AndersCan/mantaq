@@ -5,7 +5,7 @@ import { openViz } from "./harness.ts";
 
 const photoUpload = join(
   import.meta.dirname,
-  "../../../apps/docs/src/content/docs/photo-upload.ts",
+  "../../../../apps/docs/src/content/docs/photo-upload.ts",
 );
 
 test("drives the regions of the docs photo upload", async () => {

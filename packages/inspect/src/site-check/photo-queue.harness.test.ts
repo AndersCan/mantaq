@@ -3,7 +3,10 @@ import { join } from "node:path";
 import { expect, test } from "vite-plus/test";
 import { openViz } from "./harness.ts";
 
-const photoQueue = join(import.meta.dirname, "../../../apps/docs/src/content/docs/photo-queue.ts");
+const photoQueue = join(
+  import.meta.dirname,
+  "../../../../apps/docs/src/content/docs/photo-queue.ts",
+);
 
 test("drives the children of the docs photo queue", async () => {
   const opened = await openViz({ file: photoQueue });

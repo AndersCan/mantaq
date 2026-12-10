@@ -4,7 +4,7 @@ import { expect, test } from "vite-plus/test";
 import { openViz } from "./harness.ts";
 
 test("a Left lists the offered events by name, across input and internal", async () => {
-  const opened = await openViz({ file: join(import.meta.dirname, "fixtures/offers-order.ts") });
+  const opened = await openViz({ file: join(import.meta.dirname, "../fixtures/offers-order.ts") });
   const viz = Either.getRight(opened);
   if (viz === undefined) throw new Error(String(Either.getLeft(opened)));
   try {

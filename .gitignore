@@ -42,7 +42,7 @@ packages/*/reports
 .vitest/
 packages/inspect/src/fixtures/credit.notes.md
 packages/inspect/src/astro-site-*
-packages/inspect/src/check-site-*/
+packages/inspect/src/site-check/check-site-*/
 
 # `vp pack` in packages/inspect (dts generator tsgo) writes declarations next to these sources.
 # A hand-written .d.ts in these folders needs a `!` exception here.

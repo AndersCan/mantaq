@@ -24,7 +24,7 @@
     "directory": "packages/inspect"
   },
   "bin": {
-    "mantaq-check-site": "./src/check-site-cli.ts"
+    "mantaq-check-site": "./src/site-check/check-site-cli.ts"
   },
   "files": [
     "dist",

@@ -4,7 +4,7 @@ import { expect, test } from "vite-plus/test";
 import { openViz } from "./harness.ts";
 
 test("regions() names the state, not the shared node standing for it", async () => {
-  const opened = await openViz({ file: join(import.meta.dirname, "fixtures/shared-region.ts") });
+  const opened = await openViz({ file: join(import.meta.dirname, "../fixtures/shared-region.ts") });
   const viz = Either.getRight(opened);
   if (viz === undefined) throw new Error(String(Either.getLeft(opened)));
   try {

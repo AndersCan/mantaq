@@ -4,7 +4,7 @@ import { expect, test } from "vite-plus/test";
 import { openViz } from "./harness.ts";
 
 test("sends an event whose arrow three states share", async () => {
-  const opened = await openViz({ file: join(import.meta.dirname, "fixtures/shared-go.ts") });
+  const opened = await openViz({ file: join(import.meta.dirname, "../fixtures/shared-go.ts") });
   const viz = Either.getRight(opened);
   if (viz === undefined) throw new Error(String(Either.getLeft(opened)));
   try {

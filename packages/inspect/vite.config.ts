@@ -12,7 +12,7 @@ export default defineConfig({
       drive: "src/drive/drive.ts",
       "live-entry": "src/live-page/live-entry.ts",
       "preview-entry": "src/live-page/preview-entry.ts",
-      "check-site-cli": "src/check-site-cli.ts",
+      "check-site-cli": "src/site-check/check-site-cli.ts",
     },
     dts: {
       generator: "tsgo",
@@ -20,7 +20,7 @@ export default defineConfig({
     exports: {
       devExports: true,
       exclude: ["check-site-cli"],
-      bin: { "mantaq-check-site": "./src/check-site-cli.ts" },
+      bin: { "mantaq-check-site": "./src/site-check/check-site-cli.ts" },
       // Shipped as source: Astro compiles it in the user's site.
       customExports: (exports) => ({
         ...exports,

@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
 import { Either } from "@mantaq/utils";
 import { join } from "node:path";
-import { openViz } from "../harness.ts";
+import { openViz } from "../site-check/harness.ts";
 
 test("the harness sends from a folded group node: into a group, inside it and out", async () => {
   const opened = await openViz({ file: join(import.meta.dirname, "../fixtures/grouped.ts") });
