@@ -312,3 +312,12 @@ describe("a shared node over a folded group", () => {
     });
   });
 });
+
+test("each `?` beside an arrow label has a hover title that says it opens Details", () => {
+  const { root } = mount();
+  const helps = [...root.querySelectorAll<SVGElement>("g.edge-help")];
+  expect(helps.length).toBeGreaterThan(0);
+  for (const each of helps) {
+    expect(each.querySelector(":scope > title")?.textContent).toBe(each.getAttribute("aria-label"));
+  }
+});
