@@ -103,7 +103,7 @@ function sortedHandoffs(flow: Flow): Handoff[] {
     (a, b) =>
       (position.get(a.from) ?? 0) - (position.get(b.from) ?? 0) ||
       (position.get(a.to) ?? 0) - (position.get(b.to) ?? 0) ||
-      a.event.localeCompare(b.event),
+      (a.event < b.event ? -1 : a.event > b.event ? 1 : 0),
   );
 }
 

@@ -336,6 +336,11 @@
   stroke-linecap: round;
 }
 
+/* A back arrow keeps its dash pattern from the board's attribute, not the dotted forward rule above. */
+.viz .message[data-back="true"] path {
+  stroke-dasharray: 4 3;
+}
+
 .viz .message {
   pointer-events: none;
 }
