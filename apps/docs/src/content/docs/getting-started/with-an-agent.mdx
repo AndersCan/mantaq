@@ -39,7 +39,7 @@ A step that can time out: say how long it waits and what happens when time runs 
 
 ### 3. What you get
 
-The agent installs `@mantaq/core`, `@mantaq/sugar` (for the 30-second timer) and `@mantaq/inspect`, writes `src/checkout.machine.ts` with both machines and the Vite plugin, and starts the dev server. The viewer is at `/__mantaq/?machine=checkout` on the port the dev server prints. Click the first arrow out of checkout's start state: the Step tab says what checkout sent to stock and where stock went.
+The agent installs `@mantaq/core`, `@mantaq/sugar` (for the 30-second timer) and `@mantaq/inspect`, writes `src/checkout.machine.ts` with both machines and the Vite plugin, and starts the dev server. The viewer is at `/__mantaq/?machine=checkout` on the port the dev server prints. Click the first arrow out of checkout's start state: the Step tab says what checkout sent to stock and where stock went. If the file has only the checkout machine, ask the agent to add the stock machine the prompt names.
 
 The Vite config looks like this:
 

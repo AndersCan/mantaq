@@ -99,6 +99,6 @@ A bare actor export is not a machine for the tools. See [what inspect needs from
 
 ## One flow across machines
 
-The steps of a checkout can be children of one parent machine. Each step is a child in `regions`, and the parent moves to the next step when a child emits its output: `checkedOut` takes `cart` to `payment`, `paid` takes `payment` to `packing`, `declined` takes `payment` back to `cart`, and `packed` takes `packing` to `shipping`.
+The steps of a checkout can be children of one parent machine. Each step is a child in `regions`, and the parent moves to the next step when a child emits its output: `checkedOut` takes `cart` to `payment`, `paid` takes `payment` to `packing`, `declined` takes `payment` back to `cart`, and `packed` takes `packing` to `shipping`. The parent takes an output only in the step that waits for it: an output a child emits while the parent is in another step is dropped, so click the steps in order.
 
 <Machine src="src/content/docs/checkout-flow.ts" />
