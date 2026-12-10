@@ -5,8 +5,9 @@ import { join } from "node:path";
 import { expect, onTestFinished, test } from "vite-plus/test";
 import { openViz, type VizHarness } from "./harness.ts";
 
-const docs = (file: string) =>
-  join(import.meta.dirname, "../../../../apps/docs/src/content/docs", file);
+function docs(file: string) {
+  return join(import.meta.dirname, "../../../../apps/docs/src/content/docs", file);
+}
 const checkout = docs("checkout.ts");
 
 // one harness per test, closed in finally
@@ -84,7 +85,9 @@ test("takes a screenshot", async () => {
   });
 }, 60_000);
 
-const fixture = (file: string) => join(import.meta.dirname, "..", "fixtures", file);
+function fixture(file: string) {
+  return join(import.meta.dirname, "..", "fixtures", file);
+}
 
 test("an event the state does not handle is a Left naming what it offers", async () => {
   await withViz(checkout, async (viz) => {

@@ -83,8 +83,9 @@ beforeAll(async () => {
     "index.astro": viewerPage(timed),
     "other.astro": viewerPage(retry),
   });
-  const fixture = (name: string) =>
-    readFileSync(join(import.meta.dirname, "..", "fixtures", name), "utf8");
+  function fixture(name: string) {
+    return readFileSync(join(import.meta.dirname, "..", "fixtures", name), "utf8");
+  }
   const step = (event: string) => [{ kind: "event", event, payload: {} }];
   story = await makeSite(
     ["m/timed.ts", "m/retry.ts"],
