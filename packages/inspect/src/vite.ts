@@ -267,7 +267,7 @@ function servePreview(
   http: { request: IncomingMessage; response: ServerResponse },
 ): void {
   const { request, response } = http;
-  const frame = previewEntry();
+  const frame = entryPath("preview-entry");
   const page = `<!doctype html><html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>mantaq screen</title></head><body style="margin:0" inert><script type="module" src="/@fs${frame}"></script></body></html>`;
   void server.transformIndexHtml(request.url ?? "/", page).then((html) => {
     response.setHeader("content-type", "text/html");
@@ -377,15 +377,8 @@ function invalidateVirtual(server: ViteDevServer): void {
   }
 }
 
-function liveEntry(): string {
-  const name = import.meta.url.endsWith(".ts") ? "./live-page/live-entry.ts" : "./live-entry.mjs";
-  return fileURLToPath(import.meta.resolve(name));
-}
-
-function previewEntry(): string {
-  const name = import.meta.url.endsWith(".ts")
-    ? "./live-page/preview-entry.ts"
-    : "./preview-entry.mjs";
+function entryPath(stem: string): string {
+  const name = import.meta.url.endsWith(".ts") ? `./live-page/${stem}.ts` : `./${stem}.mjs`;
   return fileURLToPath(import.meta.resolve(name));
 }
 
@@ -393,7 +386,7 @@ export function mantaqViz(options: MantaqVizOptions): Plugin[] {
   const base = (options.base ?? "/__mantaq/").replace(/\/?$/, "/");
   const patterns = Array.isArray(options.machines) ? options.machines : [options.machines];
   const fuzz = options.fuzz ?? DEV_FUZZ;
-  const live = liveEntry();
+  const live = entryPath("live-entry");
   let root = process.cwd();
   const project: { configFile: string | undefined } = { configFile: undefined };
   const shared: Shared = { programs: createProgramStore() };
