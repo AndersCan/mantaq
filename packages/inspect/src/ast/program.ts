@@ -378,7 +378,8 @@ export function tsconfigOptions(configPath: string | undefined): ts.CompilerOpti
 function compilerOptions(source: AnalysisSource): ts.CompilerOptions {
   const configPath =
     source.tsconfig ?? ts.findConfigFile(dirname(source.file), (path) => ts.sys.fileExists(path));
-  return tsconfigOptions(configPath);
+  const options = tsconfigOptions(configPath);
+  return /\.[cm]?js$/.test(source.file) ? { ...options, allowJs: true } : options;
 }
 
 /** Literal string type of `expr.<property>` (e.g. a StateRef's `name`), or null. */
