@@ -190,7 +190,7 @@ import { invite } from "./invite.machine.ts";
 
 const target = {
   machine: invite,
-  // The machine's own file, from the folder you run the tests in. A wrong path fails expectNoDesignErrors with "source not found". The reach checks fail too only when a handler reads a payload field, with a "fuzzing had no payload" message that does not name the path; for a machine that reads no payload fields they pass with it.
+  // The machine's own file, from the folder you run the tests in. A wrong path fails expectNoDesignErrors with "source not found"; an existing file that does not define the machine fails with "does not define machine". The reach checks fail too only when a handler reads a payload field, with a "fuzzing had no payload" message that does not name the path; for a machine that reads no payload fields they pass with it.
   source: { file: "src/invite.machine.ts", root: "." },
 };
 
