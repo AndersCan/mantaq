@@ -2,7 +2,7 @@ import { Actor, event, machine, state } from "@mantaq/core";
 import type { Clock } from "@mantaq/core";
 import { onOutput } from "@mantaq/sugar";
 import { expect, test } from "vite-plus/test";
-import { inspect } from "../inspect.ts";
+import { inspect } from "../../inspect.ts";
 
 const idle = state("idle")();
 const go = event("GO")();
