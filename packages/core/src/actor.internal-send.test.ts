@@ -1,49 +1,41 @@
-import { Actor, state, event } from "./index.ts";
+import { Actor, event, state } from "./index.ts";
 import { describe, expect, test } from "vite-plus/test";
+
+const tick = event("tick")();
+const start = event("start")();
+const idle = state("idle")();
+const done = state("done")();
+
+/** An actor that moves from idle to done on `tick`, which is declared in `internal` only. */
+function tickActor() {
+  return Actor({
+    inputs: [start],
+    internal: [tick],
+    states: [idle, done],
+    initial: idle,
+    setup: (m) => {
+      m.state(idle).on(tick, { to: [done], handler: () => ({ state: done }) });
+    },
+  });
+}
 
 describe("Actor.send with internal events", () => {
   test("send ignores an event declared internal", () => {
-    const tick = event("tick")();
-    const go = event("go")();
-    const idle = state("idle")();
-    const done = state("done")();
-    const actor = Actor({
-      inputs: [go],
-      internal: [tick],
-      states: [idle, done],
-      initial: idle,
-      setup: (m) => {
-        m.state(idle).on(tick, { to: [done], handler: () => ({ state: done }) });
-      },
-    });
-    (actor as unknown as { send(e: unknown): void }).send(tick.create());
+    const actor = tickActor();
+    // @ts-expect-error send's type takes inputs only; a JavaScript caller can still pass an internal event.
+    actor.send(tick.create());
     expect(actor.snapshot().path).toEqual(["idle"]);
   });
 
   test("inject still delivers an internal event", () => {
-    const tick = event("tick")();
-    const go = event("go")();
-    const idle = state("idle")();
-    const done = state("done")();
-    const actor = Actor({
-      inputs: [go],
-      internal: [tick],
-      states: [idle, done],
-      initial: idle,
-      setup: (m) => {
-        m.state(idle).on(tick, { to: [done], handler: () => ({ state: done }) });
-      },
-    });
+    const actor = tickActor();
     actor.inject(tick.create());
     expect(actor.snapshot().path).toEqual(["done"]);
   });
 
   test("send accepts an event declared in both inputs and internal", () => {
-    const tick = event("tick")();
-    const idle = state("idle")();
-    const done = state("done")();
     const actor = Actor({
-      inputs: [tick],
+      inputs: [start, tick],
       internal: [tick],
       states: [idle, done],
       initial: idle,
