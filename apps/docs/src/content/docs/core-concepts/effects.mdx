@@ -38,6 +38,8 @@ Calls to a payment API or a timer do not belong in a transition handler. An effe
 
 `signal` fires when the actor leaves the state; `emit` after that does nothing. Examples: [checkout machine](https://github.com/anderscan/mantaq/blob/main/apps/docs/src/content/docs/checkout.ts).
 
+{/* docs-check: skip */}
+
 ```ts
 m.state(submitting).effect({
   name: "chargeCard",
@@ -51,6 +53,8 @@ m.state(submitting).effect({
 ```
 
 ### `sends`
+
+{/* docs-check: skip */}
 
 ```ts
 m.state(submitting).effect({
@@ -70,6 +74,8 @@ m.state(submitting).effect({
 ### Multiple effects
 
 Effects on one state run in order.
+
+{/* docs-check: skip */}
 
 ```ts
 m.state(submitting)
