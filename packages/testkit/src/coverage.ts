@@ -11,7 +11,8 @@ export function computeCoverage(graph: ActorGraph, tracked: { history: History }
   const isFired = (edge: { source: string; label: string }) =>
     isAnyNode(edge.source)
       ? firedRecords.some(
-          (record) => record.event === edge.label && isInAnyScope(record.from, edge.source),
+          (record) =>
+            record.event === edge.label && isInAnyScope(record.from, { anyNodeId: edge.source }),
         )
       : firedTransitions.has(`${edge.source}:${edge.label}`);
 
@@ -68,7 +69,12 @@ export function computeCoverage(graph: ActorGraph, tracked: { history: History }
   };
 }
 
-function isInAnyScope(from: string, anyNodeId: string): boolean {
-  const prefix = anyNodeId.slice(0, -1);
+export interface IsInAnyScopeOptions {
+  anyNodeId: string;
+}
+
+/** True when a transition fired from `from` counts for the any-state node `anyNodeId` (a state of the same scope). */
+export function isInAnyScope(from: string, options: IsInAnyScopeOptions): boolean {
+  const prefix = options.anyNodeId.slice(0, -1);
   return from.startsWith(prefix) && !from.slice(prefix.length).includes(".");
 }
