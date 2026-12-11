@@ -23,7 +23,7 @@ harness.assertTransitionVisited({ from: "hungry", event: "eat" });
 harness.coverage().percent.states; // 100
 ```
 
-A new `meal` and `eat`, built as on the `@mantaq/core` page. Each assertion throws when it fails; `coverage()` lists what was never reached.
+The meal and eat in this example are built as on the [`@mantaq/core`](/mantaq/reference/core/) page. Each assertion throws when it fails; `coverage()` lists what was never reached.
 
 ---
 
@@ -33,28 +33,50 @@ A new `meal` and `eat`, built as on the `@mantaq/core` page. Each assertion thro
 function createTestHarness<C>(actor: AnyActor<C>): TestHarness<C>;
 ```
 
-Instruments actor for testing. Builds state graph, wraps `send` to record history.
+Instruments actor for testing. Builds state graph, wraps `send` to record history. `AnyActor` and `Snapshot` are from [`@mantaq/core`](/mantaq/reference/core/).
 
 ```ts
-const harness = createTestHarness(checkout);
-harness.send(submitBasicInfo.create());
-harness.assertStateVisited({ stateName: "shippingAddress" });
+const harness = createTestHarness(meal);
+harness.send(eat.create());
+harness.assertStateVisited({ stateName: "full" });
 ```
 
 ---
 
-## `computeCoverage(graph, history)`
+## `computeCoverage(graph, tracked)`
 
 ```ts
-function computeCoverage(graph: ActorGraph, history: History): CoverageReport;
+function computeCoverage(graph: ActorGraph, tracked: { history: History }): CoverageReport;
 ```
 
-Compares graph against history. Returns state, transition, and effect coverage as totals, visited counts, and uncovered paths. Used internally by `harness.coverage()`.
+Compares graph against the `history` field of `tracked`. Returns state, transition, and effect coverage as totals, visited counts, and uncovered paths. Used internally by `harness.coverage()`. `ActorGraph` and `History` are from [`@mantaq/traversal`](/mantaq/reference/traversal/).
 
 ```ts
-const report = computeCoverage(graph, history);
+const report = computeCoverage(harness.graph, { history: harness.history });
 report.percent.states; // 0–100
 ```
+
+---
+
+## `assertMatchesModel(options)`
+
+```ts
+function assertMatchesModel<M extends AnyActor<unknown>, App>(
+  options: MatchModelOptions<M, App>,
+): Promise<void>;
+```
+
+Runs 100 random walks of up to 30 events. Each walk starts a fresh app, sends the model's events to it, and compares the app's state with the model's after every event. It fails when the app's state differs from the model's after any event, and when no walk takes a model edge. The seed is fixed, so a run repeats.
+
+| Field      | What                                         |
+| ---------- | -------------------------------------------- |
+| `model`    | Returns a fresh model actor for each walk    |
+| `start`    | Returns a fresh app for each walk            |
+| `events`   | One function per model event, run in the app |
+| `state`    | Reads the app's state as a model state name  |
+| `payloads` | Sample payloads per event with data, if any  |
+
+The [app without mantaq guide](/mantaq/guides/app-without-mantaq/) shows a full example.
 
 ---
 
@@ -137,7 +159,8 @@ interface CoverageReport {
 
 ## Types
 
-| Type             | What                                            |
-| ---------------- | ----------------------------------------------- |
-| `TestHarness`    | Instrumented actor with assertions and coverage |
-| `CoverageReport` | Numeric coverage with uncovered paths           |
+| Type                | What                                            |
+| ------------------- | ----------------------------------------------- |
+| `TestHarness`       | Instrumented actor with assertions and coverage |
+| `CoverageReport`    | Numeric coverage with uncovered paths           |
+| `MatchModelOptions` | Options for `assertMatchesModel`                |

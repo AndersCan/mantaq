@@ -9,7 +9,7 @@ Shorter ways to write what `@mantaq/core` already does: state and event records,
 
 ## Why
 
-Machines repeat the same few moves: declare ten states, ask whether one is active, wire a promise into events. Each helper replaces one of those with a call, and none adds a concept the core lacks.
+Machines repeat the same few moves: declare ten states, ask whether one is active, wire a promise into events. Each helper replaces one of those with a call; none changes what a machine can do.
 
 ## How
 
@@ -17,10 +17,10 @@ Machines repeat the same few moves: declare ten states, ask whether one is activ
 import { Actor } from "@mantaq/core";
 import { events, matches, states } from "@mantaq/sugar";
 
-const s = states("hungry", { name: "full", final: true });
+const s = states("hungry", "full");
 const e = events("eat");
 
-const meal = new Actor({
+const meal = Actor({
   inputs: [e.eat],
   states: [s.hungry, s.full],
   initial: s.hungry,
@@ -40,35 +40,39 @@ matches(meal, "full"); // true
 ## `matches(actor, pattern)`
 
 ```ts
+import type { Snapshot } from "@mantaq/core";
 import { checkout } from "./checkout";
 
-function matches(actor: { snapshot(): Snapshot }, pattern: string): boolean;
+declare function matches(actor: { snapshot(): Snapshot }, pattern: string): boolean;
 ```
 
 Dot-separated pattern match against snapshot tree.
 
 ```ts
-matches(checkout, "payment"); // flat
-matches(checkout, "basicInfo.fraud.scanning"); // hierarchical
-matches(checkout, "basicInfo.fraud.cleared"); // parallel region
+matches(checkout, "basicInfo"); // true at the start
+matches(checkout, "payment"); // true once checkout reaches payment
 ```
 
-Prefix match. Checks top-level state name first, descends through region names in order, ends at state boundary. `matches(actor, "connected")` is true only if top-level state is `connected`, not anywhere inside. That is `isIn`.
+Prefix match. Checks top-level state name first, descends through region names in order, ends at state boundary. `matches(actor, "connected")` is true only if top-level state is `connected`, not anywhere inside. `isIn` checks the whole tree instead (see below).
 
 ---
 
 ## `states(...entries)`
 
 ```ts
-function states(
-  ...entries: Array<string | { name: string; final?: boolean }>
-): Record<string, StateRef>;
+function states<const T extends Array<string | { name: string; final?: boolean }>>(
+  ...entries: T
+): {
+  [
+    E in T[number] as E extends string ? E : E extends { name: infer N extends string } ? N : never
+  ]: StateRef;
+};
 ```
 
-Batch state creation. Entries are strings, or objects with `final: true` for a terminal state.
+Batch state creation. Entries are strings, or objects with `final: true` for a terminal state. The result is keyed by state name.
 
 ```ts
-const s = states("basicInfo", "payment", { name: "success", final: true }, "error");
+const s = states("basicInfo", "payment", "submitting", { name: "success", final: true }, "error");
 s.basicInfo.name; // "basicInfo"
 s.success.isFinal; // true
 ```
@@ -110,13 +114,29 @@ busy.has(checkout.snapshot()); // true if paying or submitting
 Keyed registry of one actor type.
 
 ```ts
+import { Actor } from "@mantaq/core";
+import { events } from "@mantaq/sugar";
+
+const ship = events("ship").ship;
+// Factory: returns a fresh order actor for the key it receives.
+const createOrderWorker = (id: string) =>
+  Actor({
+    inputs: [ship],
+    states: [s.hungry, s.full],
+    initial: s.hungry,
+    context: { id },
+    setup: (m) => {
+      m.state(s.hungry).on(ship, { to: [s.full], handler: () => ({ state: s.full }) });
+    },
+  });
+
 const map = createActorMap(createOrderWorker);
 map.spawn("ord_1");
 map.send("ord_1", ship.create());
 map.kill("ord_1");
 ```
 
-`createActorMap(factory, options?)`. Factory builds actor, receiving key: `(id: string) => Actor`. `spawn(key)` creates fresh instance keyed by id. `options: { autoReap? }`: `true` removes child once it reaches final state or dies into `__error`. Off by default.
+`createActorMap(factory, options?)`. Factory builds actor, receiving key: `(id: string) => Actor`. `spawn(key)` creates fresh instance keyed by id, disposing any existing child under that key first. `options: { autoReap? }`: `true` removes child once it reaches final state or dies into `__error`. Off by default.
 
 | Method             | What                                  |
 | ------------------ | ------------------------------------- |
@@ -128,6 +148,7 @@ map.kill("ord_1");
 | `get(key)`         | Live child. `undefined` if absent     |
 | `keys()`           | List keys                             |
 | `snapshot(key)`    | Child snapshot. `undefined` if absent |
+| `size`             | Number of children (property)         |
 | `dispose()`        | Kill every child                      |
 
 ---
@@ -145,7 +166,7 @@ Send to all children.
 ## `isIn(snapshot, stateName)`
 
 ```ts
-function isIn(snapshot: Snapshot, stateRefName: string): boolean;
+function isIn(snapshot: Snapshot, stateName: string): boolean;
 ```
 
 Recursive search of snapshot tree for state name.
@@ -195,20 +216,35 @@ function actorSpec<
 };
 ```
 
-Builds static actor spec. Narrows state/event arrays to literals (no `as const`), keeps context mutable. Feed to `definePart<typeof x>` and `withParts`.
+Builds static actor spec. Narrows state/event arrays to literals (no `as const`), keeps context mutable. Feed to `definePart<typeof x>` and `withParts`. Below, `checkoutSpec` is a reduced spec for this page's examples; it is not the `checkout` actor in `checkout.ts`, which has more inputs and the `paymentTimeout` internal event.
 
 ```ts
+import type { CheckoutContext } from "./checkout";
+import {
+  basicInfo,
+  shippingAddress,
+  payment,
+  submitting,
+  success,
+  error,
+  submitBasicInfo,
+  submitShipping,
+  paymentOk,
+  paymentFail,
+  paymentTimeout,
+} from "./checkout";
+
 const initialContext: CheckoutContext = {};
-const checkout = actorSpec({
+const checkoutSpec = actorSpec({
   inputs: [submitBasicInfo, submitShipping],
-  internal: [paymentOk, paymentFail],
-  states: [basicInfo, shippingAddress, payment, submitting],
+  internal: [paymentOk, paymentFail, paymentTimeout],
+  states: [basicInfo, shippingAddress, payment, submitting, success, error],
   initial: basicInfo,
   context: initialContext,
 });
 ```
 
-`typeof checkout` is the anchor for `definePart`. `ActorSpec` is the type of such a value; `BuilderOf<ActorSpec>` is its builder.
+`typeof checkoutSpec` is the literal spec type and is the anchor for `definePart`. `ActorSpec` is only the constraint that spec satisfies; `BuilderOf<ActorSpec>` accepts any state, so do not use it as the anchor.
 
 ---
 
@@ -221,7 +257,7 @@ function definePart<S extends ActorSpec = never>(fn: (m: BuilderOf<S>) => void):
 Wrap a slice of setup (`m.state(s).on`, `m.any().on`, `m.state(s).effect`) for its own file. Generic required: omit spec anchor and `S` defaults to `never`, so registering anything is a compile error.
 
 ```ts
-const basicInfoPart = definePart<typeof checkout>((m) => {
+const basicInfoPart = definePart<typeof checkoutSpec>((m) => {
   m.state(basicInfo).on(submitBasicInfo, {
     to: [shippingAddress],
     handler: (event, opts) => {
@@ -238,13 +274,13 @@ Anchor with `typeof <spec value>`. Import spec type-only in part file, refs as v
 
 ---
 
-## `use(m, part)`
+## `use(m, ...parts)`
 
 ```ts
-function use<S extends ActorSpec>(m: BuilderOf<S>, part: Fragment<S>): void;
+function use<S extends ActorSpec>(m: BuilderOf<S>, ...parts: [Fragment<S>, ...Fragment<S>[]]): void;
 ```
 
-Register a part inside hand-written setup.
+Register one or more parts inside hand-written setup. Parts apply in the order given.
 
 ```ts
 setup: (m) => {
@@ -276,8 +312,17 @@ Build actor from spec plus parts. Setup generated. Parts run against builder in 
 
 Every part shares the actor generics: `Part<States, ...>`. A part built against one spec cannot wire into another. For same (state, event), last registered handler wins, across parts and inline code. Effects append: every effect on a state runs on entry.
 
+`submittingPart` handles the three payment results. Its charge effect is in the [composition guide](/mantaq/sugar/composition/), where the same part is written against that guide's spec. `backPart` is defined the same way as `basicInfoPart`.
+
 ```ts
-const actor = withParts(checkout, basicInfoPart, submittingPart, backPart);
+const submittingPart = definePart<typeof checkoutSpec>((m) => {
+  m.state(submitting)
+    .on(paymentOk, { to: [success], handler: () => ({ state: success }) })
+    .on(paymentFail, { to: [error], handler: () => ({ state: error }) })
+    .on(paymentTimeout, { to: [error], handler: () => ({ state: error }) });
+});
+
+const actor = withParts(checkoutSpec, basicInfoPart, submittingPart, backPart);
 ```
 
 ---
@@ -289,6 +334,17 @@ type ActorSpec;       // shape of the static actor spec (states/inputs/.../initi
 type BuilderOf<S>;    // ActorBuilder for that spec
 type Fragment<S>;     // (m: BuilderOf<S>) => void
 type Part<S, I, Int, O, C>; // (m: ActorBuilder<S, I, Int, O, C>) => void — one withParts part
+
+// Also exported
+type ActorMapChild;              // live child held by an ActorMap
+type SendableMap<T>;             // event map that broadcast accepts
+type SendableEvent;              // AnyEventRef | EventLike
+type EventLike;                  // { type: string; payload?: unknown }
+type WithPromiseOptions<T, Emit>; // options for withPromise
+type PoolEvents<T, N>;           // events for a pool named N
+type PoolOptions<T, N>;          // options for createPool
+type Pool<T, N>;                 // return value of createPool
+type InboxContext<T>;            // waiting items and free worker ids, passed to the pool inbox
 ```
 
 `ActorSpec` is a constraint, not a value annotation: annotating with `ActorSpec` (or `ActorOptions`) erases literal types. Build with `actorSpec`, pass `typeof <that value>`. Never annotate the object itself.
@@ -356,13 +412,16 @@ Promise to actor events. Checks `signal.aborted`.
 
 ---
 
-## `withTimeout(ms, { input, event })`
+## `withTimeout(durationMs, { input, event })`
 
 ```ts
-function withTimeout<ActorContext>(
-  ms: number,
-  options: { input: EffectInput<ActorContext>; event: () => InternalEvent },
+function withTimeout<ActorContext, Payload = unknown, Emit extends InternalEvent = InternalEvent>(
+  durationMs: number,
+  options: {
+    input: EffectInput<ActorContext, Payload, Emit>;
+    event: () => NoInfer<Emit>;
+  },
 ): void;
 ```
 
-Timeout using actor's clock. Checks abort signal.
+Timeout using actor's clock. Throws unless the actor was built with `Actor({ clock })`. Checks abort signal.
