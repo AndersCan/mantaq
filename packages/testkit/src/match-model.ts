@@ -123,6 +123,10 @@ function checkOptions(options: {
   }
   const extra = eventKeys.find((key) => !inputs.includes(key));
   if (extra !== undefined) return `events.${extra} is not a model input. Model inputs: ${list}.`;
+  const unknownPayload = Object.keys(payloads ?? {}).find((key) => !inputs.includes(key));
+  if (unknownPayload !== undefined) {
+    return `payloads.${unknownPayload} is not a model input. Model inputs: ${list}.`;
+  }
   const empty = Object.entries(payloads ?? {}).find(([, samples]) => samples.length === 0);
   if (empty !== undefined) return `payloads.${empty[0]} has no samples.`;
   return undefined;
