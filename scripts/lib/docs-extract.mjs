@@ -75,11 +75,13 @@ function splitImportNames(list) {
     .filter(Boolean);
 }
 
-const SNIPPET_SKIP_MARKER = "<!-- docs-check: skip -->";
+// `<!-- docs-check: skip -->` in markdown; MDX has no HTML comments, so `{/* docs-check: skip */}` there.
+const SNIPPET_MARKER = /^(?:<!--\s*docs-check:\s*(\w+)\s*-->|\{\/\*\s*docs-check:\s*(\w+)\s*\*\/\})$/;
 
 /**
  * ```ts fenced blocks in a markdown file, with their 1-based start line.
- * A block whose previous non-blank line is SNIPPET_SKIP_MARKER is flagged `skip`.
+ * The previous non-blank line may hold a marker: `skip` flags the block `skip`;
+ * `separate` flags it `separate` (it starts a new chain, see snippetChains).
  */
 export function extractTsBlocks(source) {
   const lines = source.split("\n");
@@ -96,11 +98,73 @@ export function extractTsBlocks(source) {
     }
     let previous = index - 1;
     while (previous >= 0 && lines[previous].trim() === "") previous--;
-    const skip = previous >= 0 && lines[previous].trim() === SNIPPET_SKIP_MARKER;
-    blocks.push({ line: index + 1, code: body.join("\n"), skip });
+    const marker = previous >= 0 ? lines[previous].trim().match(SNIPPET_MARKER) : null;
+    const name = marker ? (marker[1] ?? marker[2]) : undefined;
+    blocks.push({
+      line: index + 1,
+      code: body.join("\n"),
+      skip: name === "skip",
+      separate: name === "separate",
+    });
     index = close;
   }
   return blocks;
+}
+
+/**
+ * A docs page's checked blocks as chains: a page's blocks build on the ones before them,
+ * so each chain is compiled as one file. A `separate` block starts a new chain.
+ */
+export function snippetChains(blocks) {
+  const chains = [];
+  for (const block of blocks) {
+    if (block.skip) continue;
+    if (block.separate || chains.length === 0) chains.push([]);
+    chains.at(-1).push(block);
+  }
+  return chains;
+}
+
+const IMPORT_STATEMENT = /^import\s+(type\s+)?([\s\S]*?)\s+from\s*["']([^"']+)["'];?[ \t]*$/gm;
+
+/**
+ * One file for a chain of blocks. Every block's imports move into one merged header, so two
+ * blocks may import the same name; their lines are blanked, so each block keeps its line count.
+ * `segments` maps the file back: the block at `blockLine` starts at file line `start`.
+ */
+export function joinChain(chain, options) {
+  const named = new Map();
+  const whole = new Set();
+  const bodies = chain.map((block) =>
+    block.code.replace(IMPORT_STATEMENT, (statement, typeOnly, clause, from) => {
+      const module = options.resolve(from);
+      const braces = clause.match(/^(?:([\w$]+)\s*,\s*)?\{([^}]*)\}$/);
+      if (!braces) {
+        whole.add(`import ${typeOnly ?? ""}${clause} from "${module}";`);
+      } else {
+        if (braces[1]) whole.add(`import ${braces[1]} from "${module}";`);
+        if (!named.has(module)) named.set(module, new Set());
+        for (const name of braces[2].split(",").map((part) => part.trim())) {
+          if (name) named.get(module).add(typeOnly && !name.startsWith("type ") ? `type ${name}` : name);
+        }
+      }
+      return "\n".repeat(statement.split("\n").length - 1);
+    }),
+  );
+  const header = [
+    ...whole,
+    ...[...named].map(([module, names]) => {
+      const kept = [...names].filter((name) => !(name.startsWith("type ") && names.has(name.slice(5))));
+      return `import { ${kept.join(", ")} } from "${module}";`;
+    }),
+  ];
+  const segments = [];
+  let start = header.length + 1;
+  for (const [index, block] of chain.entries()) {
+    segments.push({ start, blockLine: block.line });
+    start += bodies[index].split("\n").length;
+  }
+  return { code: [...header, ...bodies].join("\n") + "\n", headerLines: header.length, segments };
 }
 
 /**

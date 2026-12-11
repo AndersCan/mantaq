@@ -24,9 +24,11 @@ import {
   extractExports,
   extractTsBlocks,
   extractIds,
+  joinChain,
   extractImports,
   nodeOnlyName,
   read,
+  snippetChains,
   walkFiles,
 } from "./lib/docs-extract.mjs";
 
@@ -144,8 +146,8 @@ if (tsc.status === 0) {
   fail("packages/examples failed typecheck:\n" + tsc.stdout + tsc.stderr);
 }
 
-// ── Gate D: README snippets typecheck ─────────────────────────────────────
-console.log("Gate D — README snippets typecheck");
+// ── Gate D: README, skill and docs page snippets typecheck ────────────────
+console.log("Gate D — README, skill and docs page snippets typecheck");
 
 const SNIPPET_DIR = join(ROOT, "node_modules/.cache/mantaq-readme-snippets");
 rmSync(SNIPPET_DIR, { recursive: true, force: true });
@@ -179,6 +181,7 @@ for (const [module, owner] of [
   symlinkSync(target, join(SNIPPET_DIR, "node_modules", module), "dir");
 }
 
+/** Each generated file: the doc it came from, and where each of its blocks starts. */
 const snippetOrigin = new Map();
 let skipped = 0;
 for (const readme of readmes) {
@@ -195,8 +198,28 @@ for (const readme of readmes) {
       continue;
     }
     const file = `${slug}__L${block.line}.ts`;
-    snippetOrigin.set(file, `${relative(ROOT, readme)}:${block.line}`);
+    snippetOrigin.set(file, {
+      doc: relative(ROOT, readme),
+      segments: [{ start: 1, blockLine: block.line }],
+    });
     writeFileSync(join(SNIPPET_DIR, file), block.code + "\n");
+  }
+}
+// Docs pages: a page's blocks build on each other, so each chain of them compiles as one file.
+// `./checkout` and `../checkout` are the page's example, apps/docs/src/content/docs/checkout.ts.
+symlinkSync(join(DOCS_DIR, "checkout.ts"), join(SNIPPET_DIR, "checkout.ts"));
+const resolve = (from) => (/^\.\.?\/checkout$/.test(from) ? "./checkout.ts" : from);
+let pageBlocks = 0;
+for (const page of pages) {
+  const slug = relative(ROOT, page).replace(/[^\w]+/g, "_");
+  const blocks = extractTsBlocks(read(page));
+  skipped += blocks.filter((block) => block.skip).length;
+  for (const [index, chain] of snippetChains(blocks).entries()) {
+    const joined = joinChain(chain, { resolve });
+    const file = `${slug}__C${index + 1}.ts`;
+    snippetOrigin.set(file, { doc: relative(ROOT, page), segments: joined.segments });
+    writeFileSync(join(SNIPPET_DIR, file), joined.code);
+    pageBlocks += chain.length;
   }
 }
 writeFileSync(join(SNIPPET_DIR, "package.json"), JSON.stringify({ type: "module" }));
@@ -226,19 +249,31 @@ const snippetTsc = spawnSync(
   ["-p", SNIPPET_DIR, "--pretty", "false"],
   { encoding: "utf8" },
 );
+/** `doc:line:col` for a line of a generated file; an import line of a chain names the chain's first block. */
+function docPosition(file, position) {
+  const origin = snippetOrigin.get(file);
+  if (!origin) return `${file}(${position.line},${position.col})`;
+  const segment =
+    origin.segments.findLast((candidate) => candidate.start <= position.line) ??
+    origin.segments[0];
+  const offset = Math.max(position.line - segment.start + 1, 0);
+  return `${origin.doc}:${segment.blockLine + offset}:${position.col} (block at line ${segment.blockLine})`;
+}
+
+const snippetCount = [...snippetOrigin.keys()].filter((file) => file.includes("__L")).length;
 if (snippetTsc.status === 0) {
-  pass(`${snippetOrigin.size} README snippets typecheck (${skipped} opted out)`);
+  pass(
+    `${snippetCount} README snippets and ${pageBlocks} docs page blocks typecheck (${skipped} opted out)`,
+  );
 } else {
   const output = (snippetTsc.stdout + snippetTsc.stderr).replace(
-    /(?:[^\s(]*\/)?(?<file>\w+__L(?<blockLine>\d+)\.ts)\((?<line>\d+),(?<col>\d+)\)/g,
+    /(?:[^\s(]*\/)?(?<file>\w+__[LC]\d+\.ts)\((?<line>\d+),(?<col>\d+)\)/g,
     (...match) => {
-      const { file, blockLine, line, col } = match.at(-1);
-      const origin = snippetOrigin.get(file) ?? file;
-      const readmeLine = Number(blockLine) + Number(line);
-      return `${origin.split(":")[0]}:${readmeLine}:${col} (block at line ${blockLine})`;
+      const { file, line, col } = match.at(-1);
+      return docPosition(file, { line: Number(line), col });
     },
   );
-  fail("README snippets failed typecheck:\n" + output);
+  fail("README snippets or docs page blocks failed typecheck:\n" + output);
 }
 
 console.log("");
