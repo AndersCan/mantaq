@@ -256,6 +256,8 @@ export function Actor<
 
     send(event: CreatedOf<Inputs[number]>): void {
       if (disposed) return;
+      // Internal events come only from handlers or inject(); ignore them from send().
+      if (internalIds.has(event.type) && !inputIds.has(event.type)) return;
       dispatch(event);
       emitChangeIfDirty();
     },
