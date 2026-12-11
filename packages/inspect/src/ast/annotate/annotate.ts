@@ -308,6 +308,14 @@ interface TaggedState {
  * A name the validator rejects, or a group that still reaches several scopes, is left off.
  */
 function groupsOf(states: ReadonlyArray<VizState>, notes: StateNotes): Map<string, string> {
+  for (const state of states) {
+    const group = noteOf(localState(state.id), { notes, kind: "stateGroups" });
+    if (group !== undefined && actorMapOf(state.id, notes) !== undefined) {
+      notes.warn?.(
+        `state ${state.id}: @group ${JSON.stringify(group)} not drawn: the states of an actor map cannot be in a group`,
+      );
+    }
+  }
   const taggable = states.filter((state) => actorMapOf(state.id, notes) === undefined);
   const named = taggable.map((state) => ({ key: localState(state.id), scope: scopeOf(state.id) }));
   const shared = inSeveralScopes(named);
