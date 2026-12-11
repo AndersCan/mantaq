@@ -147,7 +147,7 @@ expect(checkout.snapshot().done).toBe(true);
 import { VirtualClock } from "@mantaq/core";
 
 const clock = VirtualClock();
-const checkout = Actor({
+const clockCheckout = Actor({
   inputs: [submitBasicInfo, submitShipping, submitPayment, back],
   internal: [paymentTimeout],
   states: [basicInfo, shippingAddress, payment, submitting, success, error],
@@ -183,13 +183,13 @@ const checkout = Actor({
   },
 });
 
-checkout.send(submitBasicInfo.create({ email: "a@b.com", name: "A" }));
-checkout.send(submitShipping.create({ street: "1 Main", city: "Oslo", zip: "0150" }));
-checkout.send(submitPayment.create({ cardNumber: "1111222233334444" }));
-expect(checkout.snapshot().path[0]).toBe("submitting");
+clockCheckout.send(submitBasicInfo.create({ email: "a@b.com", name: "A" }));
+clockCheckout.send(submitShipping.create({ street: "1 Main", city: "Oslo", zip: "0150" }));
+clockCheckout.send(submitPayment.create({ cardNumber: "1111222233334444" }));
+expect(clockCheckout.snapshot().path[0]).toBe("submitting");
 
 clock.advance(800);
-expect(checkout.snapshot().path[0]).toBe("error");
+expect(clockCheckout.snapshot().path[0]).toBe("error");
 ```
 
 The effect above writes the timer by hand. [Machines in an application](/mantaq/guides/machines-in-an-app/#a-delay-is-withtimeout-on-the-injected-clock) shows `withTimeout`, which replaces it.
@@ -200,7 +200,7 @@ Promise effects emit in a microtask. `settled()` waits for effects that return t
 
 ```ts
 const initialContext: CheckoutContext = {};
-const checkout = Actor({
+const settledCheckout = Actor({
   inputs: [submitBasicInfo, submitShipping, submitPayment, back],
   internal: [paymentOk, paymentFail],
   states: [basicInfo, shippingAddress, payment, submitting, success, error],
@@ -235,10 +235,10 @@ const checkout = Actor({
   },
 });
 
-checkout.send(submitBasicInfo.create({ email: "a@b.com", name: "A" }));
-checkout.send(submitShipping.create({ street: "1 Main", city: "Oslo", zip: "0150" }));
-checkout.send(submitPayment.create({ cardNumber: "1111222233334444" }));
+settledCheckout.send(submitBasicInfo.create({ email: "a@b.com", name: "A" }));
+settledCheckout.send(submitShipping.create({ street: "1 Main", city: "Oslo", zip: "0150" }));
+settledCheckout.send(submitPayment.create({ cardNumber: "1111222233334444" }));
 
-await checkout.settled();
-expect(checkout.snapshot().path[0]).toBe("success");
+await settledCheckout.settled();
+expect(settledCheckout.snapshot().path[0]).toBe("success");
 ```

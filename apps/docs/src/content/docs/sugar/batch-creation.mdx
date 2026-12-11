@@ -66,11 +66,17 @@ s["payment"]; // StateRef<"payment", unknown, false>
 
 Destructure or keep the record:
 
+{/* docs-check: separate */}
+
 ```ts
+import { states } from "@mantaq/sugar";
+
 const { basicInfo, payment } = states("basicInfo", "payment");
 ```
 
 ### With an actor
+
+{/* docs-check: separate */}
 
 ```ts
 import { Actor } from "@mantaq/core";

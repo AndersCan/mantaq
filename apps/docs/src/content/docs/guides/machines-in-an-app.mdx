@@ -56,6 +56,8 @@ The fake is a plain function passed as an option. There is no `vi.mock`, no fake
 
 The `chargeCard` effect arms a timeout next to the promise. `input` is the effect's input object. It carries `signal` and `emit`, and `clock` when the actor was given one. `paymentTimeout` is the event from `../checkout`, sent when the timer fires.
 
+{/* docs-check: skip */}
+
 ```ts
 withTimeout(800, { input: input, event: () => paymentTimeout.create() });
 ```
