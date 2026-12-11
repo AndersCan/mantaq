@@ -85,8 +85,8 @@ m.state(submitting)
     name: "chargeCard",
     sends: [paymentOk, paymentFail],
     fn: ({ emit, context }) => {
-      const paymentInfo = context.get().paymentInfo;
-      if (!paymentInfo) return;
+      // submitPayment saves paymentInfo before submitting is entered.
+      const paymentInfo = context.get().paymentInfo!;
       chargeCard(paymentInfo.cardNumber).then(
         (id) => emit(paymentOk.create({ orderId: id })),
         (err) => emit(paymentFail.create({ reason: String(err) })),
