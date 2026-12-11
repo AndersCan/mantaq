@@ -53,8 +53,8 @@ export const meal8 = machine("meal8", {
           /** Food makes a hungry person full, once a plate is on the table. */
           .on(eat, {
             to: [full],
-            handler: (event, { context }) => {
-              const hasFood = event.payload.food !== "";
+            handler: (eating, { context }) => {
+              const hasFood = eating.payload.food !== "";
               const hasPlate = context.get().plates > 0;
               if (!hasFood) return {};
               if (!hasPlate) return {};
@@ -68,12 +68,11 @@ export const meal8 = machine("meal8", {
           .effect({
             name: "cookMeal",
             sends: [cooked],
-            fn: ({ signal, emit }) => {
+            fn: ({ signal, emit }) =>
               cookMeal().then(() => {
                 if (signal.aborted) return;
                 emit(cooked.create());
-              });
-            },
+              }),
           })
           /** Gives the food 10 seconds on the stove. */
           .effect({
