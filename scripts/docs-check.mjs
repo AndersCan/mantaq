@@ -6,10 +6,14 @@
  *          pages exists in the canonical registry (checkout example).
  * Gate B — API truth. Every @mantaq/* import in docs is a real package export.
  * Gate C — Canonical example typechecks (packages/examples).
- * Gate D — README and skill snippets typecheck. Every ```ts block in README.md,
+ * Gate D — Snippets typecheck. Every ```ts block in README.md,
  *          packages/<pkg>/README.md and skills/mantaq/*.md compiles against the workspace packages.
+ *          So do the blocks of each docs page, joined in order into one file (imports merged),
+ *          since a page's blocks build on each other.
  *          Opt out (rare: intentionally partial snippets) with
- *          `<!-- docs-check: skip -->` on the line before the fence.
+ *          `<!-- docs-check: skip -->` on the line before the fence. MDX has no HTML
+ *          comments: there, put `docs-check: skip` in a JSX comment instead.
+ *          `docs-check: separate` starts a new file for a page block that stands alone.
  *          Skill blocks, skipped ones included, may not use Node-only names:
  *          a fresh Vite project has no Node types.
  *

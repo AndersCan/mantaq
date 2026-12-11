@@ -59,6 +59,8 @@ needed. Context stays mutable, part handlers read and write with no casts.
 `definePart` wraps a setup slice. The builder is the actor's own. Import
 the spec `type`-only as anchor, refs as values.
 
+{/* docs-check: skip */}
+
 ```ts
 // parts/basic-info.ts
 import { definePart } from "@mantaq/sugar";
@@ -80,6 +82,8 @@ export const basicInfoNoShippingPart = definePart<typeof checkout>((m) => {
 
 Card details arrive on `submitPayment`. The payment part stores them before
 the charge runs.
+
+{/* docs-check: skip */}
 
 ```ts
 // parts/payment.ts
@@ -103,6 +107,8 @@ export const paymentPart = definePart<typeof checkout>((m) => {
 Effects stay with their state. `withPromise` and `withTimeout` are covered in
 [Effect Helpers](/mantaq/sugar/effect-helpers/). `chargeCard` is the payment
 call from `checkout.ts`:
+
+{/* docs-check: skip */}
 
 ```ts
 // parts/submitting.ts
@@ -147,6 +153,8 @@ Cross-state handlers go in their own part too. Reach the actor through
 
 ### 3. Compose
 
+{/* docs-check: skip */}
+
 ```ts
 // checkout-actor.ts
 import { VirtualClock } from "@mantaq/core";
@@ -170,6 +178,8 @@ internal events per step (default 10,000).
 ### 4. Mix with inline code
 
 `use` registers a part inside a hand-written setup:
+
+{/* docs-check: skip */}
 
 ```ts
 // checkout-inline.ts

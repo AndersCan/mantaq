@@ -14,7 +14,20 @@ A passing test says little about the transitions it never reached. The harness r
 ## How
 
 ```ts
+import { Actor, event, state } from "@mantaq/core";
 import { createTestHarness } from "@mantaq/test";
+
+const hungry = state("hungry")();
+const full = state("full")();
+const eat = event("eat")();
+const meal = Actor({
+  inputs: [eat],
+  states: [hungry, full],
+  initial: hungry,
+  setup: (m) => {
+    m.state(hungry).on(eat, { to: [full], handler: () => ({ state: full }) });
+  },
+});
 
 const harness = createTestHarness(meal);
 harness.send(eat.create());
@@ -23,17 +36,21 @@ harness.assertTransitionVisited({ from: "hungry", event: "eat" });
 harness.coverage().percent.states; // 100
 ```
 
-The meal and eat in this example are built as on the [`@mantaq/core`](/mantaq/reference/core/) page. Each assertion throws when it fails; `coverage()` lists what was never reached.
+Each assertion throws when it fails; `coverage()` lists what was never reached.
 
 ---
 
 ## `createTestHarness(actor)`
+
+{/* docs-check: skip */}
 
 ```ts
 function createTestHarness<C>(actor: AnyActor<C>): TestHarness<C>;
 ```
 
 Instruments actor for testing. Builds state graph, wraps `send` to record history. `AnyActor` and `Snapshot` are from [`@mantaq/core`](/mantaq/reference/core/).
+
+{/* docs-check: skip */}
 
 ```ts
 const harness = createTestHarness(meal);
@@ -45,6 +62,8 @@ harness.assertStateVisited({ stateName: "full" });
 
 ## `computeCoverage(graph, tracked)`
 
+{/* docs-check: skip */}
+
 ```ts
 function computeCoverage(graph: ActorGraph, tracked: { history: History }): CoverageReport;
 ```
@@ -52,6 +71,8 @@ function computeCoverage(graph: ActorGraph, tracked: { history: History }): Cove
 Compares graph against the `history` field of `tracked`. Returns state, transition, and effect coverage as totals, visited counts, and uncovered paths. Used internally by `harness.coverage()`. `ActorGraph` and `History` are from [`@mantaq/traversal`](/mantaq/reference/traversal/).
 
 ```ts
+import { computeCoverage } from "@mantaq/test";
+
 const report = computeCoverage(harness.graph, { history: harness.history });
 report.percent.states; // 0–100
 ```
@@ -59,6 +80,8 @@ report.percent.states; // 0–100
 ---
 
 ## `assertMatchesModel(options)`
+
+{/* docs-check: skip */}
 
 ```ts
 function assertMatchesModel<M extends AnyActor<unknown>, App>(
@@ -83,6 +106,9 @@ The [app without mantaq guide](/mantaq/guides/app-without-mantaq/) shows a full 
 ## `TestHarness`
 
 ```ts
+import type { AnyActor, Snapshot } from "@mantaq/core";
+import type { ActorGraph, History } from "@mantaq/traversal";
+
 interface TestHarness<C> {
   actor: AnyActor<C>;
   graph: ActorGraph;

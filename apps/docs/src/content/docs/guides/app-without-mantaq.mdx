@@ -58,6 +58,8 @@ Each row after `(start)` is one event, with the state the model and the app are 
 
 An event with data needs sample payloads; walks pick among them. The sign-up model in the web-page section below has one: `typeEmail` takes `{ email }`. Pass the samples as `payloads` in the `assertMatchesModel` options:
 
+{/* docs-check: skip */}
+
 ```ts
 import { assertMatchesModel } from "@mantaq/test";
 

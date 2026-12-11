@@ -24,6 +24,8 @@ The examples use `checkoutMachine`, the checkout machine from the docs' `checkou
 Each helper takes an inspect target: a `machine`, which builds a fresh actor on a [`VirtualClock`](/mantaq/guides/actor-testing/).
 
 ```ts
+import { checkoutMachine } from "../checkout";
+
 const target = {
   machine: checkoutMachine,
   source: { file: "src/checkout.ts", root: "." }, // from the folder you run the tests in
@@ -110,6 +112,8 @@ Some bugs are not crashes: the machine runs fine and holds the wrong data. The f
 
 `neverSee` lists contexts that are a bug in that state, and fuzzing fails when a run reaches one. `mustSee` lists contexts some run has to reach, and fuzzing fails when none does.
 
+{/* docs-check: skip */}
+
 ```ts
 import type { Expectations } from "@mantaq/inspect";
 
@@ -154,8 +158,11 @@ Add a named run to `tests`, or raise `fuzz.iterations`, to cover it.
 
 Fix a miss by adding an example run, or by raising `fuzz.iterations` (default 2000):
 
+{/* docs-check: separate */}
+
 ```ts
 import type { InspectTarget } from "@mantaq/inspect";
+import { checkoutMachine } from "../checkout";
 
 const target: InspectTarget = {
   machine: checkoutMachine,

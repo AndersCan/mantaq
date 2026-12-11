@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { nodeOnlyName } from "./docs-extract.mjs";
+import { extractTsBlocks, joinChain, nodeOnlyName, snippetChains } from "./docs-extract.mjs";
 import { test } from "node:test";
 
 test("a double-quoted node: import is reported with its quotes", () => {
@@ -18,4 +18,62 @@ test("a bare built-in import is reported", () => {
 test("a bare package import is not reported", () => {
   assert.equal(nodeOnlyName('import { cfg } from "@mantaq/core";'), undefined);
   assert.equal(nodeOnlyName("import { describe } from 'vitest';"), undefined);
+});
+
+test("an MDX skip marker flags the next block skip; a separate marker flags it separate", () => {
+  const source = [
+    "{/* docs-check: skip */}",
+    "",
+    "```ts",
+    "type A;",
+    "```",
+    "<!-- docs-check: separate -->",
+    "```ts",
+    "const a = 1;",
+    "```",
+  ].join("\n");
+  assert.deepEqual(
+    extractTsBlocks(source).map(({ line, skip, separate }) => ({ line, skip, separate })),
+    [
+      { line: 3, skip: true, separate: false },
+      { line: 7, skip: false, separate: true },
+    ],
+  );
+});
+
+test("chains drop skipped blocks and start anew at a separate block", () => {
+  const blocks = [
+    { line: 1, code: "a", skip: false, separate: false },
+    { line: 5, code: "b", skip: true, separate: false },
+    { line: 9, code: "c", skip: false, separate: false },
+    { line: 13, code: "d", skip: false, separate: true },
+  ];
+  assert.deepEqual(
+    snippetChains(blocks).map((chain) => chain.map((block) => block.line)),
+    [[1, 9], [13]],
+  );
+});
+
+test("a joined chain merges its imports and keeps each block's lines in place", () => {
+  const chain = [
+    { line: 10, code: 'import { Actor, state } from "@mantaq/core";\nconst a = state("a")();' },
+    {
+      line: 20,
+      code: 'import {\n  Actor,\n  type Snapshot,\n} from "@mantaq/core";\nimport { order } from "./checkout";\nActor;',
+    },
+  ];
+  const joined = joinChain(chain, {
+    resolve: (from) => (from === "./checkout" ? "./checkout.ts" : from),
+  });
+  const lines = joined.code.split("\n");
+  assert.deepEqual(lines.slice(0, 2), [
+    'import { Actor, state, type Snapshot } from "@mantaq/core";',
+    'import { order } from "./checkout.ts";',
+  ]);
+  assert.deepEqual(joined.segments, [
+    { start: 3, blockLine: 10 },
+    { start: 5, blockLine: 20 },
+  ]);
+  assert.equal(lines[3], 'const a = state("a")();');
+  assert.equal(lines[9], "Actor;");
 });

@@ -215,6 +215,8 @@ await requester.waitFor("ord_1"); // same, already settled
 Deterministic on one `VirtualClock`:
 
 ```ts
+import { expect } from "vitest";
+
 const promise = requester.waitFor("ord_2");
 requester.request({ orderId: "ord_2", timeoutMs: 1000 });
 clock.advance(1001);

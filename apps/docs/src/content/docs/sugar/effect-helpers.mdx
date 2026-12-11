@@ -17,6 +17,8 @@ The examples use the checkout machine from `checkout.ts`: state `submitting`, ev
 
 ### withPromise
 
+{/* docs-check: skip */}
+
 ```ts
 withPromise({
   promise,
@@ -33,6 +35,8 @@ withPromise({
 - Mapper return value must be `{ type, payload? }` envelope
 
 Inside an effect, `signal` and `emit` come from the effect input:
+
+{/* docs-check: skip */}
 
 ```ts
 setup: (m) => {
@@ -57,6 +61,8 @@ setup: (m) => {
 ### Errors as values
 
 When `chargeCard` returns `Promise<Either<PaymentError, string>>`, map the result with `Either.match` (from `@mantaq/utils`) inside `success`. `checkout.ts` uses a plain `Promise<string>` instead. No extra helper is needed and neither branch needs a cast:
+
+{/* docs-check: skip */}
 
 ```ts
 type PaymentError = { message: string };
@@ -90,6 +96,8 @@ Annotating both handlers with the event union lets `Either.match` infer one resu
 
 ### withTimeout
 
+{/* docs-check: skip */}
+
 ```ts
 withTimeout(800, { input, event: () => paymentTimeout.create() });
 ```
@@ -100,6 +108,8 @@ withTimeout(800, { input, event: () => paymentTimeout.create() });
 - Throws a `RangeError` for a non-finite `ms` on `VirtualClock`
 
 Equivalent without sugar:
+
+{/* docs-check: skip */}
 
 ```ts
 m.state(submitting).effect({

@@ -39,6 +39,8 @@ matches(meal, "full"); // true
 
 ## `matches(actor, pattern)`
 
+{/* docs-check: skip */}
+
 ```ts
 import type { Snapshot } from "@mantaq/core";
 import { checkout } from "./checkout";
@@ -49,6 +51,8 @@ declare function matches(actor: { snapshot(): Snapshot }, pattern: string): bool
 Dot-separated pattern match against snapshot tree.
 
 ```ts
+import { checkout } from "./checkout";
+
 matches(checkout, "basicInfo"); // true at the start
 matches(checkout, "payment"); // true once checkout reaches payment
 ```
@@ -58,6 +62,8 @@ Prefix match. Checks top-level state name first, descends through region names i
 ---
 
 ## `states(...entries)`
+
+{/* docs-check: skip */}
 
 ```ts
 function states<const T extends Array<string | { name: string; final?: boolean }>>(
@@ -71,7 +77,11 @@ function states<const T extends Array<string | { name: string; final?: boolean }
 
 Batch state creation. Entries are strings, or objects with `final: true` for a terminal state. The result is keyed by state name.
 
+{/* docs-check: separate */}
+
 ```ts
+import { events, states } from "@mantaq/sugar";
+
 const s = states("basicInfo", "payment", "submitting", { name: "success", final: true }, "error");
 s.basicInfo.name; // "basicInfo"
 s.success.isFinal; // true
@@ -80,6 +90,8 @@ s.success.isFinal; // true
 ---
 
 ## `events(...names)`
+
+{/* docs-check: skip */}
 
 ```ts
 function events<T extends string>(...names: T[]): { [K in T]: EventRef<K> };
@@ -96,6 +108,8 @@ e.submitBasicInfo.create(); // { type: "submitBasicInfo" }
 
 ## `tag(...stateRefs)`
 
+{/* docs-check: skip */}
+
 ```ts
 function tag(...stateRefs: StateRef<string, unknown>[]): Tag;
 ```
@@ -103,6 +117,9 @@ function tag(...stateRefs: StateRef<string, unknown>[]): Tag;
 Group states. `tag.has(snapshot)` returns true if any active.
 
 ```ts
+import { tag } from "@mantaq/sugar";
+import { checkout } from "./checkout";
+
 const busy = tag(s.payment, s.submitting);
 busy.has(checkout.snapshot()); // true if paying or submitting
 ```
@@ -113,10 +130,13 @@ busy.has(checkout.snapshot()); // true if paying or submitting
 
 Keyed registry of one actor type.
 
+{/* docs-check: separate */}
+
 ```ts
 import { Actor } from "@mantaq/core";
-import { events } from "@mantaq/sugar";
+import { createActorMap, events, states } from "@mantaq/sugar";
 
+const s = states("hungry", "full");
 const ship = events("ship").ship;
 // Factory: returns a fresh order actor for the key it receives.
 const createOrderWorker = (id: string) =>
@@ -155,6 +175,8 @@ map.kill("ord_1");
 
 ## `broadcast(map, event)`
 
+{/* docs-check: skip */}
+
 ```ts
 function broadcast<const T extends SendableEvent>(map: SendableMap<T>, event: T): void;
 ```
@@ -164,6 +186,8 @@ Send to all children.
 ---
 
 ## `isIn(snapshot, stateName)`
+
+{/* docs-check: skip */}
 
 ```ts
 function isIn(snapshot: Snapshot, stateName: string): boolean;
@@ -175,6 +199,8 @@ Recursive search of snapshot tree for state name.
 
 ## `activeLeaves(snapshot)`
 
+{/* docs-check: skip */}
+
 ```ts
 function activeLeaves(snapshot: Snapshot): string[];
 ```
@@ -184,6 +210,8 @@ All leaf paths as dot-separated strings.
 ---
 
 ## `actorSpec(config)`
+
+{/* docs-check: skip */}
 
 ```ts
 function actorSpec<
@@ -219,6 +247,7 @@ function actorSpec<
 Builds static actor spec. Narrows state/event arrays to literals (no `as const`), keeps context mutable. Feed to `definePart<typeof x>` and `withParts`. Below, `checkoutSpec` is a reduced spec for this page's examples; it is not the `checkout` actor in `checkout.ts`, which has more inputs and the `paymentTimeout` internal event.
 
 ```ts
+import { actorSpec } from "@mantaq/sugar";
 import type { CheckoutContext } from "./checkout";
 import {
   basicInfo,
@@ -250,6 +279,8 @@ const checkoutSpec = actorSpec({
 
 ## `definePart(fn)`
 
+{/* docs-check: skip */}
+
 ```ts
 function definePart<S extends ActorSpec = never>(fn: (m: BuilderOf<S>) => void): Fragment<S>;
 ```
@@ -257,6 +288,8 @@ function definePart<S extends ActorSpec = never>(fn: (m: BuilderOf<S>) => void):
 Wrap a slice of setup (`m.state(s).on`, `m.any().on`, `m.state(s).effect`) for its own file. Generic required: omit spec anchor and `S` defaults to `never`, so registering anything is a compile error.
 
 ```ts
+import { definePart } from "@mantaq/sugar";
+
 const basicInfoPart = definePart<typeof checkoutSpec>((m) => {
   m.state(basicInfo).on(submitBasicInfo, {
     to: [shippingAddress],
@@ -276,6 +309,8 @@ Anchor with `typeof <spec value>`. Import spec type-only in part file, refs as v
 
 ## `use(m, ...parts)`
 
+{/* docs-check: skip */}
+
 ```ts
 function use<S extends ActorSpec>(m: BuilderOf<S>, ...parts: [Fragment<S>, ...Fragment<S>[]]): void;
 ```
@@ -283,7 +318,10 @@ function use<S extends ActorSpec>(m: BuilderOf<S>, ...parts: [Fragment<S>, ...Fr
 Register one or more parts inside hand-written setup. Parts apply in the order given.
 
 ```ts
-setup: (m) => {
+import { use } from "@mantaq/sugar";
+import type { BuilderOf } from "@mantaq/sugar";
+
+setup: (m: BuilderOf<typeof checkoutSpec>) => {
   use(m, basicInfoPart);
   use(m, submittingPart);
 };
@@ -294,6 +332,8 @@ Not a React hook. Takes `Fragment`s from `definePart`. Never annotate `Part` typ
 ---
 
 ## `withParts(base, ...parts)`
+
+{/* docs-check: skip */}
 
 ```ts
 function withParts<
@@ -315,6 +355,11 @@ Every part shares the actor generics: `Part<States, ...>`. A part built against 
 `submittingPart` handles the three payment results. Its charge effect is in the [composition guide](/mantaq/sugar/composition/), where the same part is written against that guide's spec. `backPart` is defined the same way as `basicInfoPart`.
 
 ```ts
+import { withParts } from "@mantaq/sugar";
+import type { Fragment } from "@mantaq/sugar";
+
+declare const backPart: Fragment<typeof checkoutSpec>;
+
 const submittingPart = definePart<typeof checkoutSpec>((m) => {
   m.state(submitting)
     .on(paymentOk, { to: [success], handler: () => ({ state: success }) })
@@ -355,6 +400,8 @@ type InboxContext<T>;            // waiting items and free worker ids, passed to
 
 ## `createPool(options)`
 
+{/* docs-check: skip */}
+
 ```ts
 function createPool<T, const N extends string>(options: {
   name: N;
@@ -382,6 +429,8 @@ One inbox (`actor`: `allWorkersFree`, `workersBusy` or `workWaiting`) and `worke
 
 ## `onOutput(actor, handler)`
 
+{/* docs-check: skip */}
+
 ```ts
 function onOutput<C>(actor: AnyActor<C>, handler: (event: InternalEvent) => void): void;
 ```
@@ -389,6 +438,11 @@ function onOutput<C>(actor: AnyActor<C>, handler: (event: InternalEvent) => void
 Route actor emitted outputs to a handler. `regions` auto-wire child outputs to parent; `ActorMap` children do not. One call connects declared outputs to a receiver.
 
 ```ts
+import { onOutput } from "@mantaq/sugar";
+import type { AnyActor } from "@mantaq/core";
+
+declare const childActor: AnyActor;
+
 onOutput(childActor, (event) => {
   // handle emitted output
 });
@@ -397,6 +451,8 @@ onOutput(childActor, (event) => {
 ---
 
 ## `withPromise(options)`
+
+{/* docs-check: skip */}
 
 ```ts
 function withPromise<T, Emit = { type: string; payload?: unknown }>(options: {
@@ -415,6 +471,8 @@ Promise to actor events. Checks `signal.aborted`.
 ---
 
 ## `withTimeout(durationMs, { input, event })`
+
+{/* docs-check: skip */}
 
 ```ts
 function withTimeout<ActorContext, Payload = unknown, Emit extends InternalEvent = InternalEvent>(

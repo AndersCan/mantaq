@@ -37,6 +37,8 @@ meal.snapshot().path; // ["full"]
 
 ## `machine(id, { create })`
 
+{/* docs-check: skip */}
+
 ```ts
 function machine<const Id extends string, Made, Options extends object = {}>(
   id: Id,
@@ -57,6 +59,8 @@ Names a machine and builds a fresh actor per `machine.create()` call. `create` r
 ---
 
 ## `state(id)`
+
+{/* docs-check: skip */}
 
 ```ts
 function state<const T extends string>(id: T): <Payload = unknown>() => StateRef<T, Payload, false>;
@@ -82,6 +86,8 @@ const payment = state("payment")<{ cardNumber: string }>();
 ---
 
 ## `event(id)`
+
+{/* docs-check: skip */}
 
 ```ts
 function event<const T extends string>(
@@ -125,6 +131,8 @@ Read/write handle to actor context. Passed to handlers and effects.
 ---
 
 ## `Actor`
+
+{/* docs-check: skip */}
 
 ```ts
 function Actor<
@@ -188,17 +196,22 @@ function Actor<
 Type-safe registrar passed to `setup`. Targets validate against declared states, inputs, internal, and outputs. Undeclared state, event, or emit fails to compile.
 
 ```ts
-setup: (m) => {
-  m.state(basicInfo).on(submitBasicInfo, {
-    to: [payment],
-    handler: () => ({ state: payment }),
-  });
-  m.any().on(back, {
-    to: [basicInfo],
-    handler: () => ({ state: basicInfo }),
-  });
-  m.state(payment).effect({ name: "chargePayment", fn: ({ signal, emit }) => {} });
-};
+const flow = Actor({
+  inputs: [submitBasicInfo, back],
+  states: [basicInfo, payment],
+  initial: basicInfo,
+  setup: (m) => {
+    m.state(basicInfo).on(submitBasicInfo, {
+      to: [payment],
+      handler: () => ({ state: payment }),
+    });
+    m.any().on(back, {
+      to: [basicInfo],
+      handler: () => ({ state: basicInfo }),
+    });
+    m.state(payment).effect({ name: "chargePayment", fn: ({ signal, emit }) => {} });
+  },
+});
 ```
 
 | Method                                | Signature                                                                | What                    |
@@ -252,6 +265,8 @@ Deterministic. `advance(ms)` fires all due timers instantly. Aborted signal pass
 ### `Snapshot`
 
 ```ts
+import type { ErrorInfo } from "@mantaq/core";
+
 interface Snapshot<C = unknown> {
   path: string[];
   context: Readonly<C>;
@@ -325,6 +340,8 @@ type InternalEvent = { type: string; payload?: unknown };
 ### `AnyActor`
 
 ```ts
+import type { AnyStateRef, ErrorInfo, TransitionInfo } from "@mantaq/core";
+
 interface AnyActor<C = Record<string, unknown>> {
   state: AnyStateRef;
   clock?: Clock | undefined;

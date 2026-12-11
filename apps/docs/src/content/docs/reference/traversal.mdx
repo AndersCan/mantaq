@@ -13,6 +13,8 @@ Diagrams, coverage and reachability checks all need the same graph. Building it 
 
 ## How
 
+{/* docs-check: skip */}
+
 ```ts
 import { buildGraph, instrument, reachable, shortestPath } from "@mantaq/traversal";
 
@@ -31,6 +33,8 @@ The meal and eat in this example are built as on the [`@mantaq/core`](/mantaq/re
 
 ## `buildGraph(actor, options?)`
 
+{/* docs-check: skip */}
+
 ```ts
 function buildGraph<C>(
   actor: AnyActor<C>,
@@ -46,6 +50,8 @@ Builds graph from actor definition. Nodes are states, edges are transitions. Eff
 
 `internalIds` marks event types as internal. Their edges excluded from coverage. `sampleContexts` provides context values for handler evaluation.
 
+{/* docs-check: skip */}
+
 ```ts
 const graph = buildGraph(meal);
 graph.nodes.length; // states, plus the __initial__ and * nodes when present
@@ -55,6 +61,8 @@ graph.edges.length; // number of transitions
 ---
 
 ## `collectActiveStates(snapshot, { prefix, activeSet })`
+
+{/* docs-check: skip */}
 
 ```ts
 function collectActiveStates(
@@ -69,11 +77,15 @@ Recursively walks snapshot tree, adds active state node IDs to set. Used interna
 
 ## `instrument(actor)`
 
+{/* docs-check: skip */}
+
 ```ts
 function instrument<C>(actor: AnyActor<C>): InstrumentedActor<C>;
 ```
 
 Wraps actor to record every state visit, transition, and effect in a `History` instance. Returns `InstrumentedActor` with same API plus `history` property.
+
+{/* docs-check: skip */}
 
 ```ts
 const wrapped = instrument(meal);
@@ -107,6 +119,8 @@ Log of runtime entries. Query by type or get derived sets.
 
 ### `createHistory()`
 
+{/* docs-check: skip */}
+
 ```ts
 function createHistory(): History;
 ```
@@ -119,6 +133,8 @@ Returns an empty `History`. `instrument` uses it to record each wrapped actor.
 
 ### `reachable(graph, { fromId, toId })`
 
+{/* docs-check: skip */}
+
 ```ts
 function reachable(graph: ActorGraph, endpoints: { fromId: string; toId: string }): boolean;
 ```
@@ -126,6 +142,8 @@ function reachable(graph: ActorGraph, endpoints: { fromId: string; toId: string 
 BFS reachability check.
 
 ### `allPaths(graph, { fromId, toId })`
+
+{/* docs-check: skip */}
 
 ```ts
 function allPaths(graph: ActorGraph, endpoints: { fromId: string; toId: string }): string[][];
@@ -135,6 +153,8 @@ All acyclic paths between two nodes. Returns arrays of node IDs.
 
 ### `findCycles(graph)`
 
+{/* docs-check: skip */}
+
 ```ts
 function findCycles(graph: ActorGraph): string[][];
 ```
@@ -143,6 +163,8 @@ All cycles as arrays of node IDs.
 
 ### `unreachableNodes(graph, { fromId })`
 
+{/* docs-check: skip */}
+
 ```ts
 function unreachableNodes(graph: ActorGraph, options: { fromId: string }): string[];
 ```
@@ -150,6 +172,8 @@ function unreachableNodes(graph: ActorGraph, options: { fromId: string }): strin
 Node IDs not reachable from `fromId`.
 
 ### `shortestPath(graph, { fromId, toId })`
+
+{/* docs-check: skip */}
 
 ```ts
 function shortestPath(
@@ -162,6 +186,8 @@ Shortest path by edge count. `undefined` if unreachable.
 
 ### `sendableEdges(graph)`
 
+{/* docs-check: skip */}
+
 ```ts
 function sendableEdges(graph: ActorGraph): GraphEdge[];
 ```
@@ -169,6 +195,8 @@ function sendableEdges(graph: ActorGraph): GraphEdge[];
 The edges an outside sender can take: root-level, with a declared target, not internal, and not an effect self-loop.
 
 ### `coveringWalks(graph)`
+
+{/* docs-check: skip */}
 
 ```ts
 function coveringWalks(graph: ActorGraph): CoveringWalks;
@@ -181,6 +209,8 @@ Walks from the initial state that together take every sendable edge at least onc
 - `to` is the planned target. When an event declares several targets the handler picks one, so a runner compares `to` with the actual state.
 
 ### `isAnyNode(id)`
+
+{/* docs-check: skip */}
 
 ```ts
 function isAnyNode(id: string): boolean;
@@ -302,6 +332,8 @@ interface EffectRecord {
 ### `InstrumentedActor`
 
 ```ts
+import type { AnyActor, InternalEvent, Snapshot, TransitionInfo, ErrorInfo } from "@mantaq/core";
+
 interface InstrumentedActor<C> {
   history: History;
   send(event: InternalEvent): void;
@@ -333,6 +365,8 @@ interface InstrumentedActor<C> {
 ```
 
 `on` takes the event name and an options object with `fn`. The handler's arguments depend on the event: `change` gets `(snapshot, prev)`, `transition` gets `TransitionInfo`, `error` gets `ErrorInfo`, `output` gets `InternalEvent`, and `done` gets none.
+
+{/* docs-check: skip */}
 
 ```ts
 const unsubscribe = actor.on("change", {
