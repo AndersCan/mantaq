@@ -99,12 +99,13 @@ export default defineConfig({
           label: "Guides",
           items: [
             { label: "Testing", slug: "guides/actor-testing" },
-            { label: "Test Harness", slug: "guides/testing-guide" },
             { label: "Machines in an app", slug: "guides/machines-in-an-app" },
+            { label: "Test Harness", slug: "guides/testing-guide" },
             { label: "Visualizer", slug: "guides/visualizer" },
             { label: "Group states", slug: "guides/group-states" },
             { label: "Design gate", slug: "guides/design-gate" },
             { label: "Test an app without mantaq", slug: "guides/app-without-mantaq" },
+            { label: "Property-based testing", slug: "guides/property-testing" },
           ],
         },
         {

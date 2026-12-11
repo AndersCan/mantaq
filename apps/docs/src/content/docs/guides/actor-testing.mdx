@@ -9,22 +9,25 @@ Test an actor by walking its graph: send events, assert the state after each.
 
 ## Why
 
-States are nodes, transitions are edges, a test is a walk. Mantaq is deterministic: same inputs give the same trace, so a test needs no sleeps and no fake timers.
+States are nodes, transitions are edges, a test is a walk. Mantaq is deterministic: same inputs give the same trace, so a test needs no sleeps: VirtualClock stands in for real timers.
 
 ## How
 
 ```
 basicInfo → shippingAddress → payment → submitting → success (final)
-                  ↕ (back) ↕                  ↕ (back)
-                                            error
+                  ↕ (back) ↕                  ↓
+                                            error   (paymentFail, paymentTimeout)
 ```
 
-The checkout machine below has one happy path, a `back` edge and an error state; the sections walk each.
+The checkout machine below has one happy path, a `back` edge and an error state; the sections walk each. The walkthrough uses a trimmed `miniCheckoutMachine`; The full checkout is `checkout.ts`; the Test Harness guide uses it.
+
+Each Actor in the sections below keeps only the handlers its test uses.
 
 ### The machine
 
 ```ts
-import { Actor, VirtualClock, machine, state, event } from "@mantaq/core";
+import { expect } from "vitest";
+import { Actor, machine, state, event } from "@mantaq/core";
 
 type CheckoutContext = {
   basicInfo?: { email: string; name: string };
@@ -55,10 +58,10 @@ const paymentOk = event("paymentOk")<{ orderId: string }>();
 const paymentFail = event("paymentFail")<{ reason: string }>();
 const paymentTimeout = event("paymentTimeout")();
 
-const checkoutMachine = machine("checkout", {
+const miniCheckoutMachine = machine("checkout", {
   create: () => {
     const initialContext: CheckoutContext = {};
-    return Actor({
+    const actor = Actor({
       inputs: [submitBasicInfo, submitShipping, submitPayment, back],
       internal: [paymentOk, paymentFail, paymentTimeout],
       states: [basicInfo, shippingAddress, payment, submitting, success, error],
@@ -106,14 +109,17 @@ const checkoutMachine = machine("checkout", {
           });
       },
     });
+    return { actor };
   },
 });
 ```
 
+`inputs` are events the test sends with `send()`. `internal` events come from effects; a test adds them with `inject()`. `.final()` marks an end state. `snapshot()` returns `path`, the current state names, and `done`, which is true in a final state.
+
 ### Happy path
 
 ```ts
-const checkout = checkoutMachine.create();
+const { actor: checkout } = miniCheckoutMachine.create();
 expect(checkout.snapshot().path[0]).toBe("basicInfo");
 
 checkout.send(submitBasicInfo.create({ email: "a@b.com", name: "A" }));
@@ -135,9 +141,11 @@ expect(checkout.snapshot().done).toBe(true);
 
 ### Assert side effects with VirtualClock
 
-`VirtualClock.advance(ms)` is synchronous, fires timers, drains queue. No fake timers, no sleeps.
+`clock.advance(ms)` on a `VirtualClock()` is synchronous: it fires due timers and drains the queue.
 
 ```ts
+import { VirtualClock } from "@mantaq/core";
+
 const clock = VirtualClock();
 const checkout = Actor({
   inputs: [submitBasicInfo, submitShipping, submitPayment, back],
@@ -184,9 +192,11 @@ clock.advance(800);
 expect(checkout.snapshot().path[0]).toBe("error");
 ```
 
+The effect above writes the timer by hand. [Machines in an application](/mantaq/guides/machines-in-an-app/#a-delay-is-withtimeout-on-the-injected-clock) shows `withTimeout`, which replaces it.
+
 ### Assert promise effects with settled
 
-Promise effects emit in a microtask. `settled()` waits for them.
+Promise effects emit in a microtask. `settled()` waits for effects that return their promise.
 
 ```ts
 const initialContext: CheckoutContext = {};
@@ -217,7 +227,7 @@ const checkout = Actor({
       .effect({
         name: "chargeCard",
         fn: ({ signal, emit }) => {
-          Promise.resolve("ord_1").then((orderId) => {
+          return Promise.resolve("ord_1").then((orderId) => {
             if (!signal.aborted) emit(paymentOk.create({ orderId }));
           });
         },

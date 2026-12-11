@@ -28,7 +28,9 @@ runProperty(fc.integer({ min: 0, max: 10 }), (n) => n >= 0);
 
 ### Deadline-exactness invariant
 
-Machine in `submitting` schedules `paymentTimeout` after `timeoutMs`. `VirtualClock.advance(ms)` is synchronous, fires timers, drains queue.
+The checkout machine in [Testing](/mantaq/guides/actor-testing/) has six states: `basicInfo`, `shippingAddress`, `payment`, `submitting`, `success` and `error`. This invariant uses a small test actor that mirrors its deadline: in `submitting`, it schedules `paymentTimeout` after `timeoutMs`. Time moves as in [Testing](/mantaq/guides/actor-testing/#assert-side-effects-with-virtualclock).
+
+The states come from `checkout.ts`, the checkout fixture. The test imports `../checkout`, so the test file must sit one folder below `checkout.ts`.
 
 ```ts
 import { Actor, VirtualClock } from "@mantaq/core";
@@ -44,7 +46,7 @@ import {
   submitShipping,
   submitting,
   success,
-} from "./checkout";
+} from "../checkout";
 
 runProperty(
   fc.tuple(fc.integer({ min: 0, max: 1000 }), fc.integer({ min: 0, max: 1000 })),
@@ -74,14 +76,16 @@ runProperty(
 );
 ```
 
-`internal: [paymentTimeout]` marks it machine-internal so external sends cannot fake the deadline.
+`Actor` creates the test machine. `setup` registers its handlers. The `startSubmitTimeout` effect runs on entering `submitting`: `signal` is aborted on exit, `clock` (renamed `c`) is the virtual clock, and `emit` sends an event back into the actor. `c.setTimeout` schedules the callback after `timeoutMs`. In a real machine, [`withTimeout`](/mantaq/guides/machines-in-an-app/#a-delay-is-withtimeout-on-the-injected-clock) does this for you.
+
+`internal: [paymentTimeout]` marks it machine-internal. The type of `send()` rejects internal events, so typed callers cannot fake the deadline.
 
 ### Back-navigation invariant
 
-From any pre-payment step, mashing `back` never reaches a final state.
+Any mix of submits and `back` presses, up to ten steps, never ends in a final state, and no `back` press lands on `payment`.
 
 ```ts
-runProperty(fc.integer({ min: 0, max: 10 }), (presses) => {
+runProperty(fc.array(fc.constantFrom("back", "info", "shipping"), { maxLength: 10 }), (steps) => {
   const actor = Actor({
     inputs: [back, submitBasicInfo, submitShipping],
     states: [basicInfo, shippingAddress, payment, success, error],
@@ -107,17 +111,25 @@ runProperty(fc.integer({ min: 0, max: 10 }), (presses) => {
     },
   });
 
-  for (let i = 0; i < presses; i++) {
-    const current = actor.snapshot().path[0];
-    actor.send(back.create());
-    if (actor.snapshot().path[0] === "payment") return false;
-    if (current === "basicInfo" && actor.snapshot().path[0] !== "basicInfo") return false;
+  for (const step of steps) {
+    if (step === "back") actor.send(back.create());
+    else if (step === "info")
+      actor.send(submitBasicInfo.create({ email: "ana@example.com", name: "Ana Lima" }));
+    else
+      actor.send(
+        submitShipping.create({ street: "1 Main Street", city: "Lisbon", zip: "1000-001" }),
+      );
+    if (actor.snapshot().done) return false;
+    if (step === "back" && actor.snapshot().path[0] === "payment") return false;
   }
-  return actor.snapshot().done !== true;
+  return true;
 });
 ```
+
+Each step is `back`, `info` (submit basic info) or `shipping` (submit shipping address). After each step the property checks that the actor is not done and that `back` did not land on `payment`.
 
 ### Seeding and CI
 
 - Default seed is fixed. CI runs are deterministic, failures reproducible.
+- A `MANTAQ_SEED` that is not an integer makes the run random and sets `seedError`, exported from `@mantaq/pbt`.
 - Set `MANTAQ_SEED=<n>` to explore new input regions or replay a counterexample.

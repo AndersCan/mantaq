@@ -20,7 +20,7 @@ Check an app that has no mantaq in it against a state machine you wrote as its m
 
 ## Why
 
-The app's tests pass or fail on its own examples. A model walked at random finds sequences nobody wrote, and the failure comes with the shortest one.
+The app's tests pass or fail on its own examples. A model walked at random finds sequences nobody wrote, and the failure comes with a short sequence that reproduces it.
 
 ## How
 
@@ -36,7 +36,7 @@ The model of a counter app. The app has no mantaq in it.
 
 <Code code={modelSource} lang="ts" title="counter-model.ts" />
 
-The adapter is `events`, which does each model event in the app, and `state`, which reads the app back as a model state name.
+The options are `model`, `start`, `events` and `state`: `model` returns a fresh model for each walk, `start` returns a fresh app for each walk, `events` does each model event in the app, and `state` reads the app back as a model state name. Add `payloads` when an event carries data.
 `assertMatchesModel` runs 100 random walks of up to 30 events, compares both states after every event, and fails when a model edge was never taken.
 
 <Code code={testSource.replace('"vite-plus/test"', '"vitest"')} lang="ts" title="counter.test.ts" />
@@ -48,25 +48,64 @@ npx vitest run
 
 ### When the app and the model disagree
 
-Change `count < max` to `count <= max` in `counter.ts` and run again. The test fails with the shortest sequence it found:
+Change `count < max` to `count <= max` in `counter.ts` and run again. The test fails with a short sequence that reproduces it:
 
 <Code code={failure} lang="text" />
 
+Each row after `(start)` is one event, with the state the model and the app are in afterwards. "model did not handle it" means the model has no edge for that event in that state. `<- differs` marks where the two disagree. `(start)` is the state before any event.
+
 ### Events with data
 
-An event with data needs sample payloads; walks pick among them.
+An event with data needs sample payloads; walks pick among them. The sign-up model in the web-page section below has one: `typeEmail` takes `{ email }`. Pass the samples as `payloads` in the `assertMatchesModel` options:
 
 ```ts
-payloads: { setCount: [{ count: 0 }, { count: 3 }] },
+import { assertMatchesModel } from "@mantaq/test";
+
+declare const model: any;
+declare const start: any;
+declare const events: any;
+declare const state: any;
+
+assertMatchesModel({
+  model,
+  start,
+  events,
+  state,
+  payloads: {
+    typeEmail: [{ email: "ada@example" }, { email: "ada@example.com" }],
+    typePassword: [{ password: "correct horse" }, { password: "short" }],
+  },
+});
 ```
 
 ### Async apps
 
 Adapters may return promises. Write an async result the app waits for as a model event: the adapter makes it happen, then awaits the app. Pass a timeout to `test` for slow apps.
 
+For a model with states `saving` and `saved`, where `save` moves to `saving` and `saveFinished` moves to `saved`. The app exposes a `saved` promise that resolves when its save ends, and `backend` is your API client:
+
 ```ts
-save: (app) => { app.save(); },
-saveFinished: async (app) => { backend.finish(); await app.saving; },
+import { assertMatchesModel } from "@mantaq/test";
+
+// Your model, your app and your API client. The app's `saved` promise resolves when its save ends.
+declare const savingModel: any;
+declare const backend: { finish(): void };
+declare function createApp(): { save(): void; saved: Promise<void>; state(): string };
+
+assertMatchesModel({
+  model: () => savingModel,
+  start: () => createApp(),
+  events: {
+    save: (app) => {
+      app.save();
+    },
+    saveFinished: async (app) => {
+      backend.finish();
+      await app.saved;
+    },
+  },
+  state: (app) => app.state(),
+});
 ```
 
 ### Test a web page
@@ -81,13 +120,15 @@ npx playwright install chromium
 npx skills add AndersCan/mantaq -y
 ```
 
+This installs the mantaq skill, which tells the agent how to write machines and `assertMatchesModel` checks.
+
 Then paste this to your agent:
 
 <Code code={ask} lang="text" title="The ask" wrap />
 
-The agent writes `signup-model.ts` and `signup.spec.ts` (the adapter may be a third file), and `npx playwright test` prints `1 passed`. That means 100 walks of up to 30 actions, with the page and the model compared after each, and every arrow in the model taken. A model with one or two states proves little.
+The agent writes `signup-model.ts` and `signup.spec.ts` (the adapter may be a third file), and `npx playwright test` reports every test passing. That means 100 walks of up to 30 actions, with the page and the model compared after each, and every arrow in the model taken. A model with one or two states proves little.
 
-Now break the email check: in `index.html` change `!EMAIL.test(email)` to `!email.includes("@")` and run again. The test fails with the shortest actions that reach it. With our model of the form it prints:
+Now break the email check: in `index.html` change `!EMAIL.test(email)` to `!email.includes("@")` and run again. The test fails with a short list of actions that reaches it. With our model of the form it prints:
 
 <Code code={signupFailure} lang="text" />
 
@@ -95,7 +136,7 @@ Read the rows as what a person did: typed `ada@example`, pressed Sign up. The pa
 
 ### Hand the model to whoever builds it
 
-`machineBrief` turns the model into Markdown that lists every state, the events it takes, where each goes and when, and what it ignores.
+`inspectFile` reads the model file and returns its machines. `machineBrief` turns the model into Markdown that lists every state, the events it takes, where each goes and when, and what it ignores.
 
 <Code
   code={briefTestSource.replace('"vite-plus/test"', '"vitest"')}
