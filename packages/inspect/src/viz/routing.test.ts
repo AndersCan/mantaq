@@ -10,7 +10,7 @@ import { describe, expect, test } from "vite-plus/test";
 describe("routingWarnings", () => {
   test("flags an onAny handler that picks its target from actor state", () => {
     const machine = annotateMachine(
-      toVizMachine({ id: "routing", actor: stateRouting.create({ clock: VirtualClock() }) }),
+      toVizMachine({ id: "routing", actor: stateRouting.create({ clock: VirtualClock() }).actor }),
       {
         file: join(EXAMPLE_ROOT, "packages/inspect/src/fixtures/state-routing.ts"),
         root: EXAMPLE_ROOT,
@@ -32,7 +32,7 @@ describe("routingWarnings", () => {
   test("without AST explanations there is nothing to warn about", () => {
     const machine = toVizMachine({
       id: "routing",
-      actor: stateRouting.create({ clock: VirtualClock() }),
+      actor: stateRouting.create({ clock: VirtualClock() }).actor,
     });
     expect(routingWarnings(machine)).toEqual([]);
   });

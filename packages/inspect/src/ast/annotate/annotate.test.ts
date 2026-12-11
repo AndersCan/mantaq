@@ -26,7 +26,7 @@ function analyzed(explanation: VizExplanation | null | undefined) {
 }
 
 describe("AST: conditional handler (credit)", () => {
-  const machine = annotated("credit", credit.create({ clock: VirtualClock() }));
+  const machine = annotated("credit", credit.create({ clock: VirtualClock() }).actor);
   const apply = machine.edges.find((edge) => edge.event === "apply");
 
   test("the graph has every declared branch; the AST explains all three", () => {
@@ -59,7 +59,7 @@ describe("AST: conditional handler (credit)", () => {
       location: {
         file: "packages/inspect/src/fixtures/credit.ts",
         line: expect.any(Number),
-        column: 12,
+        column: 14,
       },
       registration: "on",
       payloadReads: ["amount", "score"],
@@ -95,8 +95,8 @@ describe("AST: conditional handler (credit)", () => {
       status: "not_analyzed",
       location: expect.objectContaining({
         file: "packages/inspect/src/fixtures/credit.ts",
-        line: 56,
-        column: 27,
+        line: 57,
+        column: 29,
       }),
       reason: "handler `resetHandler` is a reference, not an inline function",
       snippet: "resetHandler",
@@ -106,7 +106,10 @@ describe("AST: conditional handler (credit)", () => {
 
 describe("AST: examples", () => {
   test("onAny handler reading live actor state is flagged, explained on the any-state edges", () => {
-    const machine = annotated("state-routing", stateRouting.create({ clock: VirtualClock() }));
+    const machine = annotated(
+      "state-routing",
+      stateRouting.create({ clock: VirtualClock() }).actor,
+    );
     const back = machine.edges.filter((edge) => edge.event === "back");
     expect(back.map((edge) => edge.from)).toEqual(["*", "*"]);
     for (const edge of back) {
@@ -123,7 +126,7 @@ describe("AST: examples", () => {
   });
 
   test("checkout back: per-state handlers read no actor state", () => {
-    const machine = annotated("checkout", checkout.create({ clock: VirtualClock() }));
+    const machine = annotated("checkout", checkout.create({ clock: VirtualClock() }).actor);
     const back = machine.edges.filter((edge) => edge.event === "back");
     expect(back.length).toBe(3);
     for (const edge of back) {
@@ -133,7 +136,7 @@ describe("AST: examples", () => {
   });
 
   test("saga: specific `on` wins over onAny; payload paths are dotted", () => {
-    const machine = annotated("saga", sagaMachine.create({ clock: VirtualClock() }));
+    const machine = annotated("saga", sagaMachine.create({ clock: VirtualClock() }).actor);
     const reserved = machine.edges.find((edge) => edge.event === "INVENTORY_RESERVED");
     expect(analyzed(reserved?.explanation)?.payloadReads).toEqual(["result.reservationId"]);
     expect(analyzed(reserved?.explanation)?.registration).toBe("on");
@@ -157,7 +160,7 @@ describe("AST: examples", () => {
 });
 
 describe("AST: JSDoc becomes doc", () => {
-  const machine = annotated("documented", documented.create({ clock: VirtualClock() }));
+  const machine = annotated("documented", documented.create({ clock: VirtualClock() }).actor);
 
   test("documented state, event and handler carry their text", () => {
     expect(machine.states.find((state) => state.id === "waiting")?.doc).toBe(

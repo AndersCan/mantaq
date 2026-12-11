@@ -79,7 +79,7 @@ test("a send whose handler threw is the last step", () => {
   const { lines } = boardLines(
     "threw",
     `test("throws", () => {
-  const actor = make.create();
+  const { actor } = make.create();
   actor.send({ type: "pick", payload: { side: "b" } });
   expect(actor.state.name).toBe("picked");
 });`,
@@ -94,13 +94,13 @@ test("a payload that is not JSON prints that the board cannot show it, a passing
   const { lines } = boardLines(
     "not-shown",
     `test("bigint", () => {
-  const actor = make.create();
+  const { actor } = make.create();
   actor.send({ type: "ping" });
   actor.send({ type: "loop", payload: { n: 10n } } as never);
   expect(1).toBe(2);
 });
 test("fine", () => {
-  make.create().send({ type: "ping" });
+  make.create().actor.send({ type: "ping" });
 });`,
     WALK,
   );
@@ -111,7 +111,7 @@ test("a send whose effect threw is the last step", () => {
   const { lines } = boardLines(
     "effect",
     `test("effect", () => {
-  const actor = make.create();
+  const { actor } = make.create();
   actor.send({ type: "ping" });
   actor.send({ type: "boom" });
   expect(actor.state.name).toBe("hot");
@@ -143,7 +143,7 @@ test("a clock advance is a step, before or after an event", () => {
     "advance",
     `test("early", () => {
   const clock = VirtualClock();
-  const actor = make.create({ clock });
+  const { actor } = make.create({ clock });
   clock.advance(100);
   actor.send({ type: "start" });
   expect(actor.state.name).toBe("idle");
@@ -155,7 +155,7 @@ test("a clock advance is a step, before or after an event", () => {
     "late",
     `test("late", () => {
   const clock = VirtualClock();
-  const actor = make.create({ clock });
+  const { actor } = make.create({ clock });
   actor.send({ type: "start" });
   clock.advance(800);
   expect(actor.state.name).toBe("waiting");
@@ -171,7 +171,7 @@ test("a walk the board cannot replay on the factory's defaults is not shown", ()
   const ends = boardLines(
     "ends-elsewhere",
     `test("locked", () => {
-  const actor = make.create({ clock: VirtualClock(), locked: true });
+  const { actor } = make.create({ clock: VirtualClock(), locked: true });
   actor.send({ type: "pushDoor" });
   expect(actor.state.name).toBe("openedDoor");
 });`,
@@ -181,7 +181,7 @@ test("a walk the board cannot replay on the factory's defaults is not shown", ()
   const throws = boardLines(
     "factory-throws",
     `test("opens", () => {
-  const actor = make.create({ need: "fuel" });
+  const { actor } = make.create({ need: "fuel" });
   actor.send({ type: "ping" });
   expect(actor.state.name).toBe("idle");
 });`,

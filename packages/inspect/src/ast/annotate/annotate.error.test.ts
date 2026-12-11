@@ -14,7 +14,7 @@ const FIXTURES = join(EXAMPLE_ROOT, "packages/inspect/src/fixtures");
 describe("AST never fails the run", () => {
   test("missing source: handler edges become not_analyzed with the reason", () => {
     const machine = annotateMachine(
-      toVizMachine({ id: "credit", actor: credit.create({ clock: VirtualClock() }) }),
+      toVizMachine({ id: "credit", actor: credit.create({ clock: VirtualClock() }).actor }),
       {
         file: join(FIXTURES, "does-not-exist.ts"),
         root: EXAMPLE_ROOT,
@@ -34,7 +34,7 @@ describe("AST never fails the run", () => {
 
   test("returns inside a switch: not analyzed, with snippet, never guessed", () => {
     const machine = annotateMachine(
-      toVizMachine({ id: "switchy", actor: switchy.create({ clock: VirtualClock() }) }),
+      toVizMachine({ id: "switchy", actor: switchy.create({ clock: VirtualClock() }).actor }),
       {
         file: join(FIXTURES, "switchy.ts"),
         root: EXAMPLE_ROOT,
@@ -49,7 +49,7 @@ describe("AST never fails the run", () => {
 
   test("source without a matching registration: not_analyzed names the pair", () => {
     const machine = annotateMachine(
-      toVizMachine({ id: "credit", actor: credit.create({ clock: VirtualClock() }) }),
+      toVizMachine({ id: "credit", actor: credit.create({ clock: VirtualClock() }).actor }),
       {
         file: join(FIXTURES, "switchy.ts"),
         root: EXAMPLE_ROOT,

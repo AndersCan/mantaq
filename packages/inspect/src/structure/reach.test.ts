@@ -44,11 +44,11 @@ function createTwoActor(clock: Clock) {
 }
 
 const target = {
-  machine: asMachine("flow", { create: ({ clock }) => createActor(clock) }),
+  machine: asMachine("flow", { create: ({ clock }) => ({ actor: createActor(clock) }) }),
   fuzz: { iterations: 300 },
 };
 const structureOnly = {
-  machine: asMachine("flow", { create: ({ clock }) => createActor(clock) }),
+  machine: asMachine("flow", { create: ({ clock }) => ({ actor: createActor(clock) }) }),
   fuzz: false as const,
 };
 const goOnly = [{ name: "go", steps: [{ kind: "event" as const, event: "go", payload: null }] }];
@@ -80,7 +80,7 @@ const lockPayloads = { lockSet: [{ lockOn: true }, { lockOn: false }] };
 describe("a check whose events were fuzzed without a payload", () => {
   test("a state only an empty payload reaches is the refusal, not a pass", () => {
     const create = asMachine("lock", {
-      create: ({ clock }) => createLockActor(clock, (flag) => flag === false),
+      create: ({ clock }) => ({ actor: createLockActor(clock, (flag) => flag === false) }),
     });
     expect(() => expectAllStatesReached({ machine: create })).toThrow(refusal);
     expect(() => expectAllStatesReached({ machine: create, payloads: lockPayloads })).not.toThrow();
@@ -88,7 +88,7 @@ describe("a check whose events were fuzzed without a payload", () => {
 
   test("a miss follows the refusal after a blank line", () => {
     const create = asMachine("lock", {
-      create: ({ clock }) => createLockActor(clock, (flag) => flag === true),
+      create: ({ clock }) => ({ actor: createLockActor(clock, (flag) => flag === true) }),
     });
     expect(() => expectAllStatesReached({ machine: create })).toThrow(
       new RegExp(
@@ -100,7 +100,7 @@ describe("a check whose events were fuzzed without a payload", () => {
 
   test("expectReached stops the same way", () => {
     const create = asMachine("lock", {
-      create: ({ clock }) => createLockActor(clock, (flag) => flag === false),
+      create: ({ clock }) => ({ actor: createLockActor(clock, (flag) => flag === false) }),
     });
     expect(() => expectReached({ machine: create }, { states: ["on"] })).toThrow(refusal);
   });
@@ -108,7 +108,7 @@ describe("a check whose events were fuzzed without a payload", () => {
   test("names every event, in event order, when there are several", () => {
     expect(() =>
       expectAllStatesReached({
-        machine: asMachine("two", { create: ({ clock }) => createTwoActor(clock) }),
+        machine: asMachine("two", { create: ({ clock }) => ({ actor: createTwoActor(clock) }) }),
       }),
     ).toThrow(
       "two: fuzzing had no payload for 2 events the machine reads, so this check proves nothing yet:\n  - a: read x, z\n  - b: read y\nPass `source` (payloads from the event types) or `payloads: { a: [...], b: [...] }` with a real payload for each case.",

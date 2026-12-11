@@ -25,7 +25,7 @@ async function machinesOf(file: string, module: Record<string, unknown>) {
 }
 
 function annotated(): VizMachine {
-  const actor = timeouts.create({ clock: VirtualClock() });
+  const { actor } = timeouts.create({ clock: VirtualClock() });
   return annotateMachine(toVizMachine({ id: "effect-timeouts", actor }), {
     file: join(FIXTURES, "effect-timeouts.ts"),
     root: EXAMPLE_ROOT,
@@ -141,7 +141,7 @@ describe("effect timeouts across machines and documents", () => {
   });
 
   test("toViz without a source gives no timeouts key", () => {
-    const actor = values.deadline.create({ clock: VirtualClock() });
+    const { actor } = values.deadline.create({ clock: VirtualClock() });
     const machine = toViz([{ id: "deadline", actor }]).machines[0];
     const effect = machine?.states.find((s) => s.id === "waiting")?.effects[0];
     expect(effect).toEqual({ name: "deadline", sends: ["expired"] });

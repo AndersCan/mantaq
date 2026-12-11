@@ -36,9 +36,9 @@ function create() {
     },
   });
   return {
-    actor: checkout.create({ clock }),
+    actor: checkout.create({ clock }).actor,
     clock,
-    made: { actor: checkout.create({ clock }), timer },
+    made: { actor: checkout.create({ clock }).actor, timer },
   };
 }
 
@@ -97,7 +97,11 @@ test("replaying a recorded run disposes the returned machine", () => {
   clocks.length = 0;
   normalizeRun(
     { id: "x", create },
-    { name: "r", steps: [startTimer], end: checkout.create({ clock: VirtualClock() }).state.name },
+    {
+      name: "r",
+      steps: [startTimer],
+      end: checkout.create({ clock: VirtualClock() }).actor.state.name,
+    },
   );
   expect(pending()).toEqual([0]);
 });

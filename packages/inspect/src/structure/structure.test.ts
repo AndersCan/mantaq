@@ -11,7 +11,7 @@ import { describe, expect, test } from "vite-plus/test";
 describe("toViz structure", () => {
   test("checkout: states, initial and final flags", () => {
     const doc = toViz([
-      { id: "checkout", actor: checkoutMachine.create({ clock: VirtualClock() }) },
+      { id: "checkout", actor: checkoutMachine.create({ clock: VirtualClock() }).actor },
     ]);
     const machine = doc.machines[0];
     expect(machine?.initial).toBe("basicInfo");
@@ -29,7 +29,7 @@ describe("toViz structure", () => {
 
   test("checkout: internal events flagged, effect edge present", () => {
     const machine = toViz([
-      { id: "checkout", actor: checkoutMachine.create({ clock: VirtualClock() }) },
+      { id: "checkout", actor: checkoutMachine.create({ clock: VirtualClock() }).actor },
     ]).machines[0];
     expect(machine?.events.find((e) => e.id === "paymentOk")?.internal).toBe(true);
     expect(machine?.events.find((e) => e.id === "back")?.internal).toBe(false);
@@ -39,7 +39,7 @@ describe("toViz structure", () => {
 
   test("per-state handlers give exact source/target pairs", () => {
     const machine = toViz([
-      { id: "checkout", actor: checkoutMachine.create({ clock: VirtualClock() }) },
+      { id: "checkout", actor: checkoutMachine.create({ clock: VirtualClock() }).actor },
     ]).machines[0];
     const back = machine?.edges.filter((e) => e.event === "back").map((e) => `${e.from}->${e.to}`);
     expect(back?.sort()).toEqual([
@@ -50,7 +50,7 @@ describe("toViz structure", () => {
   });
 
   test("onAny edges leave the any-state source once per declared target", () => {
-    const machine = toViz([{ id: "saga", actor: saga.create({ clock: VirtualClock() }) }])
+    const machine = toViz([{ id: "saga", actor: saga.create({ clock: VirtualClock() }).actor }])
       .machines[0];
     const cancel = machine?.edges.filter((e) => e.event === "CANCEL") ?? [];
     expect(cancel.map((e) => `${e.from}->${e.to}`).sort()).toEqual([
@@ -61,8 +61,9 @@ describe("toViz structure", () => {
   });
 
   test("payload-dependent branch shows every declared target, not only the probed one", () => {
-    const machine = toViz([{ id: "cond", actor: conditional.create({ clock: VirtualClock() }) }])
-      .machines[0];
+    const machine = toViz([
+      { id: "cond", actor: conditional.create({ clock: VirtualClock() }).actor },
+    ]).machines[0];
     const targets = machine?.edges.filter((e) => e.event === "review").map((e) => e.to);
     expect(targets).toEqual(["approved", "rejected"]);
     expect(machine?.edges.find((e) => e.event === "review")?.explanation).toBeNull();
@@ -70,7 +71,7 @@ describe("toViz structure", () => {
 
   test("no history means null coverage and null payload types", () => {
     const machine = toViz([
-      { id: "checkout", actor: checkoutMachine.create({ clock: VirtualClock() }) },
+      { id: "checkout", actor: checkoutMachine.create({ clock: VirtualClock() }).actor },
     ]).machines[0];
     expect(machine?.states.every((s) => s.coverage === null)).toBe(true);
     expect(machine?.edges.every((e) => e.coverage === null)).toBe(true);
@@ -81,36 +82,36 @@ describe("toViz structure", () => {
 describe("determinism", () => {
   test("same machine serializes to byte-identical JSON", () => {
     const first = serializeViz(
-      toViz([{ id: "checkout", actor: checkoutMachine.create({ clock: VirtualClock() }) }]),
+      toViz([{ id: "checkout", actor: checkoutMachine.create({ clock: VirtualClock() }).actor }]),
     );
     const second = serializeViz(
-      toViz([{ id: "checkout", actor: checkoutMachine.create({ clock: VirtualClock() }) }]),
+      toViz([{ id: "checkout", actor: checkoutMachine.create({ clock: VirtualClock() }).actor }]),
     );
     expect(first).toBe(second);
   });
 
   test("input order does not change output", () => {
-    const a = { id: "a", actor: checkoutMachine.create({ clock: VirtualClock() }) };
-    const b = { id: "b", actor: conditional.create({ clock: VirtualClock() }) };
+    const a = { id: "a", actor: checkoutMachine.create({ clock: VirtualClock() }).actor };
+    const b = { id: "b", actor: conditional.create({ clock: VirtualClock() }).actor };
     expect(serializeViz(toViz([a, b]))).toBe(serializeViz(toViz([b, a])));
   });
 
   test("auth snapshot", () => {
     expect(
-      serializeViz(toViz([{ id: "auth", actor: auth.create({ clock: VirtualClock() }) }])),
+      serializeViz(toViz([{ id: "auth", actor: auth.create({ clock: VirtualClock() }).actor }])),
     ).toMatchSnapshot();
   });
 
   test("saga snapshot", () => {
     expect(
-      serializeViz(toViz([{ id: "saga", actor: saga.create({ clock: VirtualClock() }) }])),
+      serializeViz(toViz([{ id: "saga", actor: saga.create({ clock: VirtualClock() }).actor }])),
     ).toMatchSnapshot();
   });
 
   test("checkout snapshot", () => {
     expect(
       serializeViz(
-        toViz([{ id: "checkout", actor: checkoutMachine.create({ clock: VirtualClock() }) }]),
+        toViz([{ id: "checkout", actor: checkoutMachine.create({ clock: VirtualClock() }).actor }]),
       ),
     ).toMatchSnapshot();
   });

@@ -17,7 +17,7 @@ describe("analyzeModule: machine exports", () => {
       {
         name: "door",
         id: "door",
-        unwrap: "self",
+        unwrap: "actor",
         context: null,
         partContext: {},
         samples: { open: expect.any(Array) },

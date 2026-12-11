@@ -32,7 +32,7 @@ function create() {
         .on(expired, { to: [timedOut], handler: () => ({ state: timedOut }) });
     },
   });
-  const actor = checkout.create({ clock });
+  const actor = checkout.create({ clock }).actor;
   return { actor, clock, made: { actor, timer } };
 }
 
@@ -86,7 +86,7 @@ test("an input the returned machine declares but never handles is still an event
   const result = inspect({
     machine: asMachine("m", {
       create: ({ clock }) => ({
-        actor: checkout.create({ clock }),
+        actor: checkout.create({ clock }).actor,
         part: Actor({
           inputs: [ping],
           states: [quiet],

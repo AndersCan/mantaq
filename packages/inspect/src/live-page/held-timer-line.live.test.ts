@@ -24,7 +24,7 @@ test("a held effect on the live page names its answer and the length the source 
     targets: {
       deadline: () => {
         const clock = VirtualClock();
-        return { actor: deadline.create({ clock }), clock };
+        return { actor: deadline.create({ clock }).actor, clock };
       },
     },
   });

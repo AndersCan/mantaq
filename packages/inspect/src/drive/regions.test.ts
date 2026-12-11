@@ -15,7 +15,7 @@ const target: FuzzTarget = {
   id: "uploadRegions",
   create: () => {
     const clock = VirtualClock();
-    return { actor: uploadRegions.create({ clock }), clock };
+    return { actor: uploadRegions.create({ clock }).actor, clock };
   },
 };
 
@@ -153,7 +153,7 @@ describe("nested regions", () => {
     id: "nested",
     create: () => {
       const clock = VirtualClock();
-      return { actor: nestedRegions.create({ clock, ran }), clock };
+      return { actor: nestedRegions.create({ clock, ran }).actor, clock };
     },
   };
   const toWorker = {

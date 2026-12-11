@@ -92,6 +92,14 @@ function isCoreActor(type: ts.Type): boolean {
   );
 }
 
+/** The call returns a core actor, or an object (a machine's `create` result) whose `actor` is one. */
+function makesActor(checker: ts.TypeChecker, call: ts.CallExpression): boolean {
+  const result = checker.getTypeAtLocation(call);
+  if (isCoreActor(result)) return true;
+  const made = result.getProperty("actor");
+  return made !== undefined && isCoreActor(checker.getTypeOfSymbolAtLocation(made, call));
+}
+
 /**
  * Files the root's `create` bodies run: where each called function is declared,
  * and where the object a method such as `syncMachine.create()` is called on is
@@ -102,8 +110,8 @@ function calledFiles(checker: ts.TypeChecker, root: ts.SourceFile): Set<string> 
   const visit = (node: ts.Node, inCreate: boolean): void => {
     if (inCreate && ts.isCallExpression(node)) {
       const declaration = checker.getResolvedSignature(node)?.declaration;
-      // Only a helper that returns an actor ranks its file; a label or options object does not.
-      const actor = isCoreActor(checker.getTypeAtLocation(node));
+      // Only a helper that returns an actor, or a machine's `{ actor }`, ranks its file; a label does not.
+      const actor = makesActor(checker, node);
       if (declaration !== undefined && actor) files.add(declaration.getSourceFile().fileName);
       const callee = node.expression;
       const receivers =
