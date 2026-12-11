@@ -374,16 +374,16 @@ function annotateStates(states: ReadonlyArray<VizState>, notes: StateNotes): Viz
   });
 }
 
+/** What `annotateWith` reads besides the machine. */
+interface AnnotateContext {
+  analysis: Either<string, SourceDocs>;
+  source: AnalysisSource;
+  /** Receives a message for each `@group` tag that is not drawn, and why. */
+  warn?: (message: string) => void;
+}
+
 /** `annotateMachine` with the analysis already done (one program for many machines). */
-export function annotateWith(
-  machine: VizMachine,
-  context: {
-    analysis: Either<string, SourceDocs>;
-    source: AnalysisSource;
-    /** Receives a message for each `@group` tag that is not drawn, and why. */
-    warn?: (message: string) => void;
-  },
-): VizMachine {
+export function annotateWith(machine: VizMachine, context: AnnotateContext): VizMachine {
   const { analysis, source, warn } = context;
   const file = source.file.slice(source.root.length).replace(/^[\\/]/, "");
   const suppliers = new Set<FileDocs>();

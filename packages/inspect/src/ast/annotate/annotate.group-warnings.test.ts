@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vite-plus/test";
-import { scopeOf } from "@mantaq/viz";
 import type { VizMachine, VizState } from "@mantaq/viz";
 import { annotateWith } from "./annotate.ts";
 import { Either } from "@mantaq/utils";
+import { scopeOf } from "@mantaq/viz";
 import type { SourceDocs } from "./annotate.ts";
 
 const SOURCE = { file: "/shop/src/checkout.ts", root: "/shop" };

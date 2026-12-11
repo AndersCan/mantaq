@@ -205,19 +205,19 @@ interface InspectWithOptions {
   runs?: ReadonlyArray<VizRun>;
 }
 
-/** The annotator, and the messages about `@group` tags it refused (each once, however often it runs). */
+/** What `annotator` reads: the analysis, and where the message about a refused `@group` tag goes. */
+interface AnnotatorOptions extends InspectWithOptions {
+  warn: (message: string) => void;
+}
+
 function annotator(
   target: InspectTarget,
-  options: InspectWithOptions,
-): { annotate: (machine: VizMachine) => VizMachine; refused: Set<string> } {
+  options: AnnotatorOptions,
+): (machine: VizMachine) => VizMachine {
   const { source } = target;
-  const { analysis } = options;
-  const refused = new Set<string>();
-  if (analysis === undefined || source === undefined) {
-    return { annotate: (machine) => machine, refused };
-  }
-  const warn = (message: string) => refused.add(message);
-  return { annotate: (machine) => annotateWith(machine, { analysis, source, warn }), refused };
+  const { analysis, warn } = options;
+  if (analysis === undefined || source === undefined) return (machine) => machine;
+  return (machine) => annotateWith(machine, { analysis, source, warn });
 }
 
 /** Fuzz and test coverage on top of the structure, as far as the target allows. */
@@ -284,7 +284,9 @@ function fuzzRun(
 
 function inspectWith(target: InspectTarget, options: InspectWithOptions = {}): Inspected {
   const { analysis } = options;
-  const { annotate, refused } = annotator(target, options);
+  // A Set: the structure and the driven machine are both annotated, and each refusal is said once.
+  const refused = new Set<string>();
+  const annotate = annotator(target, { ...options, warn: (message) => refused.add(message) });
   const inferred = {
     ...options.fromTypes,
     ...Either.getRight(analysis ?? Either.left("none"))?.payloads,
