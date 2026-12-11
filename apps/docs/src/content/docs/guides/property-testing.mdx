@@ -131,5 +131,5 @@ Each step is `back`, `info` (submit basic info) or `shipping` (submit shipping a
 ### Seeding and CI
 
 - Default seed is fixed. CI runs are deterministic, failures reproducible.
-- A `MANTAQ_SEED` that is not an integer makes the run random and sets `seedError`, exported from `@mantaq/pbt`.
+- A `MANTAQ_SEED` that is not an integer stops the run: importing `@mantaq/pbt` throws `MANTAQ_SEED must be an integer, got "<value>"`.
 - Set `MANTAQ_SEED=<n>` to explore new input regions or replay a counterexample.
