@@ -1,5 +1,5 @@
 import type { CoverageReport } from "./types.ts";
-import type { ActorGraph, History } from "@mantaq/traversal";
+import type { ActorGraph, History, TransitionRecord } from "@mantaq/traversal";
 import { INITIAL_NODE_ID, isAnyNode } from "@mantaq/traversal";
 
 export function computeCoverage(graph: ActorGraph, tracked: { history: History }): CoverageReport {
@@ -8,13 +8,11 @@ export function computeCoverage(graph: ActorGraph, tracked: { history: History }
   const effects = tracked.history.effects();
 
   const firedRecords = tracked.history.transitions();
-  const isFired = (edge: { source: string; label: string }) =>
-    isAnyNode(edge.source)
-      ? firedRecords.some(
-          (record) =>
-            record.event === edge.label && isInAnyScope(record.from, { anyNodeId: edge.source }),
-        )
+  function isFired(edge: GraphEdgeRef): boolean {
+    return isAnyNode(edge.source)
+      ? isAnyEdgeFired(edge, { records: firedRecords })
       : firedTransitions.has(`${edge.source}:${edge.label}`);
+  }
 
   const graphNodes = graph.nodes.filter(
     (node) => node.id !== INITIAL_NODE_ID && !isAnyNode(node.id),
@@ -69,12 +67,32 @@ export function computeCoverage(graph: ActorGraph, tracked: { history: History }
   };
 }
 
-export interface IsInAnyScopeOptions {
+interface GraphEdgeRef {
+  source: string;
+  target: string;
+  label: string;
+}
+
+export interface IsAnyEdgeFiredOptions {
+  records: TransitionRecord[];
+}
+
+/** True when a recorded transition covers the any-edge: same event, same scope, and it went to the edge's target. */
+export function isAnyEdgeFired(edge: GraphEdgeRef, options: IsAnyEdgeFiredOptions): boolean {
+  return options.records.some(
+    (record) =>
+      record.event === edge.label &&
+      record.to === edge.target &&
+      isInAnyScope(record.from, { anyNodeId: edge.source }),
+  );
+}
+
+interface IsInAnyScopeOptions {
   anyNodeId: string;
 }
 
 /** True when a transition fired from `from` counts for the any-state node `anyNodeId` (a state of the same scope). */
-export function isInAnyScope(from: string, options: IsInAnyScopeOptions): boolean {
+function isInAnyScope(from: string, options: IsInAnyScopeOptions): boolean {
   const prefix = options.anyNodeId.slice(0, -1);
   return from.startsWith(prefix) && !from.slice(prefix.length).includes(".");
 }

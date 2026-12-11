@@ -1,7 +1,7 @@
 import type { AnyActor } from "@mantaq/core";
 import type { ActorGraph, History } from "@mantaq/traversal";
 import { INITIAL_NODE_ID, isAnyNode } from "@mantaq/traversal";
-import { isInAnyScope } from "./coverage.ts";
+import { isAnyEdgeFired } from "./coverage.ts";
 
 /**
  * Assertion-style precondition. A violated assertion is a programmer bug in
@@ -43,10 +43,7 @@ export function assertAllTransitionsVisited(
   );
   const missing = edges.filter((edge) =>
     isAnyNode(edge.source)
-      ? !records.some(
-          (record) =>
-            record.event === edge.label && isInAnyScope(record.from, { anyNodeId: edge.source }),
-        )
+      ? !isAnyEdgeFired(edge, { records })
       : !fired.has(`${edge.source}:${edge.label}`),
   );
   isFailed({
