@@ -26,23 +26,26 @@ Calls to a payment API or a timer do not belong in a transition handler. An effe
 }
 ```
 
+`state` is the state being entered, with its `name` and `payload`. See [Timers](/mantaq/getting-started/timers/) for `clock`.
+
 ### Rules
 
 - Run on every entry, initial state included (`event.type` is `"__init"`)
-- Terminal states run entry effects too
-- Never throw: catch and emit an internal error event
+- Final states run entry effects too (see [Final states](/mantaq/getting-started/final-states/))
+- Do not throw. A throw stops the rest of the state's effects and ends in `__error` (see [Error Handling](/mantaq/core-concepts/error-handling/)). Return a promise so a rejection also ends in `__error`, or catch it and emit a declared event to recover. A promise that is not returned and has no rejection handler is not observed by the actor; its rejection becomes a plain unhandled promise rejection.
 
 ### Auto-abort
 
-`signal` fires when the actor leaves the state; `emit` after that does nothing. Examples: [checkout machine](https://github.com/anderscan/mantaq/blob/main/apps/docs/src/content/docs/checkout.ts).
+`signal` fires when the actor leaves the state; `emit` after that does nothing. `name` is the label the diagram shows. This effect is named `chargeCard` because it calls `chargeCard` from [checkout.ts](https://github.com/anderscan/mantaq/blob/main/apps/docs/src/content/docs/checkout.ts), the provider call. It enters `submitting`, and reports `paymentOk` or `paymentFail`, both declared in that file.
 
 ```ts
 m.state(submitting).effect({
   name: "chargeCard",
-  fn: ({ signal, emit, context }) => {
-    const cardNumber = context.get().paymentInfo?.cardNumber ?? "";
-    chargeCard(cardNumber).then((orderId) => {
-      if (!signal.aborted) emit(paymentOk.create({ orderId }));
+  fn: ({ emit, context }) => {
+    // submitPayment saves paymentInfo before submitting is entered.
+    const paymentInfo = context.get().paymentInfo!;
+    return chargeCard(paymentInfo.cardNumber).then((orderId) => {
+      emit(paymentOk.create({ orderId }));
     });
   },
 });
@@ -50,39 +53,43 @@ m.state(submitting).effect({
 
 ### `sends`
 
+`paymentTimeout` is the checkout event exported from [checkout.ts](https://github.com/anderscan/mantaq/blob/main/apps/docs/src/content/docs/checkout.ts). Import it rather than declaring it again:
+
+```ts
+import { paymentTimeout } from "./checkout";
+```
+
 ```ts
 m.state(submitting).effect({
   name: "chargeCard",
   sends: [paymentOk, paymentFail, paymentTimeout],
-  fn: ({ signal, emit, context }) => {
-    const cardNumber = context.get().paymentInfo?.cardNumber ?? "";
-    chargeCard(cardNumber).then((orderId) => {
-      if (!signal.aborted) emit(paymentOk.create({ orderId }));
+  fn: ({ emit, context }) => {
+    // submitPayment saves paymentInfo before submitting is entered.
+    const paymentInfo = context.get().paymentInfo!;
+    return chargeCard(paymentInfo.cardNumber).then((orderId) => {
+      emit(paymentOk.create({ orderId }));
     });
   },
 });
 ```
 
-`emit` accepts only listed events; without `sends` it is untyped. The [diagram](/mantaq/core-concepts/diagrams/) reads `sends`.
+`emit` accepts only listed events; without `sends` it is untyped. The [diagram](/mantaq/core-concepts/diagrams/) draws each effect as a box with its `name`, and the arrows that answer it come from the `to` lists.
 
 ### Multiple effects
 
-Effects on one state run in order.
+Effects on one state run in order. A throw stops the rest of the list. The second effect uses `clock`, so the actor needs one. This is a standalone variant, not the checkout machine's effects: checkout.ts has one `chargeCard` effect that uses `withTimeout` and `withPromise` instead and no clock effect.
 
 ```ts
 m.state(submitting)
   .effect({
     name: "chargeCard",
     sends: [paymentOk, paymentFail],
-    fn: ({ signal, emit, context }) => {
-      const cardNumber = context.get().paymentInfo?.cardNumber ?? "";
-      chargeCard(cardNumber).then(
-        (id) => {
-          if (!signal.aborted) emit(paymentOk.create({ orderId: id }));
-        },
-        (err) => {
-          if (!signal.aborted) emit(paymentFail.create({ reason: String(err) }));
-        },
+    fn: ({ emit, context }) => {
+      // submitPayment saves paymentInfo before submitting is entered.
+      const paymentInfo = context.get().paymentInfo!;
+      chargeCard(paymentInfo.cardNumber).then(
+        (id) => emit(paymentOk.create({ orderId: id })),
+        (err) => emit(paymentFail.create({ reason: String(err) })),
       );
     },
   })

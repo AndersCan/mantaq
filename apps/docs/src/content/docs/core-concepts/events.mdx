@@ -23,7 +23,7 @@ const submitBasicInfo = event("submitBasicInfo")<{ email: string; name: string }
 back.type; // "back"
 ```
 
-Needs [checkout.ts](https://github.com/anderscan/mantaq/blob/main/apps/docs/src/content/docs/checkout.ts) and `@mantaq/sugar`.
+This example needs only `@mantaq/core`.
 
 Payload must be `object | void`.
 
@@ -41,19 +41,27 @@ const someEvent: unknown = back.create();
 back.is(someEvent); // true (type guard)
 ```
 
-### Use in transitions
+`is()` checks that the value came from `create()`. A plain object with the same shape returns false:
 
 ```ts
-import { Actor, state } from "@mantaq/core";
+back.is({ type: "back" }); // false
+```
+
+### Use in transitions
+
+The handler reads and writes [context](/mantaq/core-concepts/context/). `setup` registers the handlers for each [state](/mantaq/core-concepts/states/).
+
+```ts
+import { Actor } from "@mantaq/core";
 import { basicInfo, error, payment, shippingAddress, submitShipping } from "./checkout";
 import type { CheckoutContext } from "./checkout";
 
-const initialContext: CheckoutContext = {};
+const makeContext = (): CheckoutContext => ({});
 const checkout = Actor({
   inputs: [submitShipping],
   states: [shippingAddress, payment],
   initial: shippingAddress,
-  context: initialContext,
+  context: makeContext(),
   setup: (m) => {
     m.state(shippingAddress).on(submitShipping, {
       to: [payment],
@@ -68,9 +76,11 @@ const checkout = Actor({
 });
 ```
 
-The handler also gets `state: { name, payload }`:
+The handler also gets `state: { name, payload }`. `shipped.create(payload)` returns `{ state: shipped, payload }`, the value a handler returns to move with a payload:
 
 ```ts
+import { Actor, event, state } from "@mantaq/core";
+
 const picking = state("picking")<{ orderId: string }>();
 const shipped = state("shipped")<{ orderId: string }>();
 const ship = event("ship")();
@@ -82,7 +92,7 @@ const order = Actor({
   setup: (m) => {
     m.state(picking).on(ship, {
       to: [shipped],
-      handler: (_e, { state }) => ({ state: shipped.create(state.payload) }),
+      handler: (_e, { state }) => shipped.create(state.payload),
     });
   },
 });
@@ -93,34 +103,28 @@ order.snapshot().payload; // { orderId: "ord_1" }
 
 ### Guards
 
-A plain `if` picks the `{ state }`; `{}` stays put.
-
-```ts
-const scanning = state("scanning")();
-const cleared = state("cleared")();
-const flagged = state("flagged")();
-const scanDone = event("scanDone")<{ risky: boolean }>();
-
-const fraudMonitor = Actor({
-  inputs: [scanDone],
-  states: [scanning, cleared, flagged],
-  initial: scanning,
-  setup: (m) => {
-    m.state(scanning).on(scanDone, {
-      to: [cleared, flagged],
-      handler: (event) => ({ state: event.payload.risky ? flagged : cleared }),
-    });
-  },
-});
-```
+A plain `if` picks the `{ state }`; `return {}` stays put. See [Guards](/mantaq/getting-started/guards/).
 
 ### Internal events
 
 Declared in `internal`, emitted by effects or by a transition handler. `send()` does not accept them: its type rejects them, and at runtime one sent from outside puts the actor in its error state (`unhandled`). Tests fire them with `inject()`. Processed after the current transition. A handler's emit is handled in the same send; an effect's is handled when the effect emits.
 
 ```ts
-const paymentOk = event("paymentOk")<{ orderId: string }>();
-const paymentFail = event("paymentFail")<{ reason: string }>();
+import { Actor } from "@mantaq/core";
+import { paymentOk, submitPayment, submitting, success } from "./checkout";
+
+const charge = Actor({
+  inputs: [submitPayment],
+  internal: [paymentOk],
+  states: [submitting, success],
+  initial: submitting,
+  setup: (m) => {
+    m.state(submitting).on(submitPayment, {
+      handler: () => ({ emit: [paymentOk.create({ orderId: "ord_4242" })] }),
+    });
+    m.state(submitting).on(paymentOk, { to: [success], handler: () => ({ state: success }) });
+  },
+});
 ```
 
 ### `m.any().on`
@@ -140,7 +144,7 @@ const form = Actor({
 });
 ```
 
-Target depends on state? Register one `m.state(s).on` per state.
+If the target depends on the state, register one `m.state(s).on` per state.
 
 ```ts
 const steps = Actor({
