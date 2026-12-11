@@ -21,7 +21,7 @@ const eat = event("eat")<{
 export const meal6 = machine("meal6", {
   create: () => {
     const initialContext: MealContext = { plates: 0 };
-    return Actor({
+    const actor = Actor({
       inputs: [serve, eat],
       states: [hungry, full],
       initial: hungry,
@@ -49,5 +49,6 @@ export const meal6 = machine("meal6", {
           });
       },
     });
+    return { actor };
   },
 });

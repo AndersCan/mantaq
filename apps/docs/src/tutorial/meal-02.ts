@@ -7,11 +7,12 @@ const full = state("full")();
 
 export const meal2 = machine("meal2", {
   create: () => {
-    return Actor({
+    const actor = Actor({
       inputs: [],
       states: [hungry, full],
       initial: hungry,
       setup: () => {},
     });
+    return { actor };
   },
 });

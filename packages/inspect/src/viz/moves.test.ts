@@ -7,7 +7,10 @@ import type { VizMachine } from "@mantaq/viz";
 import { describe, expect, test } from "vite-plus/test";
 
 function checkout(): VizMachine {
-  return toVizMachine({ id: "checkout", actor: checkoutMachine.create({ clock: VirtualClock() }) });
+  return toVizMachine({
+    id: "checkout",
+    actor: checkoutMachine.create({ clock: VirtualClock() }).actor,
+  });
 }
 
 function summary(machine: VizMachine, state: string): string[] {
@@ -36,7 +39,10 @@ describe("movesFrom", () => {
   });
 
   test("onAny edges are offered from every non-final state, and stays keep the state", () => {
-    const saga = toVizMachine({ id: "saga", actor: sagaMachine.create({ clock: VirtualClock() }) });
+    const saga = toVizMachine({
+      id: "saga",
+      actor: sagaMachine.create({ clock: VirtualClock() }).actor,
+    });
     expect(summary(saga, "idle")).toEqual([
       "input CANCEL -> compensatingRelease",
       "input CANCEL -> failed",

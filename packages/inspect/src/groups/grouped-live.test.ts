@@ -17,7 +17,7 @@ async function mount(): Promise<HTMLElement> {
   mountDriven(root, {
     source: "test",
     text: serializeViz(vizDocument(inspected.machines)),
-    targets: { grouped: () => ({ actor: grouped.create(), clock: VirtualClock() }) },
+    targets: { grouped: () => ({ actor: grouped.create().actor, clock: VirtualClock() }) },
   });
   return root;
 }

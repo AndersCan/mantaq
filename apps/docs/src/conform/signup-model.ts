@@ -19,8 +19,8 @@ const typePassword = event("typePassword")<{ password: string }>();
 const pressSignUp = event("pressSignUp")();
 
 export const signupModel = machine("signupModel", {
-  create: () =>
-    Actor({
+  create: () => ({
+    actor: Actor({
       inputs: [typeEmail, typePassword, pressSignUp],
       states: [fillingForm, showingEmailProblem, showingPasswordProblem, signedUp],
       initial: fillingForm,
@@ -54,4 +54,5 @@ export const signupModel = machine("signupModel", {
         });
       },
     }),
+  }),
 });

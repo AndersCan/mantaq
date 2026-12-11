@@ -2,4 +2,4 @@
 import { VirtualClock } from "@mantaq/core";
 import { retry as retryMachine } from "./retry.ts";
 
-export const retry = retryMachine.create({ clock: VirtualClock() });
+export const retry = retryMachine.create({ clock: VirtualClock() }).actor;

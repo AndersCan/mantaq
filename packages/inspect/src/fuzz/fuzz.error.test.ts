@@ -78,7 +78,7 @@ describe("fuzz failure paths", () => {
       id: "pay",
       create: () => {
         const clock = VirtualClock();
-        return { actor: timerThrow.create({ clock }), clock };
+        return { actor: timerThrow.create({ clock }).actor, clock };
       },
     };
     const steps: VizStep[] = [

@@ -28,45 +28,47 @@ const opened = event("opened")();
 export const retry = machine("retry", {
   create: ({ clock }) => {
     const initialContext: RetryContext = { attempts: 0 };
-    return Actor({
-      inputs: [connect, reset],
-      internal: [failed, opened],
-      states: [idle, connecting, connected, lockedOut],
-      initial: idle,
-      clock,
-      context: initialContext,
-      setup: (m) => {
-        m.state(idle).on(connect, { to: [connecting], handler: () => ({ state: connecting }) });
-        m.state(connecting)
-          .on(failed, {
-            to: [lockedOut],
-            handler: (_event, { context }) => {
-              const current = context.get();
-              current.attempts += 1;
-              context.set(current);
-              if (current.attempts > 10) return { state: lockedOut };
-              return {};
-            },
-          })
-          .on(opened, {
-            to: [connected],
+    return {
+      actor: Actor({
+        inputs: [connect, reset],
+        internal: [failed, opened],
+        states: [idle, connecting, connected, lockedOut],
+        initial: idle,
+        clock,
+        context: initialContext,
+        setup: (m) => {
+          m.state(idle).on(connect, { to: [connecting], handler: () => ({ state: connecting }) });
+          m.state(connecting)
+            .on(failed, {
+              to: [lockedOut],
+              handler: (_event, { context }) => {
+                const current = context.get();
+                current.attempts += 1;
+                context.set(current);
+                if (current.attempts > 10) return { state: lockedOut };
+                return {};
+              },
+            })
+            .on(opened, {
+              to: [connected],
+              handler: (_event, { context }) => {
+                const current = context.get();
+                current.attempts = 0;
+                context.set(current);
+                return { state: connected };
+              },
+            });
+          m.state(lockedOut).on(reset, {
+            to: [idle],
             handler: (_event, { context }) => {
               const current = context.get();
               current.attempts = 0;
               context.set(current);
-              return { state: connected };
+              return { state: idle };
             },
           });
-        m.state(lockedOut).on(reset, {
-          to: [idle],
-          handler: (_event, { context }) => {
-            const current = context.get();
-            current.attempts = 0;
-            context.set(current);
-            return { state: idle };
-          },
-        });
-      },
-    });
+        },
+      }),
+    };
   },
 });

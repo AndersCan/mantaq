@@ -9,19 +9,21 @@ const pick = event("pick")<{ side: "a" | "b" }>();
 export const throwing = machine("throwing", {
   create: ({ clock }) => {
     const routes: Record<string, { next: typeof picked }> = { a: { next: picked } };
-    return Actor({
-      inputs: [pick],
-      internal: [],
-      states: [idle, picked],
-      initial: idle,
-      clock,
-      setup: (m) => {
-        m.state(idle).on(pick, {
-          to: [picked],
-          handler: (e) => ({ state: routes[e.payload.side]!.next }),
-        });
-        m.state(picked).on(pick, { to: [idle], handler: () => ({ state: idle }) });
-      },
-    });
+    return {
+      actor: Actor({
+        inputs: [pick],
+        internal: [],
+        states: [idle, picked],
+        initial: idle,
+        clock,
+        setup: (m) => {
+          m.state(idle).on(pick, {
+            to: [picked],
+            handler: (e) => ({ state: routes[e.payload.side]!.next }),
+          });
+          m.state(picked).on(pick, { to: [idle], handler: () => ({ state: idle }) });
+        },
+      }),
+    };
   },
 });

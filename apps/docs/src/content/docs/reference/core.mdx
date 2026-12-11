@@ -52,7 +52,7 @@ interface Machine<Id, Options, Made> {
 }
 ```
 
-Names a machine and builds a fresh actor per `machine.create()` call. `create` gets a `clock`: real time by default, a `VirtualClock` when the caller passes one (`mealMachine.create({ clock })`, where `const mealMachine = machine("meal", { create: ... })`). Every other option needs a default. A machine with no timers never reads `clock`.
+Names a machine and builds a fresh actor per `machine.create()` call. `create` returns `{ actor, ... }`: the actor, plus any extra fields beside it. `create` gets a `clock`: real time by default, a `VirtualClock` when the caller passes one (`mealMachine.create({ clock })`, where `const mealMachine = machine("meal", { create: ... })`). Every other option needs a default. A machine with no timers never reads `clock`.
 
 ---
 

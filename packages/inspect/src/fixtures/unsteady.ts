@@ -36,7 +36,7 @@ export const unsteadyEnd = machine("unsteadyEnd", {
   create: ({ clock }) => {
     endBuilds += 1;
     const build = endBuilds;
-    return walker({ clock, target: () => (build === 1 ? first : second) });
+    return { actor: walker({ clock, target: () => (build === 1 ? first : second) }) };
   },
 });
 
@@ -45,6 +45,6 @@ export const unsteadyBuild = machine("unsteadyBuild", {
     throwBuilds += 1;
     // A factory that fails after the first build, as one reading a file that is gone would.
     if (throwBuilds > 1) JSON.parse("{");
-    return walker({ clock, target: () => first });
+    return { actor: walker({ clock, target: () => first }) };
   },
 });

@@ -1,7 +1,7 @@
 import type { AnyActor, Clock } from "./actor.ts";
 import { RealClock } from "./real-clock.ts";
 
-type MachineMade = AnyActor<unknown> | { actor: AnyActor<unknown> };
+type MachineMade = { actor: AnyActor<unknown> };
 
 /** A named, typed way to build fresh actors. Made by `machine(id, { create })`. */
 export interface Machine<

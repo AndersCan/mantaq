@@ -13,7 +13,7 @@ const checkout: FuzzTarget = {
   id: "checkout",
   create: () => {
     const clock = VirtualClock();
-    return { actor: checkoutMachine.create({ clock }), clock };
+    return { actor: checkoutMachine.create({ clock }).actor, clock };
   },
 };
 
@@ -76,7 +76,7 @@ describe("createDriver", () => {
       id: "sender",
       create: () => {
         const clock = VirtualClock();
-        return { actor: senderMachine.create({ clock }), clock };
+        return { actor: senderMachine.create({ clock }).actor, clock };
       },
     };
     const driver = createDriver(sender);
@@ -141,7 +141,7 @@ describe("createDriver", () => {
       id: "throwing",
       create: () => {
         const clock = VirtualClock();
-        return { actor: throwing.create({ clock }), clock };
+        return { actor: throwing.create({ clock }).actor, clock };
       },
     });
     const live = driver.step({ kind: "event", event: "pick", payload: { side: "b" } });
@@ -551,7 +551,7 @@ describe("dryRun", () => {
     id: "meal6",
     create: () => {
       const clock = VirtualClock();
-      return { actor: meal6.create(), clock };
+      return { actor: meal6.create().actor, clock };
     },
   };
   const eat = {
@@ -610,7 +610,7 @@ describe("dryRun", () => {
       id: "meal-counted",
       create: () => {
         const clock = VirtualClock();
-        const actor = meal6.create();
+        const { actor } = meal6.create();
         const dispose = actor.dispose.bind(actor);
         actor.dispose = () => {
           disposed += 1;
@@ -631,7 +631,7 @@ describe("dryRun", () => {
         clock.advance = () => {
           throw new Error("clock broke");
         };
-        return { actor: meal6.create(), clock };
+        return { actor: meal6.create().actor, clock };
       },
     });
     const walked = driver.dryWalk?.([serve, { kind: "advance", ms: 5 }, serve]);

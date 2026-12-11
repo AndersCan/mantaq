@@ -12,8 +12,8 @@ const expired = event("expired")();
 const start = event("start")();
 
 export const dottedDeadline = machine("dotted-deadline", {
-  create: ({ clock }) =>
-    Actor({
+  create: ({ clock }) => ({
+    actor: Actor({
       inputs: [start],
       internal: [expired],
       states: [waiting, dotted, stopped],
@@ -36,4 +36,5 @@ export const dottedDeadline = machine("dotted-deadline", {
           .on(expired, { to: [stopped], handler: () => ({ state: stopped }) });
       },
     }),
+  }),
 });

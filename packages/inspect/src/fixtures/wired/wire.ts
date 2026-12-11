@@ -5,7 +5,7 @@ import { senderActor } from "./sender.ts";
 import type { sender } from "./sender.ts";
 
 function onOutput(
-  actor: ReturnType<typeof sender.create>,
+  actor: ReturnType<typeof sender.create>["actor"],
   listener: (output: { type: string }) => void,
 ): void {
   actor.on("output", { fn: listener });
@@ -26,8 +26,8 @@ function relay() {
 senderActor.on("change", { fn: () => relay() });
 
 export function wire(
-  s: ReturnType<typeof sender.create>,
-  r: ReturnType<typeof receiverMachine.create>,
+  s: ReturnType<typeof sender.create>["actor"],
+  r: ReturnType<typeof receiverMachine.create>["actor"],
 ) {
   s.on("output", { fn: () => r.send(take.create()) });
 }

@@ -92,8 +92,8 @@ const browsing = state("browsing")();
 const addItem = event("addItem")<{ sku: string }>();
 
 const cart = defineMachine("cart", {
-  create: ({ clock }) =>
-    Actor({
+  create: ({ clock }) => ({
+    actor: Actor({
       clock,
       inputs: [addItem],
       states: [browsing],
@@ -102,6 +102,7 @@ const cart = defineMachine("cart", {
         m.state(browsing).on(addItem, { handler: () => ({}) });
       },
     }),
+  }),
 });
 
 const { machine, warnings } = inspect({
@@ -184,8 +185,9 @@ import { Actor, machine, state } from "@mantaq/core";
 const waiting = state("waiting")();
 
 const inviteLink = machine("inviteLink", {
-  create: ({ clock }) =>
-    Actor({ clock, inputs: [], states: [waiting], initial: waiting, setup: () => {} }),
+  create: ({ clock }) => ({
+    actor: Actor({ clock, inputs: [], states: [waiting], initial: waiting, setup: () => {} }),
+  }),
 });
 
 const make = recordRuns(inviteLink);

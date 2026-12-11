@@ -9,17 +9,19 @@ const replyRequested = event("replyRequested")();
 
 export const deadEnd = machine("deadEnd", {
   create: ({ clock }) => {
-    return Actor({
-      clock,
-      inputs: [replyRequested],
-      states: [waitingForRequest, waitingForReply],
-      initial: waitingForRequest,
-      setup: (m) => {
-        m.state(waitingForRequest).on(replyRequested, {
-          to: [waitingForReply],
-          handler: () => ({ state: waitingForReply }),
-        });
-      },
-    });
+    return {
+      actor: Actor({
+        clock,
+        inputs: [replyRequested],
+        states: [waitingForRequest, waitingForReply],
+        initial: waitingForRequest,
+        setup: (m) => {
+          m.state(waitingForRequest).on(replyRequested, {
+            to: [waitingForReply],
+            handler: () => ({ state: waitingForReply }),
+          });
+        },
+      }),
+    };
   },
 });

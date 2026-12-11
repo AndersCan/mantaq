@@ -19,7 +19,7 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("tutorial machines", () => {
   test("step 3 makes the person full only when they eat something", () => {
-    const actor = meal3.create();
+    const { actor } = meal3.create();
     actor.send(eat.create({ food: "" }));
     expect(actor.state.name).toBe("hungry");
     actor.send(eat.create({ food }));
@@ -32,7 +32,7 @@ describe("tutorial machines", () => {
     expectNoDesignErrors({ machine: meal5, payloads });
   });
   test("step 5 counts plates and stays hungry", () => {
-    const actor = meal5.create();
+    const { actor } = meal5.create();
     for (let n = 0; n < 3; n++) {
       actor.send(serve.create());
     }
@@ -52,7 +52,7 @@ describe("tutorial machines", () => {
     expectNoDesignErrors({ machine: meal9, payloads });
   });
   test("step 9 thirst region takes drink whatever the meal is doing", () => {
-    const actor = meal9.create({ clock: VirtualClock() });
+    const { actor } = meal9.create({ clock: VirtualClock() });
     expect(actor.state.name).toBe("hungry");
     actor.regions.thirst.send(drink.create());
     expect(actor.regions.thirst.state.name).toBe("quenched");
@@ -66,7 +66,7 @@ describe("tutorial machines", () => {
     ["9", meal9],
   ] as const) {
     test(`step ${step} refuses eat with no plates, then accepts it with a plate`, () => {
-      const actor = meal.create({ clock: VirtualClock() });
+      const { actor } = meal.create({ clock: VirtualClock() });
       actor.send(eat.create({ food }));
       expect(actor.state.name).toBe("hungry");
       actor.send(serve.create());
@@ -81,7 +81,7 @@ describe("tutorial machines", () => {
     ["9", meal9],
   ] as const) {
     test(`step ${step} cooking puts a plate on the table`, async () => {
-      const actor = meal.create({ clock: VirtualClock() });
+      const { actor } = meal.create({ clock: VirtualClock() });
       actor.send(cook.create());
       expect(actor.state.name).toBe("cooking");
       await flush();
@@ -96,7 +96,7 @@ describe("tutorial machines", () => {
   ] as const) {
     test(`step ${step} the food burns at 10 seconds`, () => {
       const clock = VirtualClock();
-      const actor = meal.create({ clock });
+      const { actor } = meal.create({ clock });
       actor.send(cook.create());
       clock.advance(9_999);
       expect(actor.state.name).toBe("cooking");
@@ -106,7 +106,7 @@ describe("tutorial machines", () => {
     });
     test(`step ${step} leaving cooking cancels the timer`, async () => {
       const clock = VirtualClock();
-      const actor = meal.create({ clock });
+      const { actor } = meal.create({ clock });
       actor.send(cook.create());
       await flush();
       expect(actor.state.name).toBe("hungry");

@@ -7,14 +7,14 @@ const make = recordRuns(timed);
 
 test("times out", () => {
   const clock = VirtualClock();
-  const actor = make.create({ clock });
+  const { actor } = make.create({ clock });
   actor.send({ type: "start" });
   clock.advance(800);
   expect(actor.state.name).toBe("error");
 });
 
 test("waits", () => {
-  const actor = make.create();
+  const { actor } = make.create();
   actor.send({ type: "start" });
   expect(actor.state.name).toBe("waiting");
 });

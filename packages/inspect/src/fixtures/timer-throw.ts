@@ -21,36 +21,38 @@ const no = event("no")();
 export const timerThrow = machine("timerThrow", {
   create: ({ clock }) => {
     const initial: { payment: Payment } = { payment: { card: "" } };
-    return Actor({
-      inputs: [pay],
-      internal: [ok, no],
-      states: [idle, charging, paid, declined, refunded],
-      initial: idle,
-      clock,
-      context: initial,
-      setup: (m) => {
-        m.state(idle).on(pay, {
-          to: [charging],
-          handler: (e, { context }) => {
-            context.set({ payment: e.payload });
-            return { state: charging };
-          },
-        });
-        m.state(charging)
-          .effect({
-            name: "charge",
-            sends: [ok, no],
-            fn: ({ context, clock: timers, emit, signal }) => {
-              timers.setTimeout(10, {
-                signal,
-                cb: () =>
-                  emit((context.get().payment.card.startsWith("4") ? ok : no).create(undefined)),
-              });
+    return {
+      actor: Actor({
+        inputs: [pay],
+        internal: [ok, no],
+        states: [idle, charging, paid, declined, refunded],
+        initial: idle,
+        clock,
+        context: initial,
+        setup: (m) => {
+          m.state(idle).on(pay, {
+            to: [charging],
+            handler: (e, { context }) => {
+              context.set({ payment: e.payload });
+              return { state: charging };
             },
-          })
-          .on(ok, { to: [paid], handler: () => ({ state: paid }) })
-          .on(no, { to: [declined], handler: () => ({ state: declined }) });
-      },
-    });
+          });
+          m.state(charging)
+            .effect({
+              name: "charge",
+              sends: [ok, no],
+              fn: ({ context, clock: timers, emit, signal }) => {
+                timers.setTimeout(10, {
+                  signal,
+                  cb: () =>
+                    emit((context.get().payment.card.startsWith("4") ? ok : no).create(undefined)),
+                });
+              },
+            })
+            .on(ok, { to: [paid], handler: () => ({ state: paid }) })
+            .on(no, { to: [declined], handler: () => ({ state: declined }) });
+        },
+      }),
+    };
   },
 });

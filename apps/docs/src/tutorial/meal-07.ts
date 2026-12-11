@@ -30,7 +30,7 @@ async function cookMeal(): Promise<void> {}
 export const meal7 = machine("meal7", {
   create: () => {
     const initialContext: MealContext = { plates: 0 };
-    return Actor({
+    const actor = Actor({
       inputs: [serve, eat, cook],
       internal: [cooked],
       states: [hungry, cooking, full],
@@ -80,5 +80,6 @@ export const meal7 = machine("meal7", {
           });
       },
     });
+    return { actor };
   },
 });

@@ -25,7 +25,7 @@ function target(expectations: unknown = expectedExpectations.states): FuzzTarget
     id: "expected",
     create: () => {
       const clock = VirtualClock();
-      return { actor: expected.create({ clock }), clock };
+      return { actor: expected.create({ clock }).actor, clock };
     },
     expectations: checked,
   };
@@ -179,7 +179,7 @@ describe("expectations during a step", () => {
     id: "chained",
     create: () => {
       const clock = VirtualClock();
-      return { actor: chainedMachine.create({ clock }), clock };
+      return { actor: chainedMachine.create({ clock }).actor, clock };
     },
     expectations: checkExpectations(expectations, ["idle", "first", "second", "last"]).checked,
   });

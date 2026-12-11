@@ -24,38 +24,40 @@ const finish = event("finish")();
 export const expected = machine("expected", {
   create: ({ clock }) => {
     const initialContext: { count: number; note?: string } = { count: 0 };
-    return Actor({
-      inputs: [begin, bump, tag, finish],
-      internal: [],
-      states: [idle, counting, done],
-      initial: idle,
-      clock,
-      context: initialContext,
-      setup: (m) => {
-        m.state(idle)
-          /** Counting begins. */
-          .on(begin, { to: [counting], handler: () => ({ state: counting }) });
-        m.state(counting)
-          /** The count goes up. */
-          .on(bump, {
-            to: [counting],
-            handler: (_event, { context }) => {
-              context.set({ count: context.get().count + 1 });
-              return { state: counting };
-            },
-          })
-          /** A tag is added. */
-          .on(tag, {
-            to: [counting],
-            handler: (received, { context }) => {
-              context.set({ ...context.get(), note: received.payload.note });
-              return { state: counting };
-            },
-          })
-          /** The count is finished. */
-          .on(finish, { to: [done], handler: () => ({ state: done }) });
-      },
-    });
+    return {
+      actor: Actor({
+        inputs: [begin, bump, tag, finish],
+        internal: [],
+        states: [idle, counting, done],
+        initial: idle,
+        clock,
+        context: initialContext,
+        setup: (m) => {
+          m.state(idle)
+            /** Counting begins. */
+            .on(begin, { to: [counting], handler: () => ({ state: counting }) });
+          m.state(counting)
+            /** The count goes up. */
+            .on(bump, {
+              to: [counting],
+              handler: (_event, { context }) => {
+                context.set({ count: context.get().count + 1 });
+                return { state: counting };
+              },
+            })
+            /** A tag is added. */
+            .on(tag, {
+              to: [counting],
+              handler: (received, { context }) => {
+                context.set({ ...context.get(), note: received.payload.note });
+                return { state: counting };
+              },
+            })
+            /** The count is finished. */
+            .on(finish, { to: [done], handler: () => ({ state: done }) });
+        },
+      }),
+    };
   },
 });
 

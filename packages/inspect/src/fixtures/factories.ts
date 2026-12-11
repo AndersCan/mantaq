@@ -34,7 +34,7 @@ function doorOn(clock: Clock) {
 }
 
 export const door = machine("door", {
-  create: ({ clock }) => doorOn(clock),
+  create: ({ clock }) => ({ actor: doorOn(clock) }),
 });
 
 export const gate = machine("gate", {

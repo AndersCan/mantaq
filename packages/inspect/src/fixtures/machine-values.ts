@@ -10,8 +10,8 @@ const expired = event("expired")();
 
 /** Waits 800 ms after `start`, then fails. */
 export const deadline = machine("deadline", {
-  create: ({ clock }) =>
-    Actor({
+  create: ({ clock }) => ({
+    actor: Actor({
       inputs: [start],
       internal: [expired],
       states: [idle, waiting, error],
@@ -28,6 +28,7 @@ export const deadline = machine("deadline", {
           .on(expired, { to: [error], handler: () => ({ state: error }) });
       },
     }),
+  }),
 });
 
 const sleeping = state("sleeping")();
@@ -36,8 +37,8 @@ const wake = event("wake")();
 
 /** Has no timer: it never mentions a clock, and takes a port with a default. */
 export const sleeper = machine("sleeper", {
-  create: ({ greet = () => "hi" }: { greet?: () => string }) =>
-    Actor({
+  create: ({ greet = () => "hi" }: { greet?: () => string }) => ({
+    actor: Actor({
       inputs: [wake],
       states: [sleeping, awake],
       initial: sleeping,
@@ -46,12 +47,13 @@ export const sleeper = machine("sleeper", {
         m.state(sleeping).on(wake, { to: [awake], handler: () => ({ state: awake }) });
       },
     }),
+  }),
 });
 
 /** Builds its actor on a VirtualClock of its own, so nobody else can move its time. */
 export const stubborn = machine("stubborn", {
-  create: () =>
-    Actor({
+  create: () => ({
+    actor: Actor({
       inputs: [wake],
       states: [sleeping, awake],
       initial: sleeping,
@@ -60,4 +62,5 @@ export const stubborn = machine("stubborn", {
         m.state(sleeping).on(wake, { to: [awake], handler: () => ({ state: awake }) });
       },
     }),
+  }),
 });

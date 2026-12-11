@@ -62,18 +62,20 @@ export const nestedRegions = machine("nestedRegions", {
           .on(tick, { to: [ready], handler: () => ({ state: ready }) });
       },
     });
-    return Actor({
-      clock,
-      inputs: [go],
-      internal: [ping],
-      states: [idle, done],
-      initial: idle,
-      regions: { worker },
-      setup: (m) => {
-        m.state(idle)
-          .on(go, { to: [done], handler: () => ({ state: done }) })
-          .on(ping, { to: [done], handler: () => ({ state: done }) });
-      },
-    });
+    return {
+      actor: Actor({
+        clock,
+        inputs: [go],
+        internal: [ping],
+        states: [idle, done],
+        initial: idle,
+        regions: { worker },
+        setup: (m) => {
+          m.state(idle)
+            .on(go, { to: [done], handler: () => ({ state: done }) })
+            .on(ping, { to: [done], handler: () => ({ state: done }) });
+        },
+      }),
+    };
   },
 });

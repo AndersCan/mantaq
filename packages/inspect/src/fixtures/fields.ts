@@ -31,18 +31,20 @@ export const fields = machine("fields", {
       enabled: true,
       fn: () => undefined,
     };
-    return Actor({
-      inputs: [choose, submit, touch],
-      states: [idle, done],
-      initial: idle,
-      clock,
-      context: initialContext,
-      setup: (m) => {
-        m.state(idle)
-          .on(choose, { handler: () => ({}) })
-          .on(submit, { to: [done], handler: () => ({ state: done }) })
-          .on(touch, { handler: () => ({}) });
-      },
-    });
+    return {
+      actor: Actor({
+        inputs: [choose, submit, touch],
+        states: [idle, done],
+        initial: idle,
+        clock,
+        context: initialContext,
+        setup: (m) => {
+          m.state(idle)
+            .on(choose, { handler: () => ({}) })
+            .on(submit, { to: [done], handler: () => ({ state: done }) })
+            .on(touch, { handler: () => ({}) });
+        },
+      }),
+    };
   },
 });

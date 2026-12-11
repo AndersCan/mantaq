@@ -35,7 +35,7 @@ function createLockActor(clock: Clock) {
   });
 }
 
-const lockMachine = machine("lock", { create: ({ clock }) => createLockActor(clock) });
+const lockMachine = machine("lock", { create: ({ clock }) => ({ actor: createLockActor(clock) }) });
 
 function lockTarget(payloads?: FuzzTarget["payloads"]): FuzzTarget {
   return {

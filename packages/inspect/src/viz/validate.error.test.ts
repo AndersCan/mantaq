@@ -9,7 +9,9 @@ import { describe, expect, test } from "vite-plus/test";
 
 function valid(): unknown {
   return JSON.parse(
-    JSON.stringify(toViz([{ id: "checkout", actor: checkout.create({ clock: VirtualClock() }) }])),
+    JSON.stringify(
+      toViz([{ id: "checkout", actor: checkout.create({ clock: VirtualClock() }).actor }]),
+    ),
   );
 }
 

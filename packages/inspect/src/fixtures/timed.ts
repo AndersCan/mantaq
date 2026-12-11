@@ -10,22 +10,24 @@ const expired = event("expired")();
 
 export const timed = machine("timed", {
   create: ({ clock }) => {
-    return Actor({
-      inputs: [start],
-      internal: [expired],
-      states: [idle, waiting, error],
-      initial: idle,
-      clock,
-      setup: (m) => {
-        m.state(idle).on(start, { to: [waiting], handler: () => ({ state: waiting }) });
-        m.state(waiting)
-          .effect({
-            name: "deadline",
-            sends: [expired],
-            fn: (input) => withTimeout(800, { input, event: () => expired.create() }),
-          })
-          .on(expired, { to: [error], handler: () => ({ state: error }) });
-      },
-    });
+    return {
+      actor: Actor({
+        inputs: [start],
+        internal: [expired],
+        states: [idle, waiting, error],
+        initial: idle,
+        clock,
+        setup: (m) => {
+          m.state(idle).on(start, { to: [waiting], handler: () => ({ state: waiting }) });
+          m.state(waiting)
+            .effect({
+              name: "deadline",
+              sends: [expired],
+              fn: (input) => withTimeout(800, { input, event: () => expired.create() }),
+            })
+            .on(expired, { to: [error], handler: () => ({ state: error }) });
+        },
+      }),
+    };
   },
 });

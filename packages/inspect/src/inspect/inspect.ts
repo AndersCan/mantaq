@@ -12,7 +12,7 @@ import { DEFAULT_SEED } from "@mantaq/pbt";
 import { Either } from "@mantaq/utils";
 import { VirtualClock } from "@mantaq/core";
 import { checkExpectations } from "../gate/expectations.ts";
-import { clashingNamesOf, contextText, isActor } from "../fuzz/run.ts";
+import { clashingNamesOf, contextText } from "../fuzz/run.ts";
 import { coverageGoal, unreached, withTestCoverage } from "../fuzz/coverage.ts";
 import { dirname, join } from "node:path";
 import { existsSync } from "node:fs";
@@ -146,15 +146,20 @@ function warningsOf(machine: VizMachine): string[] {
   return [...routing, ...sends];
 }
 
-/** An actor a factory made, and the whole result when it was `{ actor, ... }`. */
+/** An actor a factory made, and the whole `{ actor, ... }` result. */
 interface Created {
   actor: AnyActor<unknown>;
   made?: unknown;
 }
 
-/** The actor of a factory result, and the whole result when it is `{ actor, ... }`. */
-function createdOf(result: AnyActor<unknown> | { actor: AnyActor<unknown> }): Created {
-  return isActor(result) ? { actor: result } : { actor: result.actor, made: result };
+/** What a machine's `create` returns: its actor, and any extras beside it. */
+interface Made {
+  actor: AnyActor<unknown>;
+}
+
+/** The actor of a factory result, and the whole result. */
+function createdOf(result: Made): Created {
+  return { actor: result.actor, made: result };
 }
 
 /** A fresh actor from the target, built on a VirtualClock of its own. */

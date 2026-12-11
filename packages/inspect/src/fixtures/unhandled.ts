@@ -11,14 +11,16 @@ const callOff = event("callOff")();
 
 export const unhandled = machine("unhandled", {
   create: ({ clock }) => {
-    return Actor({
-      clock,
-      inputs: [start, callOff],
-      states: [idle, finished],
-      initial: idle,
-      setup: (m) => {
-        m.state(idle).on(start, { to: [finished], handler: () => ({ state: finished }) });
-      },
-    });
+    return {
+      actor: Actor({
+        clock,
+        inputs: [start, callOff],
+        states: [idle, finished],
+        initial: idle,
+        setup: (m) => {
+          m.state(idle).on(start, { to: [finished], handler: () => ({ state: finished }) });
+        },
+      }),
+    };
   },
 });

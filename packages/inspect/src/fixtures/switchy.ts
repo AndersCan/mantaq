@@ -8,26 +8,28 @@ const dial = event("dial")<{ level: number }>();
 
 export const switchy = machine("switchy", {
   create: ({ clock }) => {
-    return Actor({
-      inputs: [dial],
-      states: [off, low, high],
-      initial: off,
-      clock,
-      setup: (m) => {
-        m.state(off).on(dial, {
-          to: [low, high],
-          handler: (event) => {
-            switch (event.payload.level) {
-              case 1:
-                return { state: low };
-              case 2:
-                return { state: high };
-              default:
-                return {};
-            }
-          },
-        });
-      },
-    });
+    return {
+      actor: Actor({
+        inputs: [dial],
+        states: [off, low, high],
+        initial: off,
+        clock,
+        setup: (m) => {
+          m.state(off).on(dial, {
+            to: [low, high],
+            handler: (event) => {
+              switch (event.payload.level) {
+                case 1:
+                  return { state: low };
+                case 2:
+                  return { state: high };
+                default:
+                  return {};
+              }
+            },
+          });
+        },
+      }),
+    };
   },
 });

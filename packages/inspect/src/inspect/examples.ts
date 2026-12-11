@@ -60,7 +60,7 @@ const FIXTURES = join(import.meta.dirname, "..", "fixtures");
 /** An example machine: fuzz target plus the file that registers its handlers. */
 export interface Example extends FuzzTarget {
   source: string;
-  machine: Machine<string, object, AnyActor<unknown>>;
+  machine: Machine<string, object, { actor: AnyActor<unknown> }>;
 }
 
 interface TargetOptions {
@@ -69,7 +69,7 @@ interface TargetOptions {
 
 /** An example machine, from `fixtures/<id>.ts`, run on a clock of its own. */
 function target(
-  machine: Machine<string, object, AnyActor<unknown>>,
+  machine: Machine<string, object, { actor: AnyActor<unknown> }>,
   options: TargetOptions,
 ): Example {
   return {
@@ -78,7 +78,8 @@ function target(
     machine,
     create: () => {
       const clock = VirtualClock();
-      return { actor: machine.create({ clock }), clock };
+      const { actor } = machine.create({ clock });
+      return { actor, clock };
     },
     payloads: options.payloads,
   };

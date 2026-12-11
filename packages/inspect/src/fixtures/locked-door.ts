@@ -14,17 +14,19 @@ const pushDoor = event("pushDoor")();
 /** A door actor; `locked` makes the push end in `lockedOut`. */
 export const lockedDoor = machine("lockedDoor", {
   create: (options: { clock: Clock; locked?: boolean }) => {
-    return Actor({
-      inputs: [pushDoor],
-      states: [closedDoor, openedDoor, lockedOut],
-      initial: closedDoor,
-      clock: options.clock,
-      setup: (m) => {
-        m.state(closedDoor).on(pushDoor, {
-          to: [openedDoor, lockedOut],
-          handler: () => ({ state: options.locked === true ? lockedOut : openedDoor }),
-        });
-      },
-    });
+    return {
+      actor: Actor({
+        inputs: [pushDoor],
+        states: [closedDoor, openedDoor, lockedOut],
+        initial: closedDoor,
+        clock: options.clock,
+        setup: (m) => {
+          m.state(closedDoor).on(pushDoor, {
+            to: [openedDoor, lockedOut],
+            handler: () => ({ state: options.locked === true ? lockedOut : openedDoor }),
+          });
+        },
+      }),
+    };
   },
 });

@@ -12,8 +12,8 @@ const start = event("start")();
 const named = state("named")();
 
 export const slow = machine("slow", {
-  create: ({ clock }) =>
-    Actor({
+  create: ({ clock }) => ({
+    actor: Actor({
       inputs: [start],
       internal: [expired],
       states: [waiting, stopped],
@@ -29,11 +29,12 @@ export const slow = machine("slow", {
           .on(expired, { to: [stopped], handler: () => ({ state: stopped }) });
       },
     }),
+  }),
 });
 
 export const fast = machine("fast", {
-  create: ({ clock }) =>
-    Actor({
+  create: ({ clock }) => ({
+    actor: Actor({
       inputs: [start],
       internal: [expired],
       states: [waiting, stopped],
@@ -49,11 +50,12 @@ export const fast = machine("fast", {
           .on(expired, { to: [stopped], handler: () => ({ state: stopped }) });
       },
     }),
+  }),
 });
 
 export const huge = machine("huge", {
-  create: ({ clock }) =>
-    Actor({
+  create: ({ clock }) => ({
+    actor: Actor({
       inputs: [start],
       internal: [expired],
       states: [named, stopped],
@@ -70,4 +72,5 @@ export const huge = machine("huge", {
           .on(expired, { to: [stopped], handler: () => ({ state: stopped }) });
       },
     }),
+  }),
 });

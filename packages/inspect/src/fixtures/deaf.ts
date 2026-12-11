@@ -10,14 +10,16 @@ const poke = event("poke")();
 
 export const deaf = machine("deaf", {
   create: ({ clock }) => {
-    return Actor({
-      clock,
-      inputs: [poke],
-      states: [idle, busy],
-      initial: idle,
-      setup: (m) => {
-        m.state(busy).on(poke, { to: [idle], handler: () => ({ state: idle }) });
-      },
-    });
+    return {
+      actor: Actor({
+        clock,
+        inputs: [poke],
+        states: [idle, busy],
+        initial: idle,
+        setup: (m) => {
+          m.state(busy).on(poke, { to: [idle], handler: () => ({ state: idle }) });
+        },
+      }),
+    };
   },
 });

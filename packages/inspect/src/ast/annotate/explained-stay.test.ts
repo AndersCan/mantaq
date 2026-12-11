@@ -31,7 +31,7 @@ function fuzzStay(
 }
 
 const meal = () =>
-  toVizMachine({ id: "meal", actor: meal9.create({ clock: VirtualClock() }) as never });
+  toVizMachine({ id: "meal", actor: meal9.create({ clock: VirtualClock() }).actor as never });
 
 describe("a fuzz stay the handler explains", () => {
   test("is dropped, and the declared edge keeps its three branches", () => {
@@ -54,7 +54,7 @@ describe("a fuzz stay the handler explains", () => {
   test("stays when the handler is not found in the source", () => {
     const credit = toVizMachine({
       id: "credit",
-      actor: creditMachine.create({ clock: VirtualClock() }),
+      actor: creditMachine.create({ clock: VirtualClock() }).actor,
     });
     const first = credit.edges.find((edge) => edge.kind === "transition") as VizEdge;
     const machine = annotateMachine(fuzzStay(credit, first.from, first.event), MEAL);
@@ -64,7 +64,7 @@ describe("a fuzz stay the handler explains", () => {
   test("stays when the source cannot be analyzed", () => {
     const credit = toVizMachine({
       id: "credit",
-      actor: creditMachine.create({ clock: VirtualClock() }),
+      actor: creditMachine.create({ clock: VirtualClock() }).actor,
     });
     const first = credit.edges.find((edge) => edge.kind === "transition") as VizEdge;
     const machine = annotateMachine(fuzzStay(credit, first.from, first.event), {

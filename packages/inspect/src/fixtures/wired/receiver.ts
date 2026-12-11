@@ -11,21 +11,23 @@ export const checked = event("checked")();
 
 export const receiverMachine = machine("receiver", {
   create: ({ clock }) => {
-    return Actor({
-      inputs: [take, poke, checked],
-      states: [waiting, checking, received],
-      initial: waiting,
-      clock,
-      setup: (m) => {
-        m.state(waiting)
-          .on(take, { to: [received], handler: () => ({ state: received }) })
-          .on(poke, { to: [checking], handler: () => ({ state: checking }) });
-        m.state(checking).on(checked, { to: [received], handler: () => ({ state: received }) });
-      },
-    });
+    return {
+      actor: Actor({
+        inputs: [take, poke, checked],
+        states: [waiting, checking, received],
+        initial: waiting,
+        clock,
+        setup: (m) => {
+          m.state(waiting)
+            .on(take, { to: [received], handler: () => ({ state: received }) })
+            .on(poke, { to: [checking], handler: () => ({ state: checking }) });
+          m.state(checking).on(checked, { to: [received], handler: () => ({ state: received }) });
+        },
+      }),
+    };
   },
 });
 
-export const receiverActor = receiverMachine.create({ clock: VirtualClock() });
+export const receiverActor = receiverMachine.create({ clock: VirtualClock() }).actor;
 
 export const receiver = { take: () => receiverActor.send(take.create()) };

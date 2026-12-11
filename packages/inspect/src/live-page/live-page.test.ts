@@ -65,7 +65,7 @@ describe("mountDriven", () => {
     document.body.append(root);
     const create = () => {
       const clock = VirtualClock();
-      return { actor: checkoutMachine.create({ clock }), clock };
+      return { actor: checkoutMachine.create({ clock }).actor, clock };
     };
     mountDriven(root, {
       source: "test",
@@ -90,7 +90,7 @@ describe("mountDriven", () => {
     const text = await documentText();
     const create = () => {
       const clock = VirtualClock();
-      return { actor: checkoutMachine.create({ clock }), clock };
+      return { actor: checkoutMachine.create({ clock }).actor, clock };
     };
     const modeOf = (effectMode?: "real") => {
       const root = document.createElement("div");
@@ -132,7 +132,7 @@ describe("takeTargets", () => {
 describe("mountDriven preview", () => {
   const create = () => {
     const clock = VirtualClock();
-    return { actor: checkoutMachine.create({ clock }), clock };
+    return { actor: checkoutMachine.create({ clock }).actor, clock };
   };
   const frameOf = async (preview?: { path: string; machines: string[] }) => {
     const root = document.createElement("div");
@@ -193,7 +193,7 @@ describe("mountDriven machines without timers", () => {
   function target() {
     return () => {
       const clock = VirtualClock();
-      return { actor: answerMachine.create({ clock }), clock };
+      return { actor: answerMachine.create({ clock }).actor, clock };
     };
   }
 
@@ -247,7 +247,7 @@ describe("mountDriven timers when effects run", () => {
       targets: {
         timed: () => {
           const clock = VirtualClock();
-          return { actor: timedMachine.create({ clock }), clock };
+          return { actor: timedMachine.create({ clock }).actor, clock };
         },
       },
     });
@@ -276,7 +276,7 @@ describe("mountDriven values", () => {
       targets: {
         answer: () => {
           const clock = VirtualClock();
-          return { actor: answerMachine.create({ clock }), clock };
+          return { actor: answerMachine.create({ clock }).actor, clock };
         },
       },
     });
@@ -303,7 +303,7 @@ describe("mountDriven arrows that land elsewhere", () => {
       targets: {
         answer: () => {
           const clock = VirtualClock();
-          return { actor: answerMachine.create({ clock }), clock };
+          return { actor: answerMachine.create({ clock }).actor, clock };
         },
       },
     });
@@ -335,7 +335,7 @@ describe("mountDriven stateRouting", () => {
       targets: {
         stateRouting: () => {
           const clock = VirtualClock();
-          return { actor: stateRouting.create({ clock }), clock };
+          return { actor: stateRouting.create({ clock }).actor, clock };
         },
       },
     });
@@ -381,7 +381,7 @@ describe("mountDriven stateRouting", () => {
       targets: {
         nestedRegions: () => {
           const clock = VirtualClock();
-          return { actor: nestedRegions.create({ clock }), clock };
+          return { actor: nestedRegions.create({ clock }).actor, clock };
         },
       },
     });
@@ -410,7 +410,7 @@ describe("mountDriven dry run payload", () => {
       targets: {
         answer: () => {
           const clock = VirtualClock();
-          return { actor: answerMachine.create({ clock }), clock };
+          return { actor: answerMachine.create({ clock }).actor, clock };
         },
       },
     });
@@ -440,7 +440,7 @@ describe("mountDriven dry run payload", () => {
       targets: {
         answer: () => {
           const clock = VirtualClock();
-          return { actor: answerMachine.create({ clock }), clock };
+          return { actor: answerMachine.create({ clock }).actor, clock };
         },
       },
     });
@@ -647,7 +647,7 @@ describe("mountDriven with several machines", () => {
 describe("mountDriven walk ownership", () => {
   const create = () => {
     const clock = VirtualClock();
-    return { actor: checkoutMachine.create({ clock }), clock };
+    return { actor: checkoutMachine.create({ clock }).actor, clock };
   };
   const current = (root: HTMLElement) =>
     root.querySelector<HTMLElement>(".explore")?.dataset["current"];
@@ -673,7 +673,7 @@ describe("mountDriven walk ownership", () => {
     history.replaceState(undefined, "", "?machine=grouped");
     function live() {
       const clock = VirtualClock();
-      return { actor: grouped.create({ clock }), clock };
+      return { actor: grouped.create({ clock }).actor, clock };
     }
     const targets = { grouped: live };
     const context = { source: "test", text: await groupedText(), targets };
@@ -708,7 +708,7 @@ describe("mountDriven walk ownership", () => {
 describe("mountDriven runs by name", () => {
   const create = () => {
     const clock = VirtualClock();
-    return { actor: checkoutMachine.create({ clock }), clock };
+    return { actor: checkoutMachine.create({ clock }).actor, clock };
   };
   const current = (root: HTMLElement) =>
     root.querySelector<HTMLElement>(".explore")?.dataset["current"];
@@ -811,7 +811,7 @@ describe("mountDriven runs by name", () => {
 describe("a link naming several machines", () => {
   const create = () => {
     const clock = VirtualClock();
-    return { actor: checkoutMachine.create({ clock }), clock };
+    return { actor: checkoutMachine.create({ clock }).actor, clock };
   };
   const current = (root: HTMLElement) =>
     root.querySelector<HTMLElement>(".explore")?.dataset["current"];
@@ -873,7 +873,7 @@ describe("mountDriven: a machine(...) built on a clock it was not given", () => 
     const target = () => {
       const clock = VirtualClock();
       const made = stubborn.create({ clock });
-      return { actor: made, clock, made };
+      return { actor: made.actor, clock, made };
     };
     history.replaceState(null, "", "?machine=stubborn");
     const root = document.createElement("div");

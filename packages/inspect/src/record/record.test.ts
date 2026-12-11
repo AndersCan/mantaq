@@ -54,19 +54,19 @@ function run(dir: string, env: Record<string, string>): { ok: boolean; output: s
 const PASSING = `
 test("one", () => {
   const clock = VirtualClock();
-  const actor = make.create({ clock });
+  const { actor } = make.create({ clock });
   actor.send({ type: "start" });
   clock.advance(800);
   expect(actor.state.name).toBe("error");
 });
 test("fails", () => {
-  const actor = make.create();
+  const { actor } = make.create();
   actor.send({ type: "start" });
   expect(actor.state.name).toBe("idle");
 });
 test("two actors", () => {
   make.create();
-  make.create().send({ type: "start" });
+  make.create().actor.send({ type: "start" });
 });
 `;
 
@@ -107,7 +107,7 @@ describe("recordRuns", () => {
     const file = testFile(
       dir,
       `test("loop", () => {
-  const actor = make.create();
+  const { actor } = make.create();
   actor.send({ type: "start", payload: 10n } as never);
 });`,
     );
@@ -122,7 +122,7 @@ describe("recordRuns", () => {
       dir,
       `import { beforeEach } from "vitest";
 let actor: ReturnType<typeof make.create>;
-beforeEach(() => { actor = make.create(); });
+beforeEach(() => { actor = make.create().actor; });
 test("hooked", () => { actor.send({ type: "start" }); });`,
     );
     const result = run(dir, {});
@@ -137,7 +137,7 @@ test("hooked", () => { actor.send({ type: "start" }); });`,
       dir,
       `let tries = 0;
 test("flaky", { retry: 2 }, () => {
-  make.create().send({ type: "start" });
+  make.create().actor.send({ type: "start" });
   tries += 1;
   expect(tries).toBe(2);
 });`,
@@ -151,8 +151,8 @@ test("flaky", { retry: 2 }, () => {
     const dir = join(SCRATCH, "lossy");
     const file = testFile(
       dir,
-      `test("map", () => { make.create().send({ type: "start", payload: new Map() } as never); });
-test("empty", () => { make.create().send({ type: "start", payload: {} } as never); });`,
+      `test("map", () => { make.create().actor.send({ type: "start", payload: new Map() } as never); });
+test("empty", () => { make.create().actor.send({ type: "start", payload: {} } as never); });`,
     );
     const result = run(dir, {});
     expect(result.output).toContain('"map" not recorded, payload is not JSON');
@@ -222,13 +222,13 @@ describe("recordRuns replays a test that passes options", () => {
     fixture: join(HERE, "../fixtures/locked-door.ts"),
     factory: "lockedDoor",
   };
-  const unlocked = `test("unlocked", () => { const actor = make.create({ clock: VirtualClock() }); actor.send({ type: "pushDoor" }); expect(actor.state.name).toBe("openedDoor"); });`;
+  const unlocked = `test("unlocked", () => { const { actor } = make.create({ clock: VirtualClock() }); actor.send({ type: "pushDoor" }); expect(actor.state.name).toBe("openedDoor"); });`;
 
   test("ends elsewhere on the defaults: the test fails and the run is not recorded", () => {
     const dir = join(SCRATCH, "replay-differs");
     const file = testFile(
       dir,
-      `test("locked", () => { const actor = make.create({ clock: VirtualClock(), locked: true }); actor.send({ type: "pushDoor" }); expect(actor.state.name).toBe("lockedOut"); });
+      `test("locked", () => { const { actor } = make.create({ clock: VirtualClock(), locked: true }); actor.send({ type: "pushDoor" }); expect(actor.state.name).toBe("lockedOut"); });
 ${unlocked}`,
       door,
     );
@@ -248,7 +248,7 @@ ${unlocked}`,
     const dir = join(SCRATCH, "replay-same");
     const file = testFile(
       dir,
-      `test("open", () => { const actor = make.create({ clock: VirtualClock(), locked: false }); actor.send({ type: "pushDoor" }); expect(actor.state.name).toBe("openedDoor"); });`,
+      `test("open", () => { const { actor } = make.create({ clock: VirtualClock(), locked: false }); actor.send({ type: "pushDoor" }); expect(actor.state.name).toBe("openedDoor"); });`,
       door,
     );
     expect(run(dir, {}).ok).toBe(true);
@@ -265,13 +265,13 @@ describe("recordRuns on a machine(...) value", () => {
       dir,
       `test("with a clock", () => {
   const clock = VirtualClock();
-  const actor = make.create({ clock });
+  const { actor } = make.create({ clock });
   actor.send({ type: "start" });
   clock.advance(800);
   expect(actor.state.name).toBe("error");
 });
 test("without one", () => {
-  const actor = make.create();
+  const { actor } = make.create();
   actor.send({ type: "start" });
   expect(actor.clock.now()).toBe(0);
   expect(actor.state.name).toBe("waiting");
@@ -299,7 +299,7 @@ test("without one", () => {
     const file = testFile(
       dir,
       `test("greets", () => {
-  const actor = make.create({ greet: () => "yo" });
+  const { actor } = make.create({ greet: () => "yo" });
   expect(actor.context.greeting).toBe("yo");
   actor.send({ type: "wake" });
   expect(actor.state.name).toBe("awake");
@@ -316,7 +316,7 @@ test("without one", () => {
     testFile(
       dir,
       `test("opens", () => {
-  const actor = make.create({ open: true });
+  const { actor } = make.create({ open: true });
   actor.send({ type: "wake" });
   expect(actor.state.name).toBe("awake");
 });`,
@@ -362,7 +362,7 @@ function declinesAfterClose(): string {
   return `
 test("declines", () => {
   const clock = VirtualClock();
-  const actor = make.create({ clock });
+  const { actor } = make.create({ clock });
   actor.send({ type: "ask" });
   clock.advance(10);
   actor.send({ type: "close" });
@@ -371,7 +371,7 @@ test("declines", () => {
 });
 test("closes", () => {
   const clock = VirtualClock();
-  const actor = make.create({ clock });
+  const { actor } = make.create({ clock });
   actor.send({ type: "ask" });
   clock.advance(10);
   actor.send({ type: "close" });
@@ -412,7 +412,7 @@ describe("recordRuns plays the page's walk with effects held", () => {
     expect(text.includes('"closes"') && text.includes('"declines"')).toBe(true);
   });
 
-  const goes = `test("goes", () => { make.create().send({ type: "go" }); });`;
+  const goes = `test("goes", () => { make.create().actor.send({ type: "go" }); });`;
   const UNSTEADY = join(HERE, "../fixtures/unsteady.ts");
 
   test("a replay that ends elsewhere is the replay check's to report: the run is recorded", () => {

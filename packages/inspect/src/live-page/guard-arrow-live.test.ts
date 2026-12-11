@@ -42,7 +42,7 @@ describe("Getting started step 6, live", () => {
       targets: {
         [id]: () => {
           const clock = VirtualClock();
-          return { actor: meal6.create(), clock };
+          return { actor: meal6.create().actor, clock };
         },
       },
     });

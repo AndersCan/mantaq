@@ -73,7 +73,7 @@ describe("fuzz write-back", () => {
       id: "routing",
       create: () => {
         const clock = VirtualClock();
-        return { actor: stateRouting.create({ clock }), clock };
+        return { actor: stateRouting.create({ clock }).actor, clock };
       },
       payloads: {},
     };
@@ -101,7 +101,7 @@ describe("fuzz write-back", () => {
       id: "conditional",
       create: () => {
         const clock = VirtualClock();
-        return { actor: conditionalMachine.create({ clock }), clock };
+        return { actor: conditionalMachine.create({ clock }).actor, clock };
       },
       payloads: { review: [{ amount: 50 }] },
     };
@@ -206,7 +206,7 @@ describe("loops over context-changing steps", () => {
       id: "lockout",
       create: () => {
         const clock = VirtualClock();
-        return { actor: lockoutMachine.create({ clock }), clock };
+        return { actor: lockoutMachine.create({ clock }).actor, clock };
       },
     };
     const step = (event: string) => ({ kind: "event" as const, event, payload: null });
@@ -281,7 +281,7 @@ describe("fuzz budget", () => {
     id: "checkout",
     create: () => {
       const clock = VirtualClock();
-      return { actor: checkoutMachine.create({ clock }), clock };
+      return { actor: checkoutMachine.create({ clock }).actor, clock };
     },
     payloads: { paymentOk: [{ orderId: "o1" }] },
   };
@@ -319,7 +319,7 @@ describe("fuzz budget", () => {
   test("coverageGoal stops once every state and edge is hit", () => {
     const structure = toVizMachine({
       id: "checkout",
-      actor: checkoutMachine.create({ clock: VirtualClock() }),
+      actor: checkoutMachine.create({ clock: VirtualClock() }).actor,
     });
     const result = fuzz(checkout, {
       seed: DEFAULT_SEED,

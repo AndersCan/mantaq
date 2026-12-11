@@ -63,19 +63,21 @@ export const uploadRegions = machine("uploadRegions", {
         });
       },
     });
-    return Actor({
-      clock,
-      inputs: [],
-      internal: [photoUploaded],
-      states: [showingUploadScreen, showingUploadedPhoto],
-      initial: showingUploadScreen,
-      regions: { upload, network },
-      setup: (m) => {
-        m.state(showingUploadScreen).on(photoUploaded, {
-          to: [showingUploadedPhoto],
-          handler: () => ({ state: showingUploadedPhoto }),
-        });
-      },
-    });
+    return {
+      actor: Actor({
+        clock,
+        inputs: [],
+        internal: [photoUploaded],
+        states: [showingUploadScreen, showingUploadedPhoto],
+        initial: showingUploadScreen,
+        regions: { upload, network },
+        setup: (m) => {
+          m.state(showingUploadScreen).on(photoUploaded, {
+            to: [showingUploadedPhoto],
+            handler: () => ({ state: showingUploadedPhoto }),
+          });
+        },
+      }),
+    };
   },
 });

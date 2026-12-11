@@ -6,8 +6,8 @@ const on = state("on")();
 const flip = event("flip")();
 
 export const deskLamp = machine("lamp", {
-  create: () =>
-    Actor({
+  create: () => ({
+    actor: Actor({
       inputs: [flip],
       states: [off, on],
       initial: off,
@@ -15,6 +15,7 @@ export const deskLamp = machine("lamp", {
         m.state(off).on(flip, { to: [on], handler: () => ({ state: on }) });
       },
     }),
+  }),
 });
 
 export const lampExpectations = { machine: "lamp", states: { on: { neverSee: [{}] } } };

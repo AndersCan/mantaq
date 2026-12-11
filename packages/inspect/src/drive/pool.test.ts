@@ -39,7 +39,7 @@ describe("a step on a pool names the part that moved after it", () => {
 describe("regions record their outputs too", () => {
   test("the upload region's photoUploaded reaches its parent", () => {
     const machine = toViz([
-      { id: "photoUpload", actor: uploadRegions.create({ clock: VirtualClock() }) },
+      { id: "photoUpload", actor: uploadRegions.create({ clock: VirtualClock() }).actor },
     ]).machines[0];
     expect(machine?.partOutputs).toEqual({ upload: ["photoUploaded"] });
   });

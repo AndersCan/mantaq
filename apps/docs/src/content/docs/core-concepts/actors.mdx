@@ -21,6 +21,8 @@ import { checkoutMachine } from "./checkout";
 const { actor: checkout } = checkoutMachine.create();
 ```
 
+`create` returns `{ actor, ... }`: the actor, plus any extra fields the machine hands out beside it. Destructure `actor` to use it.
+
 Needs [checkout.ts](https://github.com/anderscan/mantaq/blob/main/apps/docs/src/content/docs/checkout.ts) and `@mantaq/sugar`.
 
 The checkout actor moves through `basicInfo`, `shippingAddress`, `payment`, `submitting` and `success`; `back` steps to the previous state, and `error` is reached from `submitting`.

@@ -24,6 +24,6 @@ export const stateRouting = machine("stateRouting", {
         });
       },
     });
-    return actor;
+    return { actor };
   },
 });

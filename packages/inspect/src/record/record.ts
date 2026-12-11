@@ -5,7 +5,7 @@ import type { VizJson, VizStep } from "@mantaq/viz";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { afterEach, expect } from "vite-plus/test";
-import { isActor, messageOf, otherActorsOf } from "../fuzz/run.ts";
+import { messageOf, otherActorsOf } from "../fuzz/run.ts";
 import type { FuzzTarget } from "../fuzz/run.ts";
 import { replaySteps } from "../live-page/replay.ts";
 import { heldSteps, normalizeRun, RUN_DROPPED } from "./runs.ts";
@@ -16,7 +16,7 @@ interface Recorded {
   steps: VizStep[];
 }
 
-type Made = AnyActor<unknown> | { actor: AnyActor<unknown> };
+type Made = { actor: AnyActor<unknown> };
 
 interface Pending {
   actor: AnyActor<unknown>;
@@ -41,7 +41,7 @@ let pending: Pending[] = [];
 const files = new Map<string, Map<string, Recorded[]>>();
 
 function actorOf(made: Made): AnyActor<unknown> {
-  return "actor" in made ? made.actor : made;
+  return made.actor;
 }
 
 function isJson(value: unknown): boolean {
@@ -103,7 +103,7 @@ function pageTarget(each: Pending): FuzzTarget {
     create: () => {
       const clock = VirtualClock();
       const made = each.replay(clock);
-      return isActor(made) ? { actor: made, clock } : { actor: made.actor, clock, made };
+      return { actor: made.actor, clock, made };
     },
   };
 }

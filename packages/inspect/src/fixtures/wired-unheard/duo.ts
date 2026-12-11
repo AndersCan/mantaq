@@ -9,18 +9,20 @@ const b = event("b")();
 
 export const duo = machine("duo", {
   create: ({ clock }) => {
-    return Actor({
-      inputs: [chime],
-      outputs: [a, b],
-      states: [ready],
-      initial: ready,
-      clock,
-      setup: (m) => {
-        m.state(ready).on(chime, {
-          to: [ready],
-          handler: () => ({ state: ready, emit: [a.create(), b.create()] }),
-        });
-      },
-    });
+    return {
+      actor: Actor({
+        inputs: [chime],
+        outputs: [a, b],
+        states: [ready],
+        initial: ready,
+        clock,
+        setup: (m) => {
+          m.state(ready).on(chime, {
+            to: [ready],
+            handler: () => ({ state: ready, emit: [a.create(), b.create()] }),
+          });
+        },
+      }),
+    };
   },
 });

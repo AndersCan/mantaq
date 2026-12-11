@@ -82,7 +82,9 @@ describe("expectNoDesignErrors", () => {
   test("fails on a declared state no path leads to", () => {
     expect(() =>
       expectNoDesignErrors({
-        machine: asMachine("orphan", { create: ({ clock }) => createOrphanActor(clock) }),
+        machine: asMachine("orphan", {
+          create: ({ clock }) => ({ actor: createOrphanActor(clock) }),
+        }),
         fuzz: false,
       }),
     ).toThrow(/orphan can never be reached\. No transition leads into orphan\./);
@@ -90,7 +92,9 @@ describe("expectNoDesignErrors", () => {
 
   test("lists only states with no path from the initial state", () => {
     const { machine } = inspect({
-      machine: asMachine("orphan", { create: ({ clock }) => createOrphanActor(clock) }),
+      machine: asMachine("orphan", {
+        create: ({ clock }) => ({ actor: createOrphanActor(clock) }),
+      }),
       fuzz: false,
     });
     expect(unreachableStates(machine)).toEqual(["orphan"]);
@@ -98,7 +102,9 @@ describe("expectNoDesignErrors", () => {
 
   test("an undetermined edge leaves reachability unproven, so nothing is reported", () => {
     const { machine } = inspect({
-      machine: asMachine("orphan", { create: ({ clock }) => createOrphanActor(clock) }),
+      machine: asMachine("orphan", {
+        create: ({ clock }) => ({ actor: createOrphanActor(clock) }),
+      }),
       fuzz: false,
     });
     const edges = machine.edges.map((edge) => (edge.event === "go" ? { ...edge, to: null } : edge));
@@ -189,7 +195,7 @@ describe("design error details", () => {
   test("reports an effect that sends an event its state does not handle", () => {
     const { machine } = inspect({
       machine: asMachine("send", {
-        create: ({ clock }) => createUnhandledSendActor(clock),
+        create: ({ clock }) => ({ actor: createUnhandledSendActor(clock) }),
       }),
       fuzz: false,
     });
@@ -200,7 +206,9 @@ describe("design error details", () => {
 
   test("a state reached only through onAny is not reported", () => {
     const { machine } = inspect({
-      machine: asMachine("any", { create: ({ clock }) => createAnyActor(clock, true) }),
+      machine: asMachine("any", {
+        create: ({ clock }) => ({ actor: createAnyActor(clock, true) }),
+      }),
       fuzz: false,
     });
     expect(unreachableStates(machine)).toEqual([]);
@@ -208,7 +216,9 @@ describe("design error details", () => {
 
   test("a state no onAny edge reaches is still reported", () => {
     const { machine } = inspect({
-      machine: asMachine("any", { create: ({ clock }) => createAnyActor(clock, false) }),
+      machine: asMachine("any", {
+        create: ({ clock }) => ({ actor: createAnyActor(clock, false) }),
+      }),
       fuzz: false,
     });
     expect(unreachableStates(machine)).toEqual(["orphan"]);
@@ -216,7 +226,9 @@ describe("design error details", () => {
 
   test("an effect edge does not make its target reachable", () => {
     const { machine } = inspect({
-      machine: asMachine("orphan", { create: ({ clock }) => createOrphanActor(clock) }),
+      machine: asMachine("orphan", {
+        create: ({ clock }) => ({ actor: createOrphanActor(clock) }),
+      }),
       fuzz: false,
     });
     const edges = [
@@ -247,16 +259,18 @@ describe("design error details", () => {
               m.state(first).on(go, { to: [second], handler: () => ({ state: second }) });
             },
           });
-          return Actor({
-            clock,
-            inputs: [go],
-            states: [idle],
-            initial: idle,
-            regions: { child },
-            setup: (m) => {
-              m.state(idle).on(go, { to: [idle], handler: () => ({ state: idle }) });
-            },
-          });
+          return {
+            actor: Actor({
+              clock,
+              inputs: [go],
+              states: [idle],
+              initial: idle,
+              regions: { child },
+              setup: (m) => {
+                m.state(idle).on(go, { to: [idle], handler: () => ({ state: idle }) });
+              },
+            }),
+          };
         },
       }),
       fuzz: false,
@@ -270,7 +284,7 @@ describe("design error details", () => {
   test("lists thrown, unhandled-send and orphan errors in that order", () => {
     const { machine } = inspect({
       machine: asMachine("send", {
-        create: ({ clock }) => createUnhandledSendActor(clock),
+        create: ({ clock }) => ({ actor: createUnhandledSendActor(clock) }),
       }),
       fuzz: false,
     });
@@ -292,8 +306,8 @@ describe("design error details", () => {
 
 describe("handlers and effects with no description", () => {
   const expected = [
-    "finish from any state has no description. The m.any().on(finish) handler (documented.ts:53) has no /** */ comment, so the Step list shows nothing under finish. Add /** what happened and what the machine does next */ on the line above that .on under m.any().",
-    "last in done has no description. The handler for last in done (documented.ts:47) has no /** */ comment, so the Step list shows nothing under last. Add /** what happened and what the machine does next */ on the line above that .on under m.state(...).",
+    "finish from any state has no description. The m.any().on(finish) handler (documented.ts:54) has no /** */ comment, so the Step list shows nothing under finish. Add /** what happened and what the machine does next */ on the line above that .on under m.any().",
+    "last in done has no description. The handler for last in done (documented.ts:48) has no /** */ comment, so the Step list shows nothing under last. Add /** what happened and what the machine does next */ on the line above that .on under m.state(...).",
     'tidy in done has no description. No .effect link under m.state(done) has a /** */ comment, so the Step list shows nothing under "Entering done runs:". Add /** what happens while done runs tidy */ on the line above .effect( under m.state(done).',
   ];
   const sorted = [expected[0], expected[2], expected[1]];

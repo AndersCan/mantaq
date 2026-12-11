@@ -133,7 +133,7 @@ describe("scanAppCode", () => {
 describe("scanAppCode unheard outputs", () => {
   const UNHEARD = join(ROOT, "wired-unheard");
   const duo = join(UNHEARD, "duo.ts");
-  const header = `import { duo } from ${JSON.stringify(duo)};\nconst actor = duo.create();\nfunction note(): void {}\n`;
+  const header = `import { duo } from ${JSON.stringify(duo)};\nconst { actor } = duo.create();\nfunction note(): void {}\n`;
 
   async function unheardWith(listeners: string | null) {
     const dir = scratch(join(UNHEARD, "tsconfig.json"));

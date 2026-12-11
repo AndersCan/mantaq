@@ -21,7 +21,7 @@ const timed: FuzzTarget = {
   id: "timed",
   create: () => {
     const clock = VirtualClock();
-    return { actor: timedMachine.create({ clock }), clock };
+    return { actor: timedMachine.create({ clock }).actor, clock };
   },
 };
 

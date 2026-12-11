@@ -24,38 +24,40 @@ function resetHandler() {
 export const credit = machine("credit", {
   create: ({ clock }) => {
     const initialContext: CreditContext = { tier: "standard" };
-    return Actor({
-      inputs: [setTier, apply, decide, reset],
-      states: [idle, manualReview, approved, rejected],
-      initial: idle,
-      clock,
-      context: initialContext,
-      setup: (m) => {
-        m.state(idle)
-          .on(setTier, {
-            handler: (event, { context }) => {
-              const current = context.get();
-              current.tier = event.payload.tier;
-              context.set(current);
-              return {};
-            },
-          })
-          .on(apply, {
-            to: [manualReview, approved, rejected],
-            handler: (event, { context }) => {
-              const { score, amount } = event.payload;
-              if (score < 600) return { state: rejected };
-              if (amount > 50000 && context.get().tier !== "gold") return { state: manualReview };
-              return { state: approved };
-            },
+    return {
+      actor: Actor({
+        inputs: [setTier, apply, decide, reset],
+        states: [idle, manualReview, approved, rejected],
+        initial: idle,
+        clock,
+        context: initialContext,
+        setup: (m) => {
+          m.state(idle)
+            .on(setTier, {
+              handler: (event, { context }) => {
+                const current = context.get();
+                current.tier = event.payload.tier;
+                context.set(current);
+                return {};
+              },
+            })
+            .on(apply, {
+              to: [manualReview, approved, rejected],
+              handler: (event, { context }) => {
+                const { score, amount } = event.payload;
+                if (score < 600) return { state: rejected };
+                if (amount > 50000 && context.get().tier !== "gold") return { state: manualReview };
+                return { state: approved };
+              },
+            });
+          m.state(manualReview).on(decide, {
+            to: [approved, rejected],
+            handler: (event) => ({ state: event.payload.approve ? approved : rejected }),
           });
-        m.state(manualReview).on(decide, {
-          to: [approved, rejected],
-          handler: (event) => ({ state: event.payload.approve ? approved : rejected }),
-        });
-        m.state(approved).on(reset, { to: [idle], handler: resetHandler });
-        m.state(rejected).on(reset, { to: [idle], handler: resetHandler });
-      },
-    });
+          m.state(approved).on(reset, { to: [idle], handler: resetHandler });
+          m.state(rejected).on(reset, { to: [idle], handler: resetHandler });
+        },
+      }),
+    };
   },
 });

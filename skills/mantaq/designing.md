@@ -47,8 +47,8 @@ Skip what is already there: `@mantaq/core` in package.json, `mantaqViz` in the v
    const accept = event("ACCEPT")();
 
    export const invite = machine("invite", {
-     create: ({ log = console.log }: { log?: (line: string) => void }) =>
-       Actor({
+     create: ({ log = console.log }: { log?: (line: string) => void }) => ({
+       actor: Actor({
          inputs: [accept],
          states: [waitingForAnswer, accepted],
          initial: waitingForAnswer,
@@ -63,10 +63,11 @@ Skip what is already there: `@mantaq/core` in package.json, `mantaqViz` in the v
            });
          },
        }),
+     }),
    });
    ```
 
-   A timer: `create: ({ clock }) => Actor({ clock, … })`; the effect reads it from its `input`:
+   A timer: `create: ({ clock }) => ({ actor: Actor({ clock, … }) })`; the effect reads it from its `input`:
 
    ```ts
    import { Actor, event, machine, state } from "@mantaq/core";
@@ -87,8 +88,8 @@ Skip what is already there: `@mantaq/core` in package.json, `mantaqViz` in the v
 
    /** Placeholder, not decided: each timeout can ask again, so this actor is reused for every ask. Closing the invite ends it in `inviteClosed`, the only final state. */
    export const timedInvite = machine("timedInvite", {
-     create: ({ clock }) =>
-       Actor({
+     create: ({ clock }) => ({
+       actor: Actor({
          clock,
          inputs: [askAgain, giveUp],
          internal: [waitedTooLong],
@@ -120,6 +121,7 @@ Skip what is already there: `@mantaq/core` in package.json, `mantaqViz` in the v
              });
          },
        }),
+     }),
    });
    ```
 

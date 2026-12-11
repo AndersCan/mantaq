@@ -3,7 +3,6 @@ import type { VizActorRef, VizDocument, VizJson, VizStep } from "@mantaq/viz";
 import type { FuzzTarget } from "../fuzz/run.ts";
 import { grouped } from "../fixtures/grouped.ts";
 import { inspect } from "../inspect/inspect.ts";
-import { isActor } from "../fuzz/run.ts";
 import { join } from "node:path";
 import { lockedDoor } from "../fixtures/locked-door.ts";
 import { orderMachine } from "../../../examples/order/order.ts";
@@ -20,14 +19,13 @@ import { VIZ_SCHEMA_VERSION } from "@mantaq/viz";
 
 const FIXTURES = join(import.meta.dirname, "..", "fixtures");
 
-/** A fixture machine, run on a clock of its own; a factory that made `{ actor, ... }` keeps the rest as `made`. */
+/** A fixture machine, run on a clock of its own; the factory's whole `{ actor, ... }` is kept as `made`. */
 function fixtureTarget(machine: Machine): FuzzTarget {
   return {
     id: machine.id,
     create: () => {
       const clock = VirtualClock();
       const made = machine.create({ clock });
-      if (isActor(made)) return { actor: made, clock };
       return { actor: made.actor, clock, made };
     },
   };

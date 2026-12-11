@@ -11,16 +11,18 @@ const paid = event("paid")();
 
 export const groupedRefused = machine("grouped-refused", {
   create: ({ clock }) => {
-    return Actor({
-      inputs: [paid],
-      states: [waiting, done],
-      initial: waiting,
-      clock,
-      setup: (m) => {
-        m.state(waiting)
-          /** Paying ends the order. */
-          .on(paid, { to: [done], handler: () => ({ state: done }) });
-      },
-    });
+    return {
+      actor: Actor({
+        inputs: [paid],
+        states: [waiting, done],
+        initial: waiting,
+        clock,
+        setup: (m) => {
+          m.state(waiting)
+            /** Paying ends the order. */
+            .on(paid, { to: [done], handler: () => ({ state: done }) });
+        },
+      }),
+    };
   },
 });

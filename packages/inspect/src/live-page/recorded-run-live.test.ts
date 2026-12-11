@@ -31,11 +31,11 @@ function open(text: string, options: Opened): HTMLElement {
     targets: {
       timed: () => {
         const clock = VirtualClock();
-        return { actor: timedMachine.create({ clock }), clock };
+        return { actor: timedMachine.create({ clock }).actor, clock };
       },
       ticker: () => {
         const clock = VirtualClock();
-        return { actor: ticker.create({ clock }), clock };
+        return { actor: ticker.create({ clock }).actor, clock };
       },
     },
   });

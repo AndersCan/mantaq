@@ -11,8 +11,8 @@ const expired = event("expired")();
 const start = event("start")();
 
 export const armed = machine("armed", {
-  create: ({ clock }) =>
-    Actor({
+  create: ({ clock }) => ({
+    actor: Actor({
       inputs: [start],
       internal: [expired],
       states: [waiting, stopped],
@@ -28,11 +28,12 @@ export const armed = machine("armed", {
           .on(expired, { to: [stopped], handler: () => ({ state: stopped }) });
       },
     }),
+  }),
 });
 
 export const quiet = machine("quiet", {
-  create: ({ clock }) =>
-    Actor({
+  create: ({ clock }) => ({
+    actor: Actor({
       inputs: [start],
       internal: [expired],
       states: [waiting, stopped],
@@ -48,4 +49,5 @@ export const quiet = machine("quiet", {
           .on(expired, { to: [stopped], handler: () => ({ state: stopped }) });
       },
     }),
+  }),
 });

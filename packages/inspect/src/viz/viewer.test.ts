@@ -20,7 +20,9 @@ function mount(viz: VizDocument, options: Parameters<typeof mountViewer>[2] = {}
 }
 
 function checkout(): VizDocument {
-  return toViz([{ id: "checkout", actor: checkoutMachine.create({ clock: VirtualClock() }) }]);
+  return toViz([
+    { id: "checkout", actor: checkoutMachine.create({ clock: VirtualClock() }).actor },
+  ]);
 }
 
 /** Checkout as an undeclared actor would export it: `back` targets unknown. */
