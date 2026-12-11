@@ -256,10 +256,10 @@ export function Actor<
 
     send(event: CreatedOf<Inputs[number]>): void {
       if (disposed) return;
-      const outside = internalIds.has(event.type) && !inputIds.has(event.type);
-      if (outside)
-        enterError("unhandled", { event, error: new Error("[Actor] internal event sent") });
-      else dispatch(event);
+      if (internalIds.has(event.type) && !inputIds.has(event.type)) {
+        return enterError("unhandled", { event, error: new Error("[Actor] internal event sent") });
+      }
+      dispatch(event);
       emitChangeIfDirty();
     },
 
