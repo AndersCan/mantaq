@@ -6,6 +6,7 @@ import fc from "fast-check";
 const seedResult = parseSeed(seedEnvironment);
 
 export const seedError = Either.getLeft(seedResult);
+if (seedError !== undefined) throw new Error(seedError.message);
 
 const globalConfig = { numRuns: 100, endOnFailure: true, verbose: 1 };
 
