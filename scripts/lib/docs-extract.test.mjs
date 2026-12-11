@@ -1,5 +1,5 @@
-import assert from "node:assert/strict";
 import { extractTsBlocks, joinChain, nodeOnlyName, snippetChains } from "./docs-extract.mjs";
+import assert from "node:assert/strict";
 import { test } from "node:test";
 
 test("a double-quoted node: import is reported with its quotes", () => {

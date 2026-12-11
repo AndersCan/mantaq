@@ -209,10 +209,13 @@ for (const readme of readmes) {
     writeFileSync(join(SNIPPET_DIR, file), block.code + "\n");
   }
 }
-// Docs pages: a page's blocks build on each other, so each chain of them compiles as one file.
-// `./checkout` and `../checkout` are the page's example, apps/docs/src/content/docs/checkout.ts.
+/** A docs page block's import specifier: `./checkout` and `../checkout` are apps/docs/src/content/docs/checkout.ts. */
+function resolve(from) {
+  return /^\.\.?\/checkout$/.test(from) ? "./checkout.ts" : from;
+}
+
+/** A page's blocks build on each other, so each chain of them compiles as one file. */
 symlinkSync(join(DOCS_DIR, "checkout.ts"), join(SNIPPET_DIR, "checkout.ts"));
-const resolve = (from) => (/^\.\.?\/checkout$/.test(from) ? "./checkout.ts" : from);
 let pageBlocks = 0;
 for (const page of pages) {
   const slug = relative(ROOT, page).replace(/[^\w]+/g, "_");
@@ -220,7 +223,8 @@ for (const page of pages) {
   skipped += blocks.filter((block) => block.skip).length;
   for (const [index, chain] of snippetChains(blocks).entries()) {
     const joined = joinChain(chain, { resolve });
-    const file = `${slug}__C${index + 1}.ts`;
+    const chainNumber = index + 1;
+    const file = `${slug}__C${chainNumber}.ts`;
     snippetOrigin.set(file, { doc: relative(ROOT, page), segments: joined.segments });
     writeFileSync(join(SNIPPET_DIR, file), joined.code);
     pageBlocks += chain.length;
@@ -253,15 +257,23 @@ const snippetTsc = spawnSync(
   ["-p", SNIPPET_DIR, "--pretty", "false"],
   { encoding: "utf8" },
 );
-/** `doc:line:col` for a line of a generated file; an import line of a chain names the chain's first block. */
+/**
+ * @typedef {object} DocPositionOptions
+ * @property {number} line the line in the generated file
+ * @property {string} col the column
+ */
+
+/**
+ * `doc:line:col` for a line of a generated file; an import line of a chain names the chain's first block.
+ * @param {DocPositionOptions} position
+ */
 function docPosition(file, position) {
   const origin = snippetOrigin.get(file);
   if (!origin) return `${file}(${position.line},${position.col})`;
   const segment =
-    origin.segments.findLast((candidate) => candidate.start <= position.line) ??
-    origin.segments[0];
-  const offset = Math.max(position.line - segment.start + 1, 0);
-  return `${origin.doc}:${segment.blockLine + offset}:${position.col} (block at line ${segment.blockLine})`;
+    origin.segments.findLast((candidate) => candidate.start <= position.line) ?? origin.segments[0];
+  const docLine = segment.blockLine + Math.max(position.line - segment.start + 1, 0);
+  return `${origin.doc}:${docLine}:${position.col} (block at line ${segment.blockLine})`;
 }
 
 const snippetCount = [...snippetOrigin.keys()].filter((file) => file.includes("__L")).length;

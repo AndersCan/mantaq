@@ -76,7 +76,8 @@ function splitImportNames(list) {
 }
 
 // `<!-- docs-check: skip -->` in markdown; MDX has no HTML comments, so `{/* docs-check: skip */}` there.
-const SNIPPET_MARKER = /^(?:<!--\s*docs-check:\s*(\w+)\s*-->|\{\/\*\s*docs-check:\s*(\w+)\s*\*\/\})$/;
+const SNIPPET_MARKER =
+  /^(?:<!--\s*docs-check:\s*(\w+)\s*-->|\{\/\*\s*docs-check:\s*(\w+)\s*\*\/\})$/;
 
 /**
  * ```ts fenced blocks in a markdown file, with their 1-based start line.
@@ -98,8 +99,8 @@ export function extractTsBlocks(source) {
     }
     let previous = index - 1;
     while (previous >= 0 && lines[previous].trim() === "") previous--;
-    const marker = previous >= 0 ? lines[previous].trim().match(SNIPPET_MARKER) : null;
-    const name = marker ? (marker[1] ?? marker[2]) : undefined;
+    const marker = previous >= 0 ? (lines[previous].trim().match(SNIPPET_MARKER) ?? []) : [];
+    const name = marker[1] ?? marker[2];
     blocks.push({
       line: index + 1,
       code: body.join("\n"),
@@ -127,10 +128,29 @@ export function snippetChains(blocks) {
 
 const IMPORT_STATEMENT = /^import\s+(type\s+)?([\s\S]*?)\s+from\s*["']([^"']+)["'];?[ \t]*$/gm;
 
+/** A named import as a `type` one when its statement is `import type` (`statement.typeOnly`). */
+function importName(name, statement) {
+  if (!statement.typeOnly || name.startsWith("type ")) return name;
+  return `type ${name}`;
+}
+
+/** The merged `import { ... }` line for one module; a name imported both ways keeps the value import. */
+function namedImportLine([module, names]) {
+  const kept = [...names].filter((name) => !(name.startsWith("type ") && names.has(name.slice(5))));
+  const list = kept.join(", ");
+  return `import { ${list} } from "${module}";`;
+}
+
+/**
+ * @typedef {object} JoinChainOptions
+ * @property {(from: string) => string} resolve the module a block's import specifier compiles against
+ */
+
 /**
  * One file for a chain of blocks. Every block's imports move into one merged header, so two
  * blocks may import the same name; their lines are blanked, so each block keeps its line count.
  * `segments` maps the file back: the block at `blockLine` starts at file line `start`.
+ * @param {JoinChainOptions} options
  */
 export function joinChain(chain, options) {
   const named = new Map();
@@ -138,26 +158,19 @@ export function joinChain(chain, options) {
   const bodies = chain.map((block) =>
     block.code.replace(IMPORT_STATEMENT, (statement, typeOnly, clause, from) => {
       const module = options.resolve(from);
-      const braces = clause.match(/^(?:([\w$]+)\s*,\s*)?\{([^}]*)\}$/);
-      if (!braces) {
-        whole.add(`import ${typeOnly ?? ""}${clause} from "${module}";`);
-      } else {
-        if (braces[1]) whole.add(`import ${braces[1]} from "${module}";`);
-        if (!named.has(module)) named.set(module, new Set());
-        for (const name of braces[2].split(",").map((part) => part.trim())) {
-          if (name) named.get(module).add(typeOnly && !name.startsWith("type ") ? `type ${name}` : name);
-        }
-      }
+      const typeWord = typeOnly ?? "";
+      const [, defaultName, list] = clause.match(/^(?:([\w$]+)\s*,\s*)?\{([^}]*)\}$/) ?? [];
+      if (list === undefined) whole.add(`import ${typeWord}${clause} from "${module}";`);
+      if (defaultName) whole.add(`import ${defaultName} from "${module}";`);
+      const names = named.get(module) ?? new Set();
+      named.set(module, names);
+      const parts = (list ?? "").split(",").map((part) => part.trim());
+      for (const name of parts.filter(Boolean)) names.add(importName(name, { typeOnly }));
       return "\n".repeat(statement.split("\n").length - 1);
     }),
   );
-  const header = [
-    ...whole,
-    ...[...named].map(([module, names]) => {
-      const kept = [...names].filter((name) => !(name.startsWith("type ") && names.has(name.slice(5))));
-      return `import { ${kept.join(", ")} } from "${module}";`;
-    }),
-  ];
+  const used = [...named].filter(([, names]) => names.size > 0);
+  const header = [...whole, ...used.map(namedImportLine)];
   const segments = [];
   let start = header.length + 1;
   for (const [index, block] of chain.entries()) {
