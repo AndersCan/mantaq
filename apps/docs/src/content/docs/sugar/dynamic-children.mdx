@@ -11,27 +11,36 @@ import Machine from "@mantaq/inspect/astro/Machine.astro";
 
 ## Why
 
-Children that arrive at runtime, with an unknown count, need spawning, lookup, removal and fan-out. `ActorMap` does that for one actor shape. When the children are known at construction, use `regions` instead.
+Children that arrive at runtime, with an unknown count, need spawning, lookup, removal and fan-out. `ActorMap` does that for one actor shape. When the children are known at construction, use [`regions`](/mantaq/getting-started/regions/) instead.
 
 ## How
 
-### ActorMap
-
 ```ts
-const orders = createActorMap(createOrderWorker);
-orders.spawn("ord_1"); // createOrderWorker("ord_1")
+import { Actor, event, state } from "@mantaq/core";
+import { broadcast, createActorMap } from "@mantaq/sugar";
+
+const picking = state("picking")();
+const shipped = state("shipped")().final();
+const open = state("open")();
+const ship = event("ship")();
+const cancel = event("cancel")();
+const checkoutDone = event("checkoutDone")<{ orderId: string }>();
+const cancelAll = event("cancelAll")();
 ```
+
+### ActorMap
 
 Constructor: `createActorMap(factory, options?)`. Factory receives the key and
 returns the actor. Every `spawn(key)` creates a fresh instance.
 
-**Not a map of things.** The constructor is a factory, the actor to
-replicate. `createActorMap(shop)` means "spawn copies of `shop`-shaped actors."
+**The argument is a factory, not an actor.** `createActorMap` takes a function
+that builds one actor per key. `createActorMap((orderId) => Actor({...}))` is the
+shape, as in the example below.
 
 ### One actor, many instances
 
 ```ts
-const orders = createActorMap((orderId) =>
+const createOrderWorker = (orderId: string) =>
   Actor({
     inputs: [ship, cancel],
     states: [picking, shipped],
@@ -42,43 +51,60 @@ const orders = createActorMap((orderId) =>
         .on(ship, { to: [shipped], handler: () => ({ state: shipped }) })
         .on(cancel, { to: [picking], handler: () => ({ state: picking }) });
     },
-  }),
-);
+  });
+
+const orders = createActorMap(createOrderWorker);
+orders.spawn("ord_1"); // createOrderWorker("ord_1")
 ```
 
-Same actor, fresh per key. `spawn("ord_1")` twice, two independent workers.
+Each example below defines its own `orders` map. The code in each one replaces the previous `orders`.
+
+A second `spawn("ord_1")` disposes the first worker and leaves one fresh one.
+`ensure(key)` spawns only when the key is missing.
 
 A child that answers back holds its receiver in context. The map does no
-wiring:
+wiring. `shop` is the parent actor, defined below:
 
 ```ts
-const orders = createActorMap((orderId) =>
+const ordersReporting = createActorMap((orderId) =>
   Actor({
     inputs: [ship],
     states: [picking, shipped],
     initial: picking,
     context: { orderId, reportTo: shop },
-    setup: () => {},
+    setup: (m) => {
+      m.state(picking).on(ship, {
+        to: [shipped],
+        handler: (_, { context }) => {
+          const { orderId, reportTo } = context.get();
+          reportTo.send(checkoutDone.create({ orderId }));
+          return { state: shipped };
+        },
+      });
+    },
   }),
 );
 ```
 
-The child calls `context.get().reportTo.send(...)` when it has a result.
+The child sends `checkoutDone` to `reportTo` when it ships.
 
 ### Operations
 
 ```ts
 orders.spawn("ord_1");
-orders.ensure("ord_1"); // no-op if exists
+orders.ensure("ord_1"); // spawns only if missing
 orders.send("ord_1", ship.create());
 orders.kill("ord_1");
 orders.has("ord_1"); // boolean
 orders.keys(); // string[]
+orders.size; // number
 orders.get("ord_1"); // the live child actor, or undefined
 orders.snapshot("ord_1"); // Snapshot | undefined
 ```
 
 ### The shop parent
+
+`ordersReporting` is the reporting variant above: its children send `checkoutDone` to `shop`.
 
 ```ts
 const shop = Actor({
@@ -88,13 +114,13 @@ const shop = Actor({
   setup: (m) => {
     m.state(open).on(checkoutDone, {
       handler: (event) => {
-        orders.ensure(event.payload.orderId);
+        ordersReporting.ensure(event.payload.orderId);
         return {};
       },
     });
     m.any().on(cancelAll, {
       handler: () => {
-        broadcast(orders, cancel.create());
+        broadcast(ordersReporting, cancel.create());
         return {};
       },
     });
@@ -102,24 +128,23 @@ const shop = Actor({
 });
 ```
 
-`ensure` spawns only if missing. No duplicate workers for the same id.
-
 ### Auto-reap
 
+A child completes when it enters a final state, such as `shipped`.
 `{ autoReap: true }` removes a child the moment it completes or dies into
 `__error`. No manual cleanup.
 
 ```ts
-const orders = createActorMap(createOrderWorker, { autoReap: true });
+const ordersAutoReap = createActorMap(createOrderWorker, { autoReap: true });
 
-orders.spawn("ord_1"); // size 1
-orders.send("ord_1", ship.create()); // worker ships, auto-removed
-orders.has("ord_1"); // false
+ordersAutoReap.spawn("ord_1"); // size 1
+ordersAutoReap.send("ord_1", ship.create()); // worker ships, auto-removed
+ordersAutoReap.has("ord_1"); // false
 ```
 
 ### See it
 
-Each photo you add starts its own child: its key shows as a chip on the state it is in, a click on the chip or on its row in the Step tab follows it, and a click on an arrow then sends to that child.
+The photo queue below (`photo-queue.ts`) shows the same map live. Each photo you add starts its own child: its key shows as a [chip](/mantaq/guides/visualizer/) on the state it is in, a click on the chip or on its row in the [Step tab](/mantaq/guides/visualizer/) follows it, and a click on an arrow then sends to that child.
 
 <div data-pagefind-ignore>
 

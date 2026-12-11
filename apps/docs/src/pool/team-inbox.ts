@@ -16,7 +16,6 @@ export const teamInboxMachine = machine("teamInbox", {
       name: "team",
       workers: 3,
       run: (_items, { signal }) => wait({ clock, ms: 1000, signal }),
-      clock,
     });
   },
 });

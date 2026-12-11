@@ -56,12 +56,12 @@ const {
 
 ### Return type
 
-`states()` returns `{ [K in T]: StateRef<K> }`. Dot or bracket access:
+`states()` returns a record keyed by state name. `states("payment")` gives `StateRef<"payment", unknown, false>`, and `{ name, final: true }` entries give `final` as `true`. Dot or bracket access:
 
 ```ts
 const s = states("basicInfo", "payment");
-s.basicInfo; // StateRef<"basicInfo">
-s["payment"]; // StateRef<"payment">
+s.basicInfo; // StateRef<"basicInfo", unknown, false>
+s["payment"]; // StateRef<"payment", unknown, false>
 ```
 
 Destructure or keep the record:
@@ -73,6 +73,9 @@ const { basicInfo, payment } = states("basicInfo", "payment");
 ### With an actor
 
 ```ts
+import { Actor } from "@mantaq/core";
+import { events, states } from "@mantaq/sugar";
+
 const { basicInfo, payment, success } = states("basicInfo", "payment", {
   name: "success",
   final: true,
@@ -89,3 +92,7 @@ const checkout = Actor({
   },
 });
 ```
+
+This reduced checkout keeps three states and two events; it skips the shipping, submitting and error states of the full checkout example (`apps/docs/src/content/docs/checkout.ts`).
+
+Actor takes `inputs` (events it accepts), `states`, `initial`, and `setup`, where `m.state(s).on(event, { to, handler })` defines each transition.

@@ -9,13 +9,26 @@ One parent machine owns an `ActorMap` of short-lived request handlers, one per o
 
 ## Why
 
-Every request needs its own state, a deadline and a reply, and the parent must not keep finished handlers. Handlers settle once, answer or time out, and are removed automatically, so the parent only reads their outputs.
+Every request needs its own state, a deadline and a reply, and the parent must not keep finished handlers. Handlers settle once, answer or time out, and with `autoReap: true` are removed automatically, so the parent only reads their outputs.
 
 ## How
 
 ### The request handler
 
 ```ts
+import { Actor, VirtualClock, state, event, type Clock } from "@mantaq/core";
+import { createActorMap, states, events, withTimeout, onOutput } from "@mantaq/sugar";
+
+type Settled = {
+  orderId: string;
+  status: "answered" | "timedOut";
+  result?: string;
+};
+
+type ManagerContext = {
+  results: Record<string, Settled>;
+};
+
 const request = event("request")<{ orderId: string; timeoutMs: number }>();
 const answer = event("answer")<{ orderId: string; result: string }>();
 const { timeout } = events("timeout");
@@ -25,7 +38,7 @@ const { idle, pending } = states("idle", "pending");
 const answered = state("answered")().final();
 const timedOut = state("timedOut")().final();
 
-function createRequestHandler(orderId: string, clock: Clock) {
+function createRequestHandler(orderId: string, { clock }: { clock: Clock }) {
   return Actor({
     inputs: [request, answer],
     internal: [timeout],
@@ -82,12 +95,53 @@ to the wiring. That is the child-to-parent reporting mechanism.
 ### The coordinator
 
 One parent owns an `ActorMap` of handlers keyed by order id. Routes answers
-to the right handler, collects settlements.
+to the right handler, collects settlements. `requests` is the `ActorMap` defined below; the manager uses it from its handlers.
 
 ```ts
+const clock = VirtualClock();
+const { open } = states("open");
+const orderSettled = event("orderSettled")<Settled>();
+const initialManagerContext: ManagerContext = { results: {} };
+
+const manager = Actor({
+  inputs: [request, answer, requestSettled],
+  outputs: [orderSettled],
+  states: [open],
+  initial: open,
+  clock,
+  context: initialManagerContext,
+  setup: (m) => {
+    m.state(open)
+      .on(request, {
+        handler: (event, { context }) => {
+          const snapshot = context.get();
+          delete snapshot.results[event.payload.orderId];
+          context.set(snapshot);
+          requests.spawn(event.payload.orderId);
+          requests.send(event.payload.orderId, request.create(event.payload));
+          return {};
+        },
+      })
+      .on(answer, {
+        handler: (event) => {
+          requests.send(event.payload.orderId, answer.create(event.payload));
+          return {};
+        },
+      })
+      .on(requestSettled, {
+        handler: (event, { context }) => {
+          const snapshot = context.get();
+          snapshot.results[event.payload.orderId] = event.payload;
+          context.set(snapshot);
+          return { emit: [orderSettled.create(event.payload)] };
+        },
+      });
+  },
+});
+
 const requests = createActorMap(
   (orderId) => {
-    const child = createRequestHandler(orderId, clock);
+    const child = createRequestHandler(orderId, { clock });
     onOutput(child, (e) => {
       if (requestSettled.is(e)) manager.send(e);
     });
@@ -98,15 +152,13 @@ const requests = createActorMap(
 ```
 
 `ActorMap` children do not wire automatically. One `onOutput` line per child.
-The `is()` guard narrows the child's output to the parent's declared input.
+`requestSettled.is(e)` checks the output's brand and narrows its type before forwarding.
 
-Promises live at the boundary, never in the machine. The bridge maps
-`orderSettled` output to a resolver keyed by order id.
+Promises live at the boundary, never in the machine.
 
 ### Auto-reap
 
 `{ autoReap: true }` removes a handler the moment it reaches a final state.
-Answer arrives, handler final, done, removed. Timeout fires, same.
 
 Late answers are no-ops: the handler is gone. Settles exactly once.
 
@@ -121,14 +173,39 @@ Each request has its own `timeoutMs`. Independent deadlines, one clock.
 ### Await the result
 
 `waitFor(orderId)` returns a promise that resolves when that request settles.
+`requester` is application code, not part of `@mantaq/sugar`. It resolves the
+promises from the parent's output.
+
+```ts
+const resolvers = new Map<string, Array<(settled: Settled) => void>>();
+
+onOutput(manager, (e) => {
+  if (!orderSettled.is(e)) return;
+  for (const resolve of resolvers.get(e.payload.orderId) ?? []) resolve(e.payload);
+  resolvers.delete(e.payload.orderId);
+});
+
+const requester = {
+  request: (options: { orderId: string; timeoutMs: number }) =>
+    manager.send(request.create(options)),
+  answer: (options: { orderId: string; result: string }) => manager.send(answer.create(options)),
+  waitFor: (orderId: string): Promise<Settled> => {
+    const settled = manager.snapshot().context.results[orderId];
+    if (settled) return Promise.resolve(settled);
+    return new Promise((resolve) => {
+      resolvers.set(orderId, [...(resolvers.get(orderId) ?? []), resolve]);
+    });
+  },
+};
+```
 
 - Reads parent context first. Already settled = resolves immediately.
 - Re-dispatching an order clears its settled result, so `waitFor` waits for
   the new attempt.
 
 ```ts
-requester.request("ord_1", 1000);
-requester.answer("ord_1", "shipped");
+requester.request({ orderId: "ord_1", timeoutMs: 1000 });
+requester.answer({ orderId: "ord_1", result: "shipped" });
 await requester.waitFor("ord_1"); // { orderId: "ord_1", status: "answered", result: "shipped" }
 await requester.waitFor("ord_1"); // same, already settled
 ```
@@ -138,13 +215,10 @@ await requester.waitFor("ord_1"); // same, already settled
 Deterministic on one `VirtualClock`:
 
 ```ts
-const clock = VirtualClock();
-const requester = createRequester(clock, 1000);
-
 const promise = requester.waitFor("ord_2");
-requester.request("ord_2", 1000);
+requester.request({ orderId: "ord_2", timeoutMs: 1000 });
 clock.advance(1001);
 
 await expect(promise).resolves.toEqual({ orderId: "ord_2", status: "timedOut" });
-expect(requester.requests.keys()).toEqual([]);
+expect(requests.keys()).toEqual([]);
 ```
