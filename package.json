@@ -4,9 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "ready": "vp check && vp run guard && vp run bump:check && vp run workflows:check && vp run knip && vp run docs:check && vp run -r test && vp run -r build && node scripts/docs-live-check.mjs && node scripts/ai-label-check.mjs",
+    "ready": "vp check && vp run guard && vp run bump:check && vp run workflows:check && vp run peer:check && vp run knip && vp run docs:check && vp run -r test && vp run -r build && node scripts/docs-live-check.mjs && node scripts/ai-label-check.mjs",
     "guard": "node scripts/vision-guard.mjs",
     "bump:check": "node --test scripts/bump-check.test.mjs && node scripts/bump-check.mjs",
+    "peer:check": "node --test scripts/core-peer.test.mjs",
     "workflows:check": "node --test scripts/workflows.test.mjs",
     "smoke:pack": "node scripts/pack-smoke.mjs",
     "docs:check": "node scripts/docs-check.mjs && node --test scripts/skill-frontmatter.test.mjs scripts/lib/docs-extract.test.mjs && node scripts/skill-check.mjs",

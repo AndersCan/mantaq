@@ -46,16 +46,19 @@
     "prepack": "vp run build"
   },
   "dependencies": {
-    "@mantaq/core": "workspace:*",
     "@mantaq/traversal": "workspace:*",
     "fast-check": "catalog:"
   },
   "devDependencies": {
+    "@mantaq/core": "workspace:*",
     "@types/node": "^26.2.0",
     "@typescript/native-preview": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
+  },
+  "peerDependencies": {
+    "@mantaq/core": "workspace:^"
   }
 }
