@@ -262,6 +262,8 @@ export function annotateMachine(machine: VizMachine, source: AnalysisSource): Vi
 interface StateNotes extends ActorMaps {
   own: FileDocs;
   lent: ReadonlyArray<FileDocs>;
+  /** Receives a message for each `@group` tag that is not drawn, and why. */
+  warn?: (message: string) => void;
 }
 
 /** What a declaration's JSDoc says about a state, by the state's name. */
@@ -313,11 +315,23 @@ function groupsOf(states: ReadonlyArray<VizState>, notes: StateNotes): Map<strin
     const name = localState(state.id);
     const group = noteOf(name, { notes, kind: "stateGroups" });
     if (group === undefined) return [];
-    const refused = shared.has(name) || groupNameProblem(group) !== undefined;
-    if (refused) return [];
+    const problem = shared.has(name)
+      ? `the name ${name} is used in several regions`
+      : groupNameProblem(group);
+    if (problem !== undefined) {
+      notes.warn?.(`state ${state.id}: @group ${JSON.stringify(group)} not drawn: ${problem}`);
+      return [];
+    }
     return [{ id: state.id, group, scope: scopeOf(state.id) }];
   });
   const split = inSeveralScopes(tagged.map(({ group, scope }) => ({ key: group, scope })));
+  for (const { id, group } of tagged) {
+    if (split.has(group)) {
+      notes.warn?.(
+        `state ${id}: @group ${JSON.stringify(group)} not drawn: the group has states in several regions`,
+      );
+    }
+  }
   const kept = tagged.filter(({ group }) => !split.has(group));
   return new Map(kept.map(({ id, group }) => [id, group]));
 }
@@ -363,9 +377,14 @@ function annotateStates(states: ReadonlyArray<VizState>, notes: StateNotes): Viz
 /** `annotateMachine` with the analysis already done (one program for many machines). */
 export function annotateWith(
   machine: VizMachine,
-  context: { analysis: Either<string, SourceDocs>; source: AnalysisSource },
+  context: {
+    analysis: Either<string, SourceDocs>;
+    source: AnalysisSource;
+    /** Receives a message for each `@group` tag that is not drawn, and why. */
+    warn?: (message: string) => void;
+  },
 ): VizMachine {
-  const { analysis, source } = context;
+  const { analysis, source, warn } = context;
   const file = source.file.slice(source.root.length).replace(/^[\\/]/, "");
   const suppliers = new Set<FileDocs>();
   const edges = machine.edges.map((edge) => {
@@ -386,7 +405,12 @@ export function annotateWith(
   const lent = [...suppliers];
   return {
     ...machine,
-    states: annotateStates(machine.states, { own: analysis[1], lent, maps: machine.maps }),
+    states: annotateStates(machine.states, {
+      own: analysis[1],
+      lent,
+      maps: machine.maps,
+      warn,
+    }),
     events: machine.events.map((event) => ({
       ...event,
       doc:
