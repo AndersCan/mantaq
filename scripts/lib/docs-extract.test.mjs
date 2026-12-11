@@ -77,3 +77,12 @@ test("a joined chain merges its imports and keeps each block's lines in place", 
   assert.equal(lines[3], 'const a = state("a")();');
   assert.equal(lines[9], "Actor;");
 });
+
+test("a side-effect import stays in its block and does not swallow the lines after it", () => {
+  const chain = [
+    { line: 1, code: 'import "./setup";\nconst a = 1;\nexport { a } from "./other";' },
+  ];
+  const joined = joinChain(chain, { resolve: (from) => from });
+  assert.equal(joined.headerLines, 0);
+  assert.equal(joined.code, 'import "./setup";\nconst a = 1;\nexport { a } from "./other";\n');
+});

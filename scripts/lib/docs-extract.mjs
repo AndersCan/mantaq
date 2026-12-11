@@ -126,7 +126,7 @@ export function snippetChains(blocks) {
   return chains;
 }
 
-const IMPORT_STATEMENT = /^import\s+(type\s+)?([\s\S]*?)\s+from\s*["']([^"']+)["'];?[ \t]*$/gm;
+const IMPORT_STATEMENT = /^import\s+(type\s+)?([^;=]*?)\s+from\s*["']([^"']+)["'];?[ \t]*$/gm;
 
 /** A named import as a `type` one when its statement is `import type` (`statement.typeOnly`). */
 function importName(name, statement) {
