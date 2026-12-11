@@ -7,5 +7,5 @@ export const meta = { spare: xActor() };
 
 /** Runs Y (from mid.ts). */
 export const app = machine("app", {
-  create: () => made(),
+  create: () => ({ actor: made() }),
 });

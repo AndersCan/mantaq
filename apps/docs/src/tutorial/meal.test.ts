@@ -4,7 +4,7 @@ import { cook, meal9 } from "./meal-09";
 
 test("food left on the stove for 10 seconds burns, and the person is hungry again", () => {
   const clock = VirtualClock();
-  const actor = meal9.create({ clock });
+  const { actor } = meal9.create({ clock });
 
   actor.send(cook.create());
   expect(actor.state.name).toBe("cooking");

@@ -16,24 +16,26 @@ const rejected = event("rejected")();
 export const lockout = machine("lockout", {
   create: ({ clock }) => {
     const initialContext: { failedAttempts: number } = { failedAttempts: 0 };
-    return Actor({
-      inputs: [submit],
-      internal: [rejected],
-      states: [signedOut, checking, lockedOut],
-      initial: signedOut,
-      clock,
-      context: initialContext,
-      setup: (m) => {
-        m.state(signedOut).on(submit, { to: [checking], handler: () => ({ state: checking }) });
-        m.state(checking).on(rejected, {
-          to: [signedOut, lockedOut],
-          handler: (_event, { context }) => {
-            const failedAttempts = context.get().failedAttempts + 1;
-            context.set({ failedAttempts });
-            return { state: failedAttempts >= 3 ? lockedOut : signedOut };
-          },
-        });
-      },
-    });
+    return {
+      actor: Actor({
+        inputs: [submit],
+        internal: [rejected],
+        states: [signedOut, checking, lockedOut],
+        initial: signedOut,
+        clock,
+        context: initialContext,
+        setup: (m) => {
+          m.state(signedOut).on(submit, { to: [checking], handler: () => ({ state: checking }) });
+          m.state(checking).on(rejected, {
+            to: [signedOut, lockedOut],
+            handler: (_event, { context }) => {
+              const failedAttempts = context.get().failedAttempts + 1;
+              context.set({ failedAttempts });
+              return { state: failedAttempts >= 3 ? lockedOut : signedOut };
+            },
+          });
+        },
+      }),
+    };
   },
 });

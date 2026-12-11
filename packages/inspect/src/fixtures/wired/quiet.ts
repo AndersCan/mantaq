@@ -9,23 +9,25 @@ const unheard = event("unheard")();
 
 export const quiet = machine("quiet", {
   create: ({ clock }) => {
-    return Actor({
-      inputs: [chime],
-      outputs: [heard, unheard],
-      states: [ready],
-      initial: ready,
-      clock,
-      setup: (m) => {
-        m.state(ready).on(chime, {
-          to: [ready],
-          handler: () => ({ state: ready, emit: [heard.create(), unheard.create()] }),
-        });
-      },
-    });
+    return {
+      actor: Actor({
+        inputs: [chime],
+        outputs: [heard, unheard],
+        states: [ready],
+        initial: ready,
+        clock,
+        setup: (m) => {
+          m.state(ready).on(chime, {
+            to: [ready],
+            handler: () => ({ state: ready, emit: [heard.create(), unheard.create()] }),
+          });
+        },
+      }),
+    };
   },
 });
 
-export const quietActor = quiet.create({ clock: VirtualClock() });
+export const quietActor = quiet.create({ clock: VirtualClock() }).actor;
 
 function note(): void {}
 

@@ -11,19 +11,21 @@ const go = event("go")();
 
 export const orphan = machine("orphan", {
   create: ({ clock }) => {
-    return Actor({
-      clock,
-      inputs: [go],
-      states: [idle, running, orphanState],
-      initial: idle,
-      setup: (m) => {
-        m.state(idle)
-          /** The runner starts running. */
-          .on(go, { to: [running], handler: () => ({ state: running }) });
-        m.state(running)
-          /** The runner goes idle again. */
-          .on(go, { to: [idle], handler: () => ({ state: idle }) });
-      },
-    });
+    return {
+      actor: Actor({
+        clock,
+        inputs: [go],
+        states: [idle, running, orphanState],
+        initial: idle,
+        setup: (m) => {
+          m.state(idle)
+            /** The runner starts running. */
+            .on(go, { to: [running], handler: () => ({ state: running }) });
+          m.state(running)
+            /** The runner goes idle again. */
+            .on(go, { to: [idle], handler: () => ({ state: idle }) });
+        },
+      }),
+    };
   },
 });

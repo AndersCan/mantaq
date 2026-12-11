@@ -36,120 +36,122 @@ type AuthContext = {
 export const auth = machine("auth", {
   create: ({ clock }) => {
     const initialContext: AuthContext = {};
-    return Actor({
-      inputs: [signInEvent, authEvents.SIGN_OUT, authEvents.RETRY],
-      outputs: [],
-      internal: [
-        userSignedInEvent,
-        signInDoneEvent,
-        signInErrorEvent,
-        authEvents.MONITOR_TICK,
-        authEvents.SIGNING_OUT_DONE,
-      ],
-      states: [
-        authStates.checkingAuth,
-        authStates.loggedOut,
-        authStates.signingIn,
-        authStates.loggedIn,
-        authStates.signingOut,
-        authStates.signInError,
-      ],
-      initial: authStates.checkingAuth,
-      clock,
-      context: initialContext,
-      setup: (m) => {
-        m.state(authStates.checkingAuth)
-          .effect({
-            name: "monitorCheckingAuth",
-            sends: [authEvents.MONITOR_TICK],
-            fn: () => undefined,
-          })
-          .on(signInEvent, {
+    return {
+      actor: Actor({
+        inputs: [signInEvent, authEvents.SIGN_OUT, authEvents.RETRY],
+        outputs: [],
+        internal: [
+          userSignedInEvent,
+          signInDoneEvent,
+          signInErrorEvent,
+          authEvents.MONITOR_TICK,
+          authEvents.SIGNING_OUT_DONE,
+        ],
+        states: [
+          authStates.checkingAuth,
+          authStates.loggedOut,
+          authStates.signingIn,
+          authStates.loggedIn,
+          authStates.signingOut,
+          authStates.signInError,
+        ],
+        initial: authStates.checkingAuth,
+        clock,
+        context: initialContext,
+        setup: (m) => {
+          m.state(authStates.checkingAuth)
+            .effect({
+              name: "monitorCheckingAuth",
+              sends: [authEvents.MONITOR_TICK],
+              fn: () => undefined,
+            })
+            .on(signInEvent, {
+              to: [authStates.signingIn],
+              handler: (event, { context }) => {
+                const current = context.get();
+                current.phoneNumber = event.payload.phoneNumber;
+                context.set(current);
+                return { state: authStates.signingIn };
+              },
+            });
+          m.state(authStates.loggedIn)
+            .effect({
+              name: "monitorLoggedIn",
+              sends: [authEvents.MONITOR_TICK],
+              fn: () => undefined,
+            })
+            .on(authEvents.SIGN_OUT, {
+              to: [authStates.signingOut],
+              handler: (_event, { context }) => {
+                const current = context.get();
+                current.user = undefined;
+                current.phoneNumber = undefined;
+                context.set(current);
+                return { state: authStates.signingOut };
+              },
+            });
+          m.state(authStates.signingIn)
+            .effect({
+              name: "signInWithPhone",
+              sends: [signInDoneEvent, signInErrorEvent],
+              fn: () => undefined,
+            })
+            .on(signInDoneEvent, {
+              to: [authStates.loggedIn],
+              handler: (event, { context }) => {
+                const current = context.get();
+                current.user = event.payload.user;
+                context.set(current);
+                return { state: authStates.loggedIn };
+              },
+            })
+            .on(signInErrorEvent, {
+              to: [authStates.signInError],
+              handler: (event, { context }) => {
+                const current = context.get();
+                current.error = event.payload.error;
+                context.set(current);
+                return { state: authStates.signInError };
+              },
+            });
+          m.state(authStates.signingOut)
+            .effect({
+              name: "signOut",
+              sends: [authEvents.SIGNING_OUT_DONE],
+              fn: () => undefined,
+            })
+            .on(authEvents.SIGNING_OUT_DONE, {
+              to: [authStates.loggedOut],
+              handler: () => ({
+                state: authStates.loggedOut,
+              }),
+            });
+          m.any().on(authEvents.MONITOR_TICK, { handler: () => ({}) });
+          m.state(authStates.loggedOut).on(signInEvent, {
             to: [authStates.signingIn],
-            handler: (event, { context }) => {
+            handler: (received, { context }) => {
               const current = context.get();
-              current.phoneNumber = event.payload.phoneNumber;
+              current.phoneNumber = received.payload.phoneNumber;
               context.set(current);
               return { state: authStates.signingIn };
             },
           });
-        m.state(authStates.loggedIn)
-          .effect({
-            name: "monitorLoggedIn",
-            sends: [authEvents.MONITOR_TICK],
-            fn: () => undefined,
-          })
-          .on(authEvents.SIGN_OUT, {
-            to: [authStates.signingOut],
-            handler: (_event, { context }) => {
-              const current = context.get();
-              current.user = undefined;
-              current.phoneNumber = undefined;
-              context.set(current);
-              return { state: authStates.signingOut };
-            },
-          });
-        m.state(authStates.signingIn)
-          .effect({
-            name: "signInWithPhone",
-            sends: [signInDoneEvent, signInErrorEvent],
-            fn: () => undefined,
-          })
-          .on(signInDoneEvent, {
-            to: [authStates.loggedIn],
-            handler: (event, { context }) => {
-              const current = context.get();
-              current.user = event.payload.user;
-              context.set(current);
-              return { state: authStates.loggedIn };
-            },
-          })
-          .on(signInErrorEvent, {
-            to: [authStates.signInError],
-            handler: (event, { context }) => {
-              const current = context.get();
-              current.error = event.payload.error;
-              context.set(current);
-              return { state: authStates.signInError };
-            },
-          });
-        m.state(authStates.signingOut)
-          .effect({
-            name: "signOut",
-            sends: [authEvents.SIGNING_OUT_DONE],
-            fn: () => undefined,
-          })
-          .on(authEvents.SIGNING_OUT_DONE, {
-            to: [authStates.loggedOut],
-            handler: () => ({
-              state: authStates.loggedOut,
-            }),
-          });
-        m.any().on(authEvents.MONITOR_TICK, { handler: () => ({}) });
-        m.state(authStates.loggedOut).on(signInEvent, {
-          to: [authStates.signingIn],
-          handler: (received, { context }) => {
-            const current = context.get();
-            current.phoneNumber = received.payload.phoneNumber;
-            context.set(current);
-            return { state: authStates.signingIn };
-          },
-        });
-        m.state(authStates.signInError)
-          .on(authEvents.RETRY, {
-            to: [authStates.signingIn],
-            handler: () => ({ state: authStates.signingIn }),
-          })
-          .on(signInEvent, {
-            to: [authStates.signingIn],
-            handler: (event, { context }) => {
-              const current = context.get();
-              current.phoneNumber = event.payload.phoneNumber;
-              context.set(current);
-              return { state: authStates.signingIn };
-            },
-          });
-      },
-    });
+          m.state(authStates.signInError)
+            .on(authEvents.RETRY, {
+              to: [authStates.signingIn],
+              handler: () => ({ state: authStates.signingIn }),
+            })
+            .on(signInEvent, {
+              to: [authStates.signingIn],
+              handler: (event, { context }) => {
+                const current = context.get();
+                current.phoneNumber = event.payload.phoneNumber;
+                context.set(current);
+                return { state: authStates.signingIn };
+              },
+            });
+        },
+      }),
+    };
   },
 });

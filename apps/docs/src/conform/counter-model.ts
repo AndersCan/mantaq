@@ -17,8 +17,8 @@ const decrement = event("decrement")();
 const reset = event("reset")();
 
 export const counterModel = machine("counterModel", {
-  create: () =>
-    Actor({
+  create: () => ({
+    actor: Actor({
       inputs: [increment, decrement, reset],
       states: [empty, counting, full],
       initial: empty,
@@ -64,4 +64,5 @@ export const counterModel = machine("counterModel", {
         });
       },
     }),
+  }),
 });

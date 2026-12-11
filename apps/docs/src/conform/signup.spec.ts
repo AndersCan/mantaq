@@ -9,7 +9,7 @@ const pagePath = new URL("./signup-page/index.html", import.meta.url);
 
 function checkPage({ page, url }: { page: Page; url: string }) {
   return assertMatchesModel({
-    model: () => signupModel.create(),
+    model: () => signupModel.create().actor,
     start: async () => {
       await page.goto(url);
       return page;

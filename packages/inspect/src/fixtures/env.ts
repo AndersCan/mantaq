@@ -10,14 +10,16 @@ const ping = event("ping")();
 
 export const env = machine("env", {
   create: ({ clock }) => {
-    return Actor({
-      clock,
-      inputs: [ping],
-      states: [idle],
-      initial: idle,
-      setup: (m) => {
-        m.state(idle).on(ping, { handler: () => ({}) });
-      },
-    });
+    return {
+      actor: Actor({
+        clock,
+        inputs: [ping],
+        states: [idle],
+        initial: idle,
+        setup: (m) => {
+          m.state(idle).on(ping, { handler: () => ({}) });
+        },
+      }),
+    };
   },
 });

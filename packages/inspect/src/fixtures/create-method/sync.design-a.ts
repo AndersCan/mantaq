@@ -19,4 +19,4 @@ function syncActor() {
 }
 
 /** The sync part, as justus exports it. */
-export const syncMachine = machine("sync", { create: () => syncActor() });
+export const syncMachine = machine("sync", { create: () => ({ actor: syncActor() }) });

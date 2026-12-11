@@ -5,11 +5,12 @@ const hungry = state("hungry")();
 
 export const meal1 = machine("meal1", {
   create: () => {
-    return Actor({
+    const actor = Actor({
       inputs: [],
       states: [hungry],
       initial: hungry,
       setup: () => {},
     });
+    return { actor };
   },
 });

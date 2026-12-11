@@ -65,9 +65,9 @@ function remembered(options: RememberedOptions) {
 }
 
 export const rememberedAsk = machine("rememberedAsk", {
-  create: ({ clock }) => remembered({ clock, inContext: false }),
+  create: ({ clock }) => ({ actor: remembered({ clock, inContext: false }) }),
 });
 
 export const rememberedAskInContext = machine("rememberedAskInContext", {
-  create: ({ clock }) => remembered({ clock, inContext: true }),
+  create: ({ clock }) => ({ actor: remembered({ clock, inContext: true }) }),
 });

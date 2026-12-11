@@ -18,8 +18,8 @@ const submitting = state("submitting")();
 const submitted = state("submitted")().final();
 
 const form = machine("form", {
-  create: ({ clock }) =>
-    Actor({
+  create: ({ clock }) => ({
+    actor: Actor({
       clock,
       inputs: [submit],
       internal: [submitDone],
@@ -42,11 +42,12 @@ const form = machine("form", {
           });
       },
     }),
+  }),
 });
 
 test("the form submits after 800ms", () => {
   const clock = VirtualClock();
-  const actor = form.create({ clock });
+  const { actor } = form.create({ clock });
 
   actor.send(submit.create());
   clock.advance(800); // fires timers, drains queue — synchronous
@@ -95,7 +96,7 @@ import { counterModel } from "./counter-model";
 
 test("the counter app matches its model", async () => {
   await assertMatchesModel({
-    model: () => counterModel.create(),
+    model: () => counterModel.create().actor,
     start: () => createCounter(3),
     events: {
       increment: (app) => app.increment(),

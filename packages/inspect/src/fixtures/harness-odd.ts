@@ -7,31 +7,33 @@ const crash = event("crash")();
 
 export const odd = machine("odd", {
   create: ({ clock }) => {
-    return Actor({
-      inputs: [noisy, crash],
-      states: [idle],
-      initial: idle,
-      clock,
-      setup: (m) => {
-        m.state(idle)
-          .on(noisy, {
-            handler: () => {
-              console.error("harness-noise");
-              return {};
-            },
-          })
-          .on(crash, {
-            handler: () => {
-              if (typeof document === "undefined") {
+    return {
+      actor: Actor({
+        inputs: [noisy, crash],
+        states: [idle],
+        initial: idle,
+        clock,
+        setup: (m) => {
+          m.state(idle)
+            .on(noisy, {
+              handler: () => {
+                console.error("harness-noise");
                 return {};
-              }
-              setTimeout(() => {
-                throw new Error("harness-crash");
-              }, 0);
-              return {};
-            },
-          });
-      },
-    });
+              },
+            })
+            .on(crash, {
+              handler: () => {
+                if (typeof document === "undefined") {
+                  return {};
+                }
+                setTimeout(() => {
+                  throw new Error("harness-crash");
+                }, 0);
+                return {};
+              },
+            });
+        },
+      }),
+    };
   },
 });

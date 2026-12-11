@@ -167,6 +167,6 @@ export const timeouts = machine("effect-timeouts", {
         m.state(literal).on(start, { to: [done], handler: () => ({ state: done }) });
       },
     });
-    return actor;
+    return { actor };
   },
 });

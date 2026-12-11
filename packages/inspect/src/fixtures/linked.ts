@@ -20,32 +20,36 @@ const handedOver = event("handedOver")();
 
 export const sender = machine("sender", {
   create: ({ clock }) => {
-    return Actor({
-      inputs: [send],
-      outputs: [handedOver],
-      states: [ready, done],
-      initial: ready,
-      clock,
-      setup: (m) => {
-        m.state(ready).on(send, {
-          to: [done],
-          handler: () => ({ state: done, emit: [handedOver.create()] }),
-        });
-      },
-    });
+    return {
+      actor: Actor({
+        inputs: [send],
+        outputs: [handedOver],
+        states: [ready, done],
+        initial: ready,
+        clock,
+        setup: (m) => {
+          m.state(ready).on(send, {
+            to: [done],
+            handler: () => ({ state: done, emit: [handedOver.create()] }),
+          });
+        },
+      }),
+    };
   },
 });
 
 export const receiver = machine("receiver", {
   create: ({ clock }) => {
-    return Actor({
-      inputs: [handedOver],
-      states: [waiting, received],
-      initial: waiting,
-      clock,
-      setup: (m) => {
-        m.state(waiting).on(handedOver, { to: [received], handler: () => ({ state: received }) });
-      },
-    });
+    return {
+      actor: Actor({
+        inputs: [handedOver],
+        states: [waiting, received],
+        initial: waiting,
+        clock,
+        setup: (m) => {
+          m.state(waiting).on(handedOver, { to: [received], handler: () => ({ state: received }) });
+        },
+      }),
+    };
   },
 });

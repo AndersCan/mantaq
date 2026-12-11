@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import { orderMachine } from "./order.ts";
 
-type OrderEvent = Parameters<ReturnType<typeof orderMachine.create>["send"]>[0]["type"];
+type OrderEvent = Parameters<ReturnType<typeof orderMachine.create>["actor"]["send"]>[0]["type"];
 
 /** The state the order is in after each event, sent in turn to a fresh order. */
 function statesAfter(events: ReadonlyArray<OrderEvent>): ReadonlyArray<string> {
-  const actor = orderMachine.create({});
+  const { actor } = orderMachine.create({});
   const states: Array<string> = [actor.state.name];
   for (const type of events) {
     actor.send({ type });

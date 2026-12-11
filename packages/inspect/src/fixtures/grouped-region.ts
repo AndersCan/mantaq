@@ -37,13 +37,15 @@ export const groupedRegion = machine("groupedRegion", {
         m.state(confirming).on(confirmed, { to: [paid], handler: () => ({ state: paid }) });
       },
     });
-    return Actor({
-      clock,
-      inputs: [],
-      states: [screen],
-      initial: screen,
-      regions: { order },
-      setup: () => {},
-    });
+    return {
+      actor: Actor({
+        clock,
+        inputs: [],
+        states: [screen],
+        initial: screen,
+        regions: { order },
+        setup: () => {},
+      }),
+    };
   },
 });

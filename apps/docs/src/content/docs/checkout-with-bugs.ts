@@ -45,7 +45,7 @@ const initialContext: { email: string; address: string } = { email: "", address:
 
 export const checkoutWithBugsMachine = machine("checkoutWithBugs", {
   create: () => {
-    return Actor({
+    const actor = Actor({
       // Planted bug 6: `cancelOrder` is declared and no state handles it.
       inputs: [
         submitBasicInfo,
@@ -117,6 +117,7 @@ export const checkoutWithBugsMachine = machine("checkoutWithBugs", {
           });
       },
     });
+    return { actor };
   },
 });
 

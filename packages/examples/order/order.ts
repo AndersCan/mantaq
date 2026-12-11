@@ -95,98 +95,100 @@ const states = [
 
 export const orderMachine = machine("order", {
   create: () => {
-    return Actor({
-      inputs,
-      states,
-      initial: reviewingOrder,
-      setup: (m) => {
-        m.state(reviewingOrder)
-          /** A placed order goes to payment. */
-          .on(placeOrder, {
-            to: [chargingCard],
-            handler: () => ({ state: chargingCard }),
-          })
-          /** The shop can stop the order before payment. */
-          .on(cancelOrder, {
-            to: [cancelled],
-            handler: () => ({ state: cancelled }),
-          });
-        m.state(chargingCard)
-          /** A charged card starts the delivery. */
-          .on(charged, {
-            to: [packingParcel],
-            handler: () => ({ state: packingParcel }),
-          })
-          /** Some banks ask the buyer first. */
-          .on(bankAskedToConfirm, {
-            to: [confirmingWithBank],
-            handler: () => ({ state: confirmingWithBank }),
-          })
-          /** A refused card waits for the buyer. */
-          .on(declined, {
-            to: [cardDeclined],
-            handler: () => ({ state: cardDeclined }),
-          });
-        m.state(confirmingWithBank)
-          /** A confirmed payment starts the delivery. */
-          .on(confirmed, {
-            to: [packingParcel],
-            handler: () => ({ state: packingParcel }),
-          })
-          /** The bank can still refuse. */
-          .on(declined, {
-            to: [cardDeclined],
-            handler: () => ({ state: cardDeclined }),
-          });
-        m.state(cardDeclined)
-          /** The buyer tries the card again. */
-          .on(retryCard, {
-            to: [chargingCard],
-            handler: () => ({ state: chargingCard }),
-          })
-          /** The buyer gives up. */
-          .on(cancelOrder, {
-            to: [cancelled],
-            handler: () => ({ state: cancelled }),
-          });
-        m.state(packingParcel)
-          /** The courier takes the packed parcel. */
-          .on(shipped, {
-            to: [onTheWay],
-            handler: () => ({ state: onTheWay }),
-          });
-        m.state(onTheWay)
-          /** The courier reaches the address. */
-          .on(arrived, { to: [atTheDoor], handler: () => ({ state: atTheDoor }) });
-        m.state(atTheDoor)
-          /** The buyer opens the door. */
-          .on(handedOver, {
-            to: [delivered],
-            handler: () => ({ state: delivered }),
-          })
-          /** Nobody opens the door. */
-          .on(nobodyAnswered, {
-            to: [missedDelivery],
-            handler: () => ({ state: missedDelivery }),
-          });
-        m.state(missedDelivery)
-          /** The courier tries again on another day. */
-          .on(rescheduled, {
-            to: [onTheWay],
-            handler: () => ({ state: onTheWay }),
-          })
-          /** The courier gives up. */
-          .on(sentBack, {
-            to: [returnedToShop],
-            handler: () => ({ state: returnedToShop }),
-          });
-        m.state(returnedToShop)
-          /** The shop pays back a parcel that came back. */
-          .on(refundBuyer, {
-            to: [refunded],
-            handler: () => ({ state: refunded }),
-          });
-      },
-    });
+    return {
+      actor: Actor({
+        inputs,
+        states,
+        initial: reviewingOrder,
+        setup: (m) => {
+          m.state(reviewingOrder)
+            /** A placed order goes to payment. */
+            .on(placeOrder, {
+              to: [chargingCard],
+              handler: () => ({ state: chargingCard }),
+            })
+            /** The shop can stop the order before payment. */
+            .on(cancelOrder, {
+              to: [cancelled],
+              handler: () => ({ state: cancelled }),
+            });
+          m.state(chargingCard)
+            /** A charged card starts the delivery. */
+            .on(charged, {
+              to: [packingParcel],
+              handler: () => ({ state: packingParcel }),
+            })
+            /** Some banks ask the buyer first. */
+            .on(bankAskedToConfirm, {
+              to: [confirmingWithBank],
+              handler: () => ({ state: confirmingWithBank }),
+            })
+            /** A refused card waits for the buyer. */
+            .on(declined, {
+              to: [cardDeclined],
+              handler: () => ({ state: cardDeclined }),
+            });
+          m.state(confirmingWithBank)
+            /** A confirmed payment starts the delivery. */
+            .on(confirmed, {
+              to: [packingParcel],
+              handler: () => ({ state: packingParcel }),
+            })
+            /** The bank can still refuse. */
+            .on(declined, {
+              to: [cardDeclined],
+              handler: () => ({ state: cardDeclined }),
+            });
+          m.state(cardDeclined)
+            /** The buyer tries the card again. */
+            .on(retryCard, {
+              to: [chargingCard],
+              handler: () => ({ state: chargingCard }),
+            })
+            /** The buyer gives up. */
+            .on(cancelOrder, {
+              to: [cancelled],
+              handler: () => ({ state: cancelled }),
+            });
+          m.state(packingParcel)
+            /** The courier takes the packed parcel. */
+            .on(shipped, {
+              to: [onTheWay],
+              handler: () => ({ state: onTheWay }),
+            });
+          m.state(onTheWay)
+            /** The courier reaches the address. */
+            .on(arrived, { to: [atTheDoor], handler: () => ({ state: atTheDoor }) });
+          m.state(atTheDoor)
+            /** The buyer opens the door. */
+            .on(handedOver, {
+              to: [delivered],
+              handler: () => ({ state: delivered }),
+            })
+            /** Nobody opens the door. */
+            .on(nobodyAnswered, {
+              to: [missedDelivery],
+              handler: () => ({ state: missedDelivery }),
+            });
+          m.state(missedDelivery)
+            /** The courier tries again on another day. */
+            .on(rescheduled, {
+              to: [onTheWay],
+              handler: () => ({ state: onTheWay }),
+            })
+            /** The courier gives up. */
+            .on(sentBack, {
+              to: [returnedToShop],
+              handler: () => ({ state: returnedToShop }),
+            });
+          m.state(returnedToShop)
+            /** The shop pays back a parcel that came back. */
+            .on(refundBuyer, {
+              to: [refunded],
+              handler: () => ({ state: refunded }),
+            });
+        },
+      }),
+    };
   },
 });

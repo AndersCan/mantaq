@@ -4,5 +4,5 @@ import { made } from "./mid.ts";
 
 /** Runs Y (from mid.ts); imports only a name from x.ts, whose unrelated actor also has (idle, go). */
 export const app = machine(`app-${helperName}`, {
-  create: () => made(),
+  create: () => ({ actor: made() }),
 });

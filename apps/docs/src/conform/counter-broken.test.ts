@@ -7,7 +7,7 @@ import failure from "./counter-broken.txt?raw";
 test("a counter that passes its maximum fails with the printed sequence", async () => {
   await expect(
     assertMatchesModel({
-      model: () => counterModel.create(),
+      model: () => counterModel.create().actor,
       start: () => createCounter(3),
       events: {
         increment: (app) => app.increment(),

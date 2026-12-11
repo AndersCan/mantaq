@@ -6,8 +6,8 @@ const awake = state("awake")().final();
 const wake = event("wake")();
 
 export const gated = machine("gated", {
-  create: ({ open = false }: { open?: boolean }) =>
-    Actor({
+  create: ({ open = false }: { open?: boolean }) => ({
+    actor: Actor({
       inputs: [wake],
       states: [sleeping, awake],
       initial: sleeping,
@@ -18,14 +18,15 @@ export const gated = machine("gated", {
         });
       },
     }),
+  }),
 });
 
 const dynamicId: string = String(Math.random());
 
 /** Its id is not a literal, so it is not a machine export. */
 export const loose = machine(dynamicId, {
-  create: () =>
-    Actor({
+  create: () => ({
+    actor: Actor({
       inputs: [wake],
       states: [sleeping, awake],
       initial: sleeping,
@@ -33,4 +34,5 @@ export const loose = machine(dynamicId, {
         m.state(sleeping).on(wake, { to: [awake], handler: () => ({ state: awake }) });
       },
     }),
+  }),
 });

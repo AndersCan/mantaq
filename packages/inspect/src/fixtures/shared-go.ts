@@ -11,8 +11,8 @@ const go = event("go")();
 
 /** a, b and c each leave on `go` to home: drawn once, from a node naming them. */
 export const sharedGo = machine("sharedGo", {
-  create: ({ clock }) =>
-    Actor({
+  create: ({ clock }) => ({
+    actor: Actor({
       clock,
       inputs: [begin, next, go],
       states: [idle, a, b, c, home],
@@ -26,4 +26,5 @@ export const sharedGo = machine("sharedGo", {
         m.state(c).on(go, { to: [home], handler: () => ({ state: home }) });
       },
     }),
+  }),
 });

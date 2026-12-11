@@ -23,9 +23,9 @@ Something outside the machine has to say that a change happened. Events are the 
   More in [Events](/mantaq/core-concepts/events/).
 </Step>
 
-Code sends the same event. `meal3` is the machine in `src/meal-03.ts` (the step 3 code block is titled `meal.ts`), and `eat` is the event from step 3, declared in that file. Add the snippet at the bottom of that file, since `eat` is not exported. `create()` builds a fresh actor from `meal3`, and `send` takes an event built with `eat.create({ food })`:
+Code sends the same event. `meal3` is the machine in `src/meal-03.ts` (the step 3 code block is titled `meal.ts`), and `eat` is the event from step 3, declared in that file. Add the snippet at the bottom of that file, since `eat` is not exported. `create()` builds a fresh actor from `meal3` and returns it as `{ actor }`, and `send` takes an event built with `eat.create({ food })`:
 
 ```ts
-const actor = meal3.create();
+const { actor } = meal3.create();
 actor.send(eat.create({ food: "soup" }));
 ```

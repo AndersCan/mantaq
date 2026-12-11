@@ -11,22 +11,24 @@ const requestHandled = event("requestHandled")();
 
 export const badExpectations = machine("badExpectations", {
   create: ({ clock }) => {
-    return Actor({
-      clock,
-      inputs: [requestArrived, requestHandled],
-      states: [waitingForRequest, handlingRequest],
-      initial: waitingForRequest,
-      setup: (m) => {
-        m.state(waitingForRequest).on(requestArrived, {
-          to: [handlingRequest],
-          handler: () => ({ state: handlingRequest }),
-        });
-        m.state(handlingRequest).on(requestHandled, {
-          to: [waitingForRequest],
-          handler: () => ({ state: waitingForRequest }),
-        });
-      },
-    });
+    return {
+      actor: Actor({
+        clock,
+        inputs: [requestArrived, requestHandled],
+        states: [waitingForRequest, handlingRequest],
+        initial: waitingForRequest,
+        setup: (m) => {
+          m.state(waitingForRequest).on(requestArrived, {
+            to: [handlingRequest],
+            handler: () => ({ state: handlingRequest }),
+          });
+          m.state(handlingRequest).on(requestHandled, {
+            to: [waitingForRequest],
+            handler: () => ({ state: waitingForRequest }),
+          });
+        },
+      }),
+    };
   },
 });
 

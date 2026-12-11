@@ -52,7 +52,7 @@ export const meal9 = machine("meal9", {
       },
     });
     const initialContext: MealContext = { plates: 0 };
-    return Actor({
+    const actor = Actor({
       inputs: [serve, eat, cook],
       internal: [cooked, overcooked],
       states: [hungry, cooking, full],
@@ -112,5 +112,6 @@ export const meal9 = machine("meal9", {
           .on(overcooked, { to: [hungry], handler: () => ({ state: hungry }) });
       },
     });
+    return { actor };
   },
 });

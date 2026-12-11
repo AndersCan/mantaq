@@ -5,5 +5,5 @@ import { syncActor } from "./sync.ts";
 export const later = () => import("./copy.ts").then((module) => module.syncActor());
 
 export const app = machine("dynamic", {
-  create: () => syncActor(),
+  create: () => ({ actor: syncActor() }),
 });

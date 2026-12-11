@@ -14,24 +14,26 @@ const answered = event("answered")<{ code: string; answer: "accepted" | "decline
 
 export const answer = machine("answer", {
   create: ({ clock }) => {
-    return Actor({
-      inputs: [ask, answered],
-      states: [noAskYet, waitingForAnswer, accepted, declined],
-      initial: noAskYet,
-      clock,
-      setup: (m) => {
-        m.state(noAskYet).on(ask, {
-          to: [waitingForAnswer],
-          handler: (event) => ({ state: waitingForAnswer, payload: event.payload }),
-        });
-        m.state(waitingForAnswer).on(answered, {
-          to: [accepted, declined],
-          handler: (event, { state: current }) => {
-            if (event.payload.code !== current.payload.code) return {};
-            return { state: event.payload.answer === "accepted" ? accepted : declined };
-          },
-        });
-      },
-    });
+    return {
+      actor: Actor({
+        inputs: [ask, answered],
+        states: [noAskYet, waitingForAnswer, accepted, declined],
+        initial: noAskYet,
+        clock,
+        setup: (m) => {
+          m.state(noAskYet).on(ask, {
+            to: [waitingForAnswer],
+            handler: (event) => ({ state: waitingForAnswer, payload: event.payload }),
+          });
+          m.state(waitingForAnswer).on(answered, {
+            to: [accepted, declined],
+            handler: (event, { state: current }) => {
+              if (event.payload.code !== current.payload.code) return {};
+              return { state: event.payload.answer === "accepted" ? accepted : declined };
+            },
+          });
+        },
+      }),
+    };
   },
 });

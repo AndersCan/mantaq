@@ -25,31 +25,33 @@ const packed = event("packed")();
 
 export const grouped = machine("grouped", {
   create: ({ clock }) => {
-    return Actor({
-      inputs: [checkout, charged, confirmed, packed],
-      states: [inCart, chargingCard, confirming, packing, sent],
-      initial: inCart,
-      clock,
-      setup: (m) => {
-        m.state(inCart)
-          /** Checking out charges the card. */
-          .on(checkout, {
-            to: [chargingCard],
-            handler: () => ({ state: chargingCard }),
-          });
-        m.state(chargingCard)
-          /** A charged card needs the buyer's confirmation. */
-          .on(charged, {
-            to: [confirming],
-            handler: () => ({ state: confirming }),
-          });
-        m.state(confirming)
-          /** A confirmed payment starts packing. */
-          .on(confirmed, { to: [packing], handler: () => ({ state: packing }) });
-        m.state(packing)
-          /** A packed parcel is sent. */
-          .on(packed, { to: [sent], handler: () => ({ state: sent }) });
-      },
-    });
+    return {
+      actor: Actor({
+        inputs: [checkout, charged, confirmed, packed],
+        states: [inCart, chargingCard, confirming, packing, sent],
+        initial: inCart,
+        clock,
+        setup: (m) => {
+          m.state(inCart)
+            /** Checking out charges the card. */
+            .on(checkout, {
+              to: [chargingCard],
+              handler: () => ({ state: chargingCard }),
+            });
+          m.state(chargingCard)
+            /** A charged card needs the buyer's confirmation. */
+            .on(charged, {
+              to: [confirming],
+              handler: () => ({ state: confirming }),
+            });
+          m.state(confirming)
+            /** A confirmed payment starts packing. */
+            .on(confirmed, { to: [packing], handler: () => ({ state: packing }) });
+          m.state(packing)
+            /** A packed parcel is sent. */
+            .on(packed, { to: [sent], handler: () => ({ state: sent }) });
+        },
+      }),
+    };
   },
 });

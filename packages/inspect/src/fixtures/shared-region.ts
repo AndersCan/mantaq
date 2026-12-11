@@ -32,13 +32,15 @@ export const sharedRegion = machine("sharedRegion", {
         m.state(c).on(stop, { to: [d], handler: () => ({ state: d }) });
       },
     });
-    return Actor({
-      clock,
-      inputs: [],
-      states: [screen],
-      initial: screen,
-      regions: { steps },
-      setup: () => {},
-    });
+    return {
+      actor: Actor({
+        clock,
+        inputs: [],
+        states: [screen],
+        initial: screen,
+        regions: { steps },
+        setup: () => {},
+      }),
+    };
   },
 });

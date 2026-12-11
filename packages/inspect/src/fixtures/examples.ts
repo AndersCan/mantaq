@@ -29,15 +29,17 @@ const save = event("save")<{
 
 export const examples = machine("examples", {
   create: ({ clock }) => {
-    return Actor({
-      inputs: [save],
-      states: [idle, done],
-      initial: idle,
-      clock,
-      context: {},
-      setup: (m) => {
-        m.state(idle).on(save, { to: [done], handler: () => ({ state: done }) });
-      },
-    });
+    return {
+      actor: Actor({
+        inputs: [save],
+        states: [idle, done],
+        initial: idle,
+        clock,
+        context: {},
+        setup: (m) => {
+          m.state(idle).on(save, { to: [done], handler: () => ({ state: done }) });
+        },
+      }),
+    };
   },
 });

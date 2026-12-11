@@ -10,16 +10,18 @@ const DONE = event("DONE")();
 
 export const vagueNames = machine("vagueNames", {
   create: ({ clock }) => {
-    return Actor({
-      inputs: [DONE],
-      states: [ready, showingCart],
-      initial: ready,
-      clock,
-      setup: (m) => {
-        m.state(ready)
-          /** The visitor finished, so the cart shows. */
-          .on(DONE, { to: [showingCart], handler: () => ({ state: showingCart }) });
-      },
-    });
+    return {
+      actor: Actor({
+        inputs: [DONE],
+        states: [ready, showingCart],
+        initial: ready,
+        clock,
+        setup: (m) => {
+          m.state(ready)
+            /** The visitor finished, so the cart shows. */
+            .on(DONE, { to: [showingCart], handler: () => ({ state: showingCart }) });
+        },
+      }),
+    };
   },
 });

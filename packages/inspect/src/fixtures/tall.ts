@@ -7,19 +7,21 @@ const goes = Array.from({ length: 20 }, (_, i) => event(`go${i}`)());
 
 export const tall = machine("tall", {
   create: ({ clock }) => {
-    return Actor({
-      inputs: goes,
-      states: [hub, ...leaves],
-      initial: hub,
-      clock,
-      setup: (m) => {
-        for (const [index, leaf] of leaves.entries()) {
-          const exit = goes[index];
-          if (exit !== undefined) {
-            m.state(hub).on(exit, { to: [leaf], handler: () => ({ state: leaf }) });
+    return {
+      actor: Actor({
+        inputs: goes,
+        states: [hub, ...leaves],
+        initial: hub,
+        clock,
+        setup: (m) => {
+          for (const [index, leaf] of leaves.entries()) {
+            const exit = goes[index];
+            if (exit !== undefined) {
+              m.state(hub).on(exit, { to: [leaf], handler: () => ({ state: leaf }) });
+            }
           }
-        }
-      },
-    });
+        },
+      }),
+    };
   },
 });

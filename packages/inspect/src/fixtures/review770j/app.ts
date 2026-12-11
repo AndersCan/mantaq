@@ -5,6 +5,6 @@ import { made } from "./mid.ts";
 export const app = machine("app", {
   create: () => {
     console.log(settings.title());
-    return made();
+    return { actor: made() };
   },
 });

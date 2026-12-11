@@ -113,6 +113,6 @@ export const checkout = machine("checkout", {
         });
       },
     });
-    return actor;
+    return { actor };
   },
 });

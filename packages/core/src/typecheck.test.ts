@@ -825,19 +825,40 @@ describe("handler state typing", () => {
 describe("type level contract — machine", () => {
   const idle = state("idle")();
   const plain = machine("plain", {
-    create: () =>
-      Actor({ inputs: [], states: [idle], initial: idle, context: { n: 1 }, setup: () => {} }),
+    create: () => ({
+      actor: Actor({
+        inputs: [],
+        states: [idle],
+        initial: idle,
+        context: { n: 1 },
+        setup: () => {},
+      }),
+    }),
   });
 
   test("keeps the id literal and the exact actor type", () => {
     expectTypeOf(plain.id).toEqualTypeOf<"plain">();
-    expectTypeOf(plain.create().context.n).toEqualTypeOf<number>();
+    expectTypeOf(plain.create().actor.context.n).toEqualTypeOf<number>();
+  });
+
+  test("create must return { actor }: a bare actor is a type error", () => {
+    machine("bare", {
+      // @ts-expect-error create returns a bare actor, not { actor, ...extras }
+      create: () => Actor({ inputs: [], states: [idle], initial: idle, setup: () => {} }),
+    });
   });
 
   test("machines with different contexts share Machine[]", () => {
     const other = machine("other", {
-      create: () =>
-        Actor({ inputs: [], states: [idle], initial: idle, context: { s: "" }, setup: () => {} }),
+      create: () => ({
+        actor: Actor({
+          inputs: [],
+          states: [idle],
+          initial: idle,
+          context: { s: "" },
+          setup: () => {},
+        }),
+      }),
     });
     const all: Machine[] = [plain, other];
     expect(all.length).toBe(2);
@@ -847,8 +868,15 @@ describe("type level contract — machine", () => {
     // @ts-expect-error every create option except clock needs a default
     // suppressed: a required port would stop tools from building the machine
     machine("needs-port", {
-      create: ({ port }: { port: string }) =>
-        Actor({ inputs: [], states: [idle], initial: idle, context: { port }, setup: () => {} }),
+      create: ({ port }: { port: string }) => ({
+        actor: Actor({
+          inputs: [],
+          states: [idle],
+          initial: idle,
+          context: { port },
+          setup: () => {},
+        }),
+      }),
     });
   });
 
@@ -917,16 +945,18 @@ describe("time only when given", () => {
 
   test("a machine whose create is not given a clock to Actor has no clock effects", () => {
     const quiet = machine("quiet", {
-      create: () => Actor({ inputs: [], states: [idle], initial: idle, setup: () => {} }),
+      create: () => ({
+        actor: Actor({ inputs: [], states: [idle], initial: idle, setup: () => {} }),
+      }),
     });
-    expect(quiet.create().clock).toBeUndefined();
+    expect(quiet.create().actor.clock).toBeUndefined();
   });
 
   test("a machine passes the clock create receives to its actor", () => {
     const clock = VirtualClock();
     const timed = machine("timed", {
-      create: ({ clock: given }) =>
-        Actor({
+      create: ({ clock: given }) => ({
+        actor: Actor({
           clock: given,
           inputs: [],
           internal: [tick],
@@ -936,8 +966,9 @@ describe("time only when given", () => {
             m.state(idle).effect({ name: "wait", fn: (input) => void input.clock.now() });
           },
         }),
+      }),
     });
-    expect(timed.create({ clock }).clock).toBe(clock);
+    expect(timed.create({ clock }).actor.clock).toBe(clock);
   });
 
   test("a timer on the given clock moves the actor when the clock advances", () => {

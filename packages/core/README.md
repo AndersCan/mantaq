@@ -297,7 +297,7 @@ const failedEvent = event("WORK_FAILED")<{ error: string }>();
 export const worker = machine("worker", {
   create: ({ clock }) => {
     const initialContext: MyContext = { retryCount: 0, maxRetries: 3 };
-    return Actor({
+    const actor = Actor({
       inputs: [startEvent],
       internal: [doneEvent, failedEvent],
       states: [idleState, workingState, doneState, errorState],
@@ -341,11 +341,12 @@ export const worker = machine("worker", {
           });
       },
     });
+    return { actor };
   },
 });
 ```
 
-In a test, `worker.create({ clock })` with a `VirtualClock()` builds a fresh actor on that clock; `worker.create()` uses real time.
+In a test, `const { actor } = worker.create({ clock })` with a `VirtualClock()` builds a fresh actor on that clock; `worker.create()` uses real time. Both return `{ actor }`.
 
 **Anti-pattern. Timers without `signal`.** `clock.setTimeout(2000, { cb })` still fires after the state exits. Pass `signal`, or check `signal.aborted` in the callback, or `clock.clearTimeout(id)` in an abort listener.
 

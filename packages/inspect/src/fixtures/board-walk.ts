@@ -10,8 +10,8 @@ const loop = event("loop")<{ n: number }>();
 const boom = event("boom")();
 
 export const boardWalk = machine("boardWalk", {
-  create: ({ clock }) =>
-    Actor({
+  create: ({ clock }) => ({
+    actor: Actor({
       inputs: [ping, loop, boom],
       internal: [],
       states: [idle, on, hot],
@@ -31,6 +31,7 @@ export const boardWalk = machine("boardWalk", {
         });
       },
     }),
+  }),
 });
 
 const quiet = state("quiet")();
@@ -54,7 +55,7 @@ export const boardPair = machine("boardPair", {
         });
       },
     });
-    return { actor: boardWalk.create({ clock }), helper };
+    return { actor: boardWalk.create({ clock }).actor, helper };
   },
 });
 

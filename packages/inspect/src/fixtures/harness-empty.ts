@@ -6,14 +6,16 @@ const ping = event("ping")<{}>();
 
 export const empty = machine("empty", {
   create: ({ clock }) => {
-    return Actor({
-      inputs: [ping],
-      states: [idle],
-      initial: idle,
-      clock,
-      setup: (m) => {
-        m.state(idle).on(ping, { handler: () => ({}) });
-      },
-    });
+    return {
+      actor: Actor({
+        inputs: [ping],
+        states: [idle],
+        initial: idle,
+        clock,
+        setup: (m) => {
+          m.state(idle).on(ping, { handler: () => ({}) });
+        },
+      }),
+    };
   },
 });

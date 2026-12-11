@@ -53,206 +53,208 @@ type SagaContext = {
 export const saga = machine("saga", {
   create: ({ clock }) => {
     const initialContext: SagaContext = { completedSteps: [] };
-    return Actor({
-      inputs: [START, CANCEL],
-      outputs: [],
-      internal: [
-        INVENTORY_RESERVED,
-        INVENTORY_FAILED,
-        PAYMENT_PROCESSED,
-        PAYMENT_FAILED,
-        SHIPMENT_CREATED,
-        SHIPMENT_FAILED,
-        NOTIFICATION_SENT,
-        NOTIFICATION_FAILED,
-        REFUND_DONE,
-        REFUND_FAILED,
-        RELEASE_DONE,
-        RELEASE_FAILED,
-      ],
-      states: [
-        sagaStates.idle,
-        sagaStates.reservingInventory,
-        sagaStates.processingPayment,
-        sagaStates.creatingShipment,
-        sagaStates.notifying,
-        completed,
-        failed,
-        sagaStates.compensatingRefund,
-        sagaStates.compensatingRelease,
-      ],
-      initial: sagaStates.idle,
-      clock,
-      context: initialContext,
-      setup: (m) => {
-        m.state(sagaStates.reservingInventory)
-          .effect({
-            name: "reserveInventory",
-            sends: [INVENTORY_RESERVED, INVENTORY_FAILED],
-            fn: () => undefined,
-          })
-          .on(INVENTORY_RESERVED, {
-            to: [sagaStates.processingPayment],
-            handler: (event, { context }) => {
-              const current = context.get();
-              current.reservationId = event.payload.result.reservationId;
-              current.completedSteps = [...current.completedSteps, "inventory"];
-              context.set(current);
-              return { state: sagaStates.processingPayment };
-            },
-          })
-          .on(INVENTORY_FAILED, {
-            to: [failed],
-            handler: (event, { context }) => {
-              const current = context.get();
-              current.error = event.payload.error;
-              context.set(current);
-              return { state: failed };
-            },
-          });
-        m.state(sagaStates.processingPayment)
-          .effect({
-            name: "processPayment",
-            sends: [PAYMENT_PROCESSED, PAYMENT_FAILED],
-            fn: () => undefined,
-          })
-          .on(PAYMENT_PROCESSED, {
-            to: [sagaStates.creatingShipment],
-            handler: (event, { context }) => {
-              const current = context.get();
-              current.transactionId = event.payload.result.transactionId;
-              current.completedSteps = [...current.completedSteps, "payment"];
-              context.set(current);
-              return { state: sagaStates.creatingShipment };
-            },
-          })
-          .on(PAYMENT_FAILED, {
-            to: [sagaStates.compensatingRefund],
-            handler: (event, { context }) => {
-              const current = context.get();
-              current.error = event.payload.error;
-              current.completedSteps = [...current.completedSteps, "payment_failed"];
-              context.set(current);
-              return { state: sagaStates.compensatingRefund };
-            },
-          });
-        m.state(sagaStates.creatingShipment)
-          .effect({
-            name: "createShipment",
-            sends: [SHIPMENT_CREATED, SHIPMENT_FAILED],
-            fn: () => undefined,
-          })
-          .on(SHIPMENT_CREATED, {
-            to: [sagaStates.notifying],
-            handler: (event, { context }) => {
-              const current = context.get();
-              current.trackingNumber = event.payload.result.trackingNumber;
-              current.completedSteps = [...current.completedSteps, "shipment"];
-              context.set(current);
-              return { state: sagaStates.notifying };
-            },
-          })
-          .on(SHIPMENT_FAILED, {
-            to: [sagaStates.compensatingRefund],
-            handler: (event, { context }) => {
-              const current = context.get();
-              current.error = event.payload.error;
-              context.set(current);
-              return { state: sagaStates.compensatingRefund };
-            },
-          });
-        m.state(sagaStates.notifying)
-          .effect({
-            name: "sendNotification",
-            sends: [NOTIFICATION_SENT, NOTIFICATION_FAILED],
-            fn: () => undefined,
-          })
-          .on(NOTIFICATION_SENT, {
-            to: [completed],
-            handler: () => ({ state: completed }),
-          })
-          .on(NOTIFICATION_FAILED, {
-            to: [completed],
-            handler: (_event, { context }) => {
-              const current = context.get();
-              current.error = "Notification failed";
-              context.set(current);
-              return { state: completed };
-            },
-          });
-        m.state(sagaStates.compensatingRefund)
-          .effect({
-            name: "runRefund",
-            sends: [REFUND_DONE, REFUND_FAILED],
-            fn: () => undefined,
-          })
-          .on(REFUND_DONE, {
+    return {
+      actor: Actor({
+        inputs: [START, CANCEL],
+        outputs: [],
+        internal: [
+          INVENTORY_RESERVED,
+          INVENTORY_FAILED,
+          PAYMENT_PROCESSED,
+          PAYMENT_FAILED,
+          SHIPMENT_CREATED,
+          SHIPMENT_FAILED,
+          NOTIFICATION_SENT,
+          NOTIFICATION_FAILED,
+          REFUND_DONE,
+          REFUND_FAILED,
+          RELEASE_DONE,
+          RELEASE_FAILED,
+        ],
+        states: [
+          sagaStates.idle,
+          sagaStates.reservingInventory,
+          sagaStates.processingPayment,
+          sagaStates.creatingShipment,
+          sagaStates.notifying,
+          completed,
+          failed,
+          sagaStates.compensatingRefund,
+          sagaStates.compensatingRelease,
+        ],
+        initial: sagaStates.idle,
+        clock,
+        context: initialContext,
+        setup: (m) => {
+          m.state(sagaStates.reservingInventory)
+            .effect({
+              name: "reserveInventory",
+              sends: [INVENTORY_RESERVED, INVENTORY_FAILED],
+              fn: () => undefined,
+            })
+            .on(INVENTORY_RESERVED, {
+              to: [sagaStates.processingPayment],
+              handler: (event, { context }) => {
+                const current = context.get();
+                current.reservationId = event.payload.result.reservationId;
+                current.completedSteps = [...current.completedSteps, "inventory"];
+                context.set(current);
+                return { state: sagaStates.processingPayment };
+              },
+            })
+            .on(INVENTORY_FAILED, {
+              to: [failed],
+              handler: (event, { context }) => {
+                const current = context.get();
+                current.error = event.payload.error;
+                context.set(current);
+                return { state: failed };
+              },
+            });
+          m.state(sagaStates.processingPayment)
+            .effect({
+              name: "processPayment",
+              sends: [PAYMENT_PROCESSED, PAYMENT_FAILED],
+              fn: () => undefined,
+            })
+            .on(PAYMENT_PROCESSED, {
+              to: [sagaStates.creatingShipment],
+              handler: (event, { context }) => {
+                const current = context.get();
+                current.transactionId = event.payload.result.transactionId;
+                current.completedSteps = [...current.completedSteps, "payment"];
+                context.set(current);
+                return { state: sagaStates.creatingShipment };
+              },
+            })
+            .on(PAYMENT_FAILED, {
+              to: [sagaStates.compensatingRefund],
+              handler: (event, { context }) => {
+                const current = context.get();
+                current.error = event.payload.error;
+                current.completedSteps = [...current.completedSteps, "payment_failed"];
+                context.set(current);
+                return { state: sagaStates.compensatingRefund };
+              },
+            });
+          m.state(sagaStates.creatingShipment)
+            .effect({
+              name: "createShipment",
+              sends: [SHIPMENT_CREATED, SHIPMENT_FAILED],
+              fn: () => undefined,
+            })
+            .on(SHIPMENT_CREATED, {
+              to: [sagaStates.notifying],
+              handler: (event, { context }) => {
+                const current = context.get();
+                current.trackingNumber = event.payload.result.trackingNumber;
+                current.completedSteps = [...current.completedSteps, "shipment"];
+                context.set(current);
+                return { state: sagaStates.notifying };
+              },
+            })
+            .on(SHIPMENT_FAILED, {
+              to: [sagaStates.compensatingRefund],
+              handler: (event, { context }) => {
+                const current = context.get();
+                current.error = event.payload.error;
+                context.set(current);
+                return { state: sagaStates.compensatingRefund };
+              },
+            });
+          m.state(sagaStates.notifying)
+            .effect({
+              name: "sendNotification",
+              sends: [NOTIFICATION_SENT, NOTIFICATION_FAILED],
+              fn: () => undefined,
+            })
+            .on(NOTIFICATION_SENT, {
+              to: [completed],
+              handler: () => ({ state: completed }),
+            })
+            .on(NOTIFICATION_FAILED, {
+              to: [completed],
+              handler: (_event, { context }) => {
+                const current = context.get();
+                current.error = "Notification failed";
+                context.set(current);
+                return { state: completed };
+              },
+            });
+          m.state(sagaStates.compensatingRefund)
+            .effect({
+              name: "runRefund",
+              sends: [REFUND_DONE, REFUND_FAILED],
+              fn: () => undefined,
+            })
+            .on(REFUND_DONE, {
+              to: [failed, sagaStates.compensatingRelease],
+              handler: (_event, { context }) => {
+                const current = context.get();
+                current.completedSteps = [...current.completedSteps, "refunded"];
+                context.set(current);
+                if (current.completedSteps.includes("inventory")) {
+                  return { state: sagaStates.compensatingRelease };
+                }
+                return { state: failed };
+              },
+            })
+            .on(REFUND_FAILED, {
+              to: [failed],
+              handler: (event, { context }) => {
+                const current = context.get();
+                current.error = `Refund failed: ${event.payload.error}`;
+                context.set(current);
+                return { state: failed };
+              },
+            });
+          m.state(sagaStates.compensatingRelease)
+            .effect({
+              name: "releaseInventory",
+              sends: [RELEASE_DONE, RELEASE_FAILED],
+              fn: () => undefined,
+            })
+            .on(RELEASE_DONE, {
+              to: [failed],
+              handler: (_event, { context }) => {
+                const current = context.get();
+                current.completedSteps = [...current.completedSteps, "released"];
+                context.set(current);
+                return { state: failed };
+              },
+            })
+            .on(RELEASE_FAILED, {
+              to: [failed],
+              handler: (event, { context }) => {
+                const current = context.get();
+                current.error = `Release failed: ${event.payload.error}`;
+                context.set(current);
+                return { state: failed };
+              },
+            });
+          m.any().on(CANCEL, {
             to: [failed, sagaStates.compensatingRelease],
             handler: (_event, { context }) => {
               const current = context.get();
-              current.completedSteps = [...current.completedSteps, "refunded"];
-              context.set(current);
               if (current.completedSteps.includes("inventory")) {
+                current.error = "Cancelled by user";
+                context.set(current);
                 return { state: sagaStates.compensatingRelease };
               }
               return { state: failed };
             },
-          })
-          .on(REFUND_FAILED, {
-            to: [failed],
-            handler: (event, { context }) => {
+          });
+          m.state(sagaStates.idle).on(START, {
+            to: [sagaStates.reservingInventory],
+            handler: (received, { context }) => {
               const current = context.get();
-              current.error = `Refund failed: ${event.payload.error}`;
+              current.order = received.payload.order;
               context.set(current);
-              return { state: failed };
+              return { state: sagaStates.reservingInventory };
             },
           });
-        m.state(sagaStates.compensatingRelease)
-          .effect({
-            name: "releaseInventory",
-            sends: [RELEASE_DONE, RELEASE_FAILED],
-            fn: () => undefined,
-          })
-          .on(RELEASE_DONE, {
-            to: [failed],
-            handler: (_event, { context }) => {
-              const current = context.get();
-              current.completedSteps = [...current.completedSteps, "released"];
-              context.set(current);
-              return { state: failed };
-            },
-          })
-          .on(RELEASE_FAILED, {
-            to: [failed],
-            handler: (event, { context }) => {
-              const current = context.get();
-              current.error = `Release failed: ${event.payload.error}`;
-              context.set(current);
-              return { state: failed };
-            },
-          });
-        m.any().on(CANCEL, {
-          to: [failed, sagaStates.compensatingRelease],
-          handler: (_event, { context }) => {
-            const current = context.get();
-            if (current.completedSteps.includes("inventory")) {
-              current.error = "Cancelled by user";
-              context.set(current);
-              return { state: sagaStates.compensatingRelease };
-            }
-            return { state: failed };
-          },
-        });
-        m.state(sagaStates.idle).on(START, {
-          to: [sagaStates.reservingInventory],
-          handler: (received, { context }) => {
-            const current = context.get();
-            current.order = received.payload.order;
-            context.set(current);
-            return { state: sagaStates.reservingInventory };
-          },
-        });
-      },
-    });
+        },
+      }),
+    };
   },
 });

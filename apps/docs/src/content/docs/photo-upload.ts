@@ -77,7 +77,7 @@ export const photoUploadMachine = machine("photoUpload", {
           });
       },
     });
-    return Actor({
+    const actor = Actor({
       inputs: [],
       internal: [photoUploaded],
       states: [showingUploadScreen, showingUploadedPhoto],
@@ -92,5 +92,6 @@ export const photoUploadMachine = machine("photoUpload", {
           });
       },
     });
+    return { actor };
   },
 });

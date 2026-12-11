@@ -8,18 +8,20 @@ const apply = event("apply")();
 
 export const offersOrder = machine("offersOrder", {
   create: ({ clock }) => {
-    return Actor({
-      inputs: [zap],
-      internal: [apply],
-      states: [idle, done],
-      initial: idle,
-      clock,
-      context: {},
-      setup: (m) => {
-        m.state(idle)
-          .on(zap, { to: [done], handler: () => ({ state: done }) })
-          .on(apply, { to: [done], handler: () => ({ state: done }) });
-      },
-    });
+    return {
+      actor: Actor({
+        inputs: [zap],
+        internal: [apply],
+        states: [idle, done],
+        initial: idle,
+        clock,
+        context: {},
+        setup: (m) => {
+          m.state(idle)
+            .on(zap, { to: [done], handler: () => ({ state: done }) })
+            .on(apply, { to: [done], handler: () => ({ state: done }) });
+        },
+      }),
+    };
   },
 });

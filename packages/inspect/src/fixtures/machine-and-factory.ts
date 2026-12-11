@@ -16,7 +16,7 @@ function build() {
   });
 }
 
-export const solo = machine("solo", { create: () => build() });
+export const solo = machine("solo", { create: () => ({ actor: build() }) });
 
 export function createLegacyActor() {
   return build();

@@ -7,15 +7,17 @@ const start = event("start")();
 // Exported under another name than its id: not-run is matched by the id.
 export const sketchDraft = machine("sketch", {
   create: ({ clock }) => {
-    return Actor({
-      inputs: [start],
-      states: [idle],
-      initial: idle,
-      clock,
-      setup: (m) => {
-        m.state(idle).on(start, { to: [idle], handler: () => ({ state: idle }) });
-      },
-    });
+    return {
+      actor: Actor({
+        inputs: [start],
+        states: [idle],
+        initial: idle,
+        clock,
+        setup: (m) => {
+          m.state(idle).on(start, { to: [idle], handler: () => ({ state: idle }) });
+        },
+      }),
+    };
   },
 });
 

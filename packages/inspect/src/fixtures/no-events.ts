@@ -5,6 +5,8 @@ const shown = state("shown")();
 
 export const noEvents = machine("noEvents", {
   create: ({ clock }) => {
-    return Actor({ clock, inputs: [], states: [shown], initial: shown, setup: () => {} });
+    return {
+      actor: Actor({ clock, inputs: [], states: [shown], initial: shown, setup: () => {} }),
+    };
   },
 });

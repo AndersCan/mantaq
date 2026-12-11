@@ -8,14 +8,16 @@ const tap = event("tap")();
 
 export const stay = machine("stay", {
   create: ({ clock }) => {
-    return Actor({
-      clock,
-      inputs: [tap],
-      states: [idle],
-      initial: idle,
-      setup: (m) => {
-        m.state(idle).on(tap, { to: [idle], handler: () => ({ state: idle }) });
-      },
-    });
+    return {
+      actor: Actor({
+        clock,
+        inputs: [tap],
+        states: [idle],
+        initial: idle,
+        setup: (m) => {
+          m.state(idle).on(tap, { to: [idle], handler: () => ({ state: idle }) });
+        },
+      }),
+    };
   },
 });

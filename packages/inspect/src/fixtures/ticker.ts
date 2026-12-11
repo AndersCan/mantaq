@@ -8,8 +8,8 @@ const start = event("start")();
 const ticked = event("ticked")();
 
 export const ticker = machine("ticker", {
-  create: ({ clock }) =>
-    Actor({
+  create: ({ clock }) => ({
+    actor: Actor({
       inputs: [start],
       internal: [ticked],
       states: [idle, counting],
@@ -26,4 +26,5 @@ export const ticker = machine("ticker", {
           });
       },
     }),
+  }),
 });
