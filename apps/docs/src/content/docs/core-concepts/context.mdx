@@ -9,7 +9,7 @@ Context is the data an actor keeps across transitions.
 
 ## Why
 
-A payload belongs to one state. Form fields, ids and totals are needed by every state, so handlers read and write them through one shared handle instead of copying them from payload to payload.
+A payload belongs to one state. Form fields and ids are needed by every state, so handlers read and write them through one shared handle instead of copying them from payload to payload.
 
 ## How
 
@@ -18,8 +18,10 @@ A payload belongs to one state. Form fields, ids and totals are needed by every 
 ```ts
 import type { CheckoutContext } from "./checkout";
 
-const initialContext: CheckoutContext = {};
+const makeContext = (): CheckoutContext => ({});
 ```
+
+Call `makeContext()` once for each actor. Two actors that share one object also share their data.
 
 Needs [checkout.ts](https://github.com/anderscan/mantaq/blob/main/apps/docs/src/content/docs/checkout.ts) and `@mantaq/sugar`.
 
@@ -27,6 +29,8 @@ Needs [checkout.ts](https://github.com/anderscan/mantaq/blob/main/apps/docs/src/
 
 - `get()` returns the live record; mutate it, then `set()`
 - Any `set()` triggers `change`, even with the same reference
+
+The block below uses `makeContext()` from Define above.
 
 ```ts
 import { Actor } from "@mantaq/core";
@@ -36,7 +40,7 @@ const checkout = Actor({
   inputs: [submitBasicInfo],
   states: [basicInfo, shippingAddress],
   initial: basicInfo,
-  context: initialContext,
+  context: makeContext(),
   setup: (m) => {
     m.state(basicInfo).on(submitBasicInfo, {
       to: [shippingAddress],
@@ -61,4 +65,4 @@ checkout.context.basicInfo?.email; // "a@b.com"
 
 ### Effects
 
-Effects get the same handle. Regions have their own context.
+Effects get the same handle; see [Effects](/mantaq/core-concepts/effects/). Each [region](/mantaq/getting-started/regions/) is its own actor with its own context.

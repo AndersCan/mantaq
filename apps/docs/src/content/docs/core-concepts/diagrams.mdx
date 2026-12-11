@@ -11,7 +11,7 @@ The diagram is the state graph drawn from the machine's declared targets.
 
 ## Why
 
-A hand-drawn diagram drifts from the code the day someone adds a transition. This one is built from each handler's `to` list, so it is always the machine you run.
+A hand-drawn diagram drifts from the code the day someone adds a transition. This one is built from each handler's literal `to` list, so the arrows match the machine you run. If a handler is registered in a loop over state names that are not literal types, or its handler is not an inline function, its arrow's [Details](/mantaq/guides/visualizer/#edges) say it is not analyzed, with the reason.
 
 ## How
 
@@ -21,7 +21,7 @@ A hand-drawn diagram drifts from the code the day someone adds a transition. Thi
 
 </div>
 
-The checkout machine's states are `basicInfo`, `shippingAddress`, `payment`, `submitting`, `success` and `error`; its events are `submitBasicInfo`, `submitShipping`, `submitPayment`, `back`, `paymentOk`, `paymentFail` and `paymentTimeout`. Source: ([`checkout.ts`](https://github.com/anderscan/mantaq/blob/main/apps/docs/src/content/docs/checkout.ts)), drawn at build time from each handler's `to` list.
+The checkout machine's states are `basicInfo`, `shippingAddress`, `payment`, `submitting`, `success` and `error`; its events are `submitBasicInfo`, `submitShipping`, `submitPayment`, `back`, `paymentOk`, `paymentFail` and `paymentTimeout`. Source: [`checkout.ts`](https://github.com/anderscan/mantaq/blob/main/apps/docs/src/content/docs/checkout.ts). The diagram is drawn at build time from each handler's `to` list.
 
 ### Read it
 
@@ -36,6 +36,8 @@ The panel runs the real machine in your browser. Moving accent arrows are the st
 3. Click `paymentOk`. The walk ends in `success`.
 
 ### Parts that talk
+
+`photo-upload.ts` is one screen with two regions that run side by side. `upload` waits for a photo (`waitingForPhoto`), sends it (`sendingPhoto`) and ends in `photoSent`; when it reports `photoUploaded`, the screen moves from `showingUploadScreen` to `showingUploadedPhoto`. `network` tracks `online` and `offline`. `photoPicked` and `uploadConfirmed` move `upload`; `connectionLost` and `connectionRestored` move `network`.
 
 <div data-pagefind-ignore>
 
