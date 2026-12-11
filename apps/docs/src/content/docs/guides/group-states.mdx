@@ -21,7 +21,7 @@ A machine with more than about 12 states is hard to read as one diagram. The arr
 
 <Machine src="../../packages/examples/order/order.ts" />
 
-This is an order with 12 states, drawn with its two groups folded. The walk starts in `reviewingOrder`. The `payment` node holds 3 states and the `delivery` node holds 4 states. The other states are `cancelled`, `delivered`, `returnedToShop` and `refunded`. An arrow between two states of the same group is a loop on its group node, for example `retryCard` on `payment`. In `payment`, `bankAskedToConfirm` leads to the bank, and `charged` or `confirmed` lead out to `delivery`. In `delivery`, the loops `shipped`, `arrived`, `nobodyAnswered` and `rescheduled` move the parcel. `handedOver` leaves for `delivered`, `sentBack` leaves for `returnedToShop`, and `refundBuyer` leads to `refunded`.
+This is an order with 12 states, drawn with its two groups folded. The walk starts in `reviewingOrder`. The `payment` node holds 3 states and the `delivery` node holds 4 states. The other states are `reviewingOrder`, `cancelled`, `delivered`, `returnedToShop` and `refunded`. An arrow between two states of the same group is a loop on its group node, for example `retryCard` on `payment`. In `payment`, `bankAskedToConfirm` leads to the bank, and `charged` or `confirmed` lead out to `delivery`. In `delivery`, the loops `shipped`, `arrived`, `nobodyAnswered` and `rescheduled` move the parcel. `handedOver` leaves for `delivered`, `sentBack` leaves for `returnedToShop`, and `refundBuyer` leads to `refunded`.
 
 ### Tag the states
 
@@ -37,9 +37,9 @@ A group has these limits:
 - The name of a group cannot contain a `.`.
 - All the states of a group are in the same machine or region.
 - The states of an actor map cannot be in a group.
-- A state name that is used in more than one region cannot be in a group.
+- A state name that is used in two or more regions, the root included (for example `idle` at the root and `upload.idle`), cannot be in a group.
 
-A tag that breaks a limit is ignored, and the state is drawn on its own.
+A tag that breaks the limit on dots, the limit on actor maps or the limit on shared state names is ignored for that state, and the state is drawn on its own. A group whose states are in two regions breaks the limit on the same machine or region, so the tag is ignored for all of its states. The diagram shows the result; nothing else reports the reason.
 
 ### What the viewer shows
 
@@ -51,7 +51,7 @@ When you enter a group, the canvas draws the states of the group. A path of name
 
 ### Walk into a group and out of it
 
-Do these steps on the diagram above. Click the label or the line of an arrow, and the controls that the steps name. If a group that you entered is too wide for the page, and its states fit the page from top to bottom, the viewer draws them that way. On a phone the page is too narrow for that, so the group stays left to right. In a diagram drawn from left to right, the label of an arrow sits near the state that it leaves. To see the states outside the canvas, scroll the diagram sideways. The steps do not need this: after each step the viewer scrolls the diagram to the state that the walk is in, and to as many labels of the arrows that you can click as fit.
+Do these steps on the diagram above. Click the arrows and controls that the steps name. After each step the viewer scrolls the diagram to the state that the walk is in.
 
 1. Click `placeOrder`. The walk moves to `chargingCard`, and the `payment` node says `now in chargingCard`.
 2. Click `enter` on the `payment` node. The canvas draws `chargingCard`, `confirmingWithBank` and `cardDeclined`, and the path shows `order › payment`.

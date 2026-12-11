@@ -18,7 +18,7 @@ A machine in an app talks to the outside world: a payment provider, a timer. If 
 ### A machine with ports and a clock
 
 ```ts
-import { checkoutMachine, chargeCard } from "./checkout";
+import { checkoutMachine, chargeCard } from "../checkout";
 
 // app: one actor, real port, real time
 export const checkout = checkoutMachine.create({ chargeCard }).actor;
@@ -28,10 +28,12 @@ export const checkout = checkoutMachine.create({ chargeCard }).actor;
 
 ### Test with a fake port and a virtual clock
 
+`createTestHarness` from `@mantaq/test` wraps the actor and records each send; [Test Harness](/mantaq/guides/testing-guide/) covers it.
+
 ```ts
 import { VirtualClock } from "@mantaq/core";
 import { createTestHarness } from "@mantaq/test";
-import { checkoutMachine, submitBasicInfo, submitShipping, submitPayment } from "./checkout";
+import { checkoutMachine, submitBasicInfo, submitShipping, submitPayment } from "../checkout";
 
 const clock = VirtualClock();
 const { actor } = checkoutMachine.create({
@@ -52,7 +54,7 @@ The fake is a plain function passed as an option. There is no `vi.mock`, no fake
 
 ### A delay is `withTimeout` on the injected clock
 
-The `chargeCard` effect arms a timeout next to the promise:
+The `chargeCard` effect arms a timeout next to the promise. `input` is the effect's input object. It carries `signal` and `emit`, and `clock` when the actor was given one. `paymentTimeout` is the event from `../checkout`, sent when the timer fires.
 
 ```ts
 withTimeout(800, { input: input, event: () => paymentTimeout.create() });
@@ -99,6 +101,8 @@ A bare actor export is not a machine for the tools. See [what inspect needs from
 
 ## One flow across machines
 
-The steps of a checkout can be children of one parent machine. Each step is a child in `regions`, and the parent moves to the next step when a child emits its output: `checkedOut` takes `cart` to `payment`, `paid` takes `payment` to `packing`, `declined` takes `payment` back to `cart`, and `packed` takes `packing` to `shipping`. The parent takes an output only in the step that waits for it: an output a child emits while the parent is in another step is dropped, so click the steps in order.
+This is a separate example, `checkout-flow.ts`, not `checkout.ts`: its steps are `cart`, `payment`, `packing` and `shipping`, and `cart`, `payment` and `packing` each report an output event.
+
+The steps of a checkout can be children of one parent machine. Each step is a child in `regions`, and the parent moves to the next step when a child emits its output: `checkedOut` takes `cart` to `payment`, `paid` takes `payment` to `packing`, `declined` takes `payment` back to `cart`, and `packed` takes `packing` to `shipping`. The parent takes an output only in the step that waits for it: an output a child emits while the parent is in another step is dropped, so click the steps in order. A dropped output is not replayed. If a step was skipped, restart the flow.
 
 <Machine src="src/content/docs/checkout-flow.ts" />

@@ -19,7 +19,9 @@ Vitest helpers from `@mantaq/inspect` that fail a test on design errors and on s
 import { expectAllStatesReached, expectNoDesignErrors, expectReached } from "@mantaq/inspect";
 ```
 
-Each helper takes an inspect target: a `machine`, which builds a fresh actor on a `VirtualClock`.
+The examples use `checkoutMachine`, the checkout machine from the docs' `checkout.ts` example.
+
+Each helper takes an inspect target: a `machine`, which builds a fresh actor on a [`VirtualClock`](/mantaq/guides/actor-testing/).
 
 ```ts
 const target = {
@@ -55,23 +57,22 @@ test("checkout has no design errors", () => {
 - an input or internal event that no state handles,
 - a message one machine sends another that handles it in none of its states (when `create` returns them together, `{ actor, payment }`).
 
-The message lists one line per error:
+The message lists one line per error. The output below is illustrative; no repo file prints it. `checkout.ts` has no such error, because it reaches every state it declares:
 
 ```
 checkout has 1 design error:
   - archived can never be reached. No transition leads into archived. From basicInfo, the machine can only reach basicInfo, error, payment, shippingAddress, submitting and success. Add a transition into archived, or remove it.
 ```
 
-A lost message names the sender, the receiver and the steps that lead to it:
+A lost message names the sender, the receiver and the steps that lead to it. This output is also illustrative. `checkout.ts` sends no message to another machine:
 
 ```
 checkout has 1 design error:
   - checkout sends PAYMENT_TIMED_OUT to payment, which never handles it. No state of payment has a handler for PAYMENT_TIMED_OUT, so the message is lost. Handle PAYMENT_TIMED_OUT in a state of payment, or stop sending it.
     after: PAY_CLICKED → WAITED_TOO_LONG
-    on the board: ?machine=checkout&run=checkout+sends+PAYMENT_TIMED_OUT+to+payment
 ```
 
-Add the `on the board:` line to the address of a page that draws the machine and the run plays; its last step is the `!` row.
+The board is the [visualizer](/mantaq/guides/visualizer/)'s view of a machine and its run.
 
 A message dropped because the receiver is in a state without a handler is not an error; the board marks it. In the run below, `cook` sends `DISH_READY` while its waiter is on a break, and the Step tab shows `! cook sent DISH_READY to waiter: lost, nobody took it in onBreak`.
 
@@ -105,7 +106,7 @@ Before: an event named LOADED. After: one named photosLoaded, with a comment say
 
 ### Tell the fuzzer what to expect
 
-Some bugs are not crashes: the machine runs fine and holds the wrong data. Say what must never happen in a block next to the machine. Its `machine` field names the machine it is about, and the export may have any name. `states` is a partial object per state: list only the context keys you care about.
+Some bugs are not crashes: the machine runs fine and holds the wrong data. The file `apps/docs/src/content/docs/checkout-with-bugs.ts` holds a checkout machine with planted bugs; the block below, shown next to that file's machine, sets the expectation for one of them. Say what must never happen in a block next to the machine. Its `machine` field names the machine it is about, and the export may have any name. `states` is a partial object per state: list only the context keys you care about.
 
 `neverSee` lists contexts that are a bug in that state, and fuzzing fails when a run reaches one. `mustSee` lists contexts some run has to reach, and fuzzing fails when none does.
 
@@ -134,7 +135,7 @@ Reaching is proof. A state or transition counts as reached when the fuzzer or on
 test("the happy path is covered", () => {
   expectReached(target, {
     states: ["success"],
-    transitions: [{ from: "payment", event: "paymentOk", to: "success" }],
+    transitions: [{ from: "submitting", event: "paymentOk", to: "success" }],
   });
 });
 
@@ -154,14 +155,19 @@ Add a named run to `tests`, or raise `fuzz.iterations`, to cover it.
 Fix a miss by adding an example run, or by raising `fuzz.iterations` (default 2000):
 
 ```ts
-const target = {
+import type { InspectTarget } from "@mantaq/inspect";
+
+const target: InspectTarget = {
   machine: checkoutMachine,
+  source: { file: "src/checkout.ts", root: "." }, // as in the target above
   tests: [
     {
-      name: "basic info, then shipping",
+      name: "basic info, through payment",
       steps: [
         { kind: "event", event: "submitBasicInfo", payload: null },
         { kind: "event", event: "submitShipping", payload: null },
+        { kind: "event", event: "submitPayment", payload: { cardNumber: "4242424242424242" } },
+        { kind: "event", event: "paymentOk", payload: { orderId: "ord_4242" } },
       ],
     },
   ],
@@ -177,4 +183,4 @@ Runs are seeded, so the same machine gives the same result on every run. Pass `f
 
 ### Custom checks
 
-`designErrors`, `unreachableStates`, `missedReach` and `reachedStates` return the same data as lines or ids when you want your own assertion. They take the machine from `inspect(target).machine`.
+`designErrors` returns the structural findings only, one message each, without the lost-message lines or the filtering that `expectNoDesignErrors` applies. `unreachableStates`, `missedReach` and `reachedStates` return ids or lines as named. They take the machine from `inspect(target).machine`.
