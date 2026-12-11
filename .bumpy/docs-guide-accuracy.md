@@ -1,4 +1,0 @@
----
----
-
-Docs wording fixes.

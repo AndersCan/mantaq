@@ -1,6 +1,6 @@
 {
   "name": "@mantaq/lit",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Bind mantaq actors into lit-html templates with one directive.",
   "keywords": [
     "actor",
