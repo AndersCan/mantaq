@@ -20,7 +20,7 @@ const hungry = state("hungry")();
 const full = state("full")();
 const eat = event("eat")();
 
-const meal = new Actor({
+const meal = Actor({
   inputs: [eat],
   states: [hungry, full],
   initial: hungry,
@@ -33,8 +33,6 @@ meal.send(eat.create());
 meal.snapshot().path; // ["full"]
 ```
 
-Each entry below lists the signature, then what it does.
-
 ---
 
 ## `machine(id, { create })`
@@ -42,8 +40,11 @@ Each entry below lists the signature, then what it does.
 ```ts
 function machine<const Id extends string, Made, Options extends object = {}>(
   id: Id,
-  definition: { create: (options: Options & { clock: Clock }) => Made },
+  definition: { create: (options: Options & { clock: Clock }) => Made } & EveryOptionHasADefault<
+    Omit<Options, "clock">
+  >,
 ): Machine<Id, Omit<Options, "clock">, Made>;
+// Resolves to never if create has a required option other than clock, so the call does not compile.
 
 interface Machine<Id, Options, Made> {
   readonly id: Id;
@@ -51,7 +52,7 @@ interface Machine<Id, Options, Made> {
 }
 ```
 
-Names a machine and builds a fresh actor per `machine.create()` call. `create` gets a `clock`: real time by default, a `VirtualClock` when the caller passes one (`meal.create({ clock })`). Every other option needs a default. A machine with no timers never reads `clock`.
+Names a machine and builds a fresh actor per `machine.create()` call. `create` gets a `clock`: real time by default, a `VirtualClock` when the caller passes one (`mealMachine.create({ clock })`, where `const mealMachine = machine("meal", { create: ... })`). Every other option needs a default. A machine with no timers never reads `clock`.
 
 ---
 
@@ -61,12 +62,12 @@ Names a machine and builds a fresh actor per `machine.create()` call. `create` g
 function state<const T extends string>(id: T): <Payload = unknown>() => StateRef<T, Payload, false>;
 ```
 
-Two calls: id, then payload type.
-
 ```ts
 const basicInfo = state("basicInfo")();
 const payment = state("payment")<{ cardNumber: string }>();
 ```
+
+`isStateRef(value)` is a type guard: true when `value` is a `StateRef`.
 
 ### `StateRef<T, Payload, IsFinal>`
 
@@ -88,7 +89,7 @@ function event<const T extends string>(
 ): <Payload extends object | void = void>() => EventRef<T, Payload>;
 ```
 
-Two calls: id, then payload type. Payload must be `object | void`.
+Payload must be `object | void`.
 
 ```ts
 const submitBasicInfo = event("submitBasicInfo")<{
@@ -112,11 +113,11 @@ const back = event("back")();
 ## `Context`
 
 ```ts
-class Context<T> {
-  constructor(get: () => T, set: (value: T) => void);
+interface Context<T> {
   get(): T;
   set(value: T): void;
 }
+// created by the runtime, or: Context({ get: () => T, set: (value: T) => void })
 ```
 
 Read/write handle to actor context. Passed to handlers and effects.
@@ -126,16 +127,19 @@ Read/write handle to actor context. Passed to handlers and effects.
 ## `Actor`
 
 ```ts
-class Actor<
+function Actor<
   const States extends readonly AnyStateRef[],
   const Inputs extends readonly AnyEventRef[],
   const Internal extends readonly AnyEventRef[] = readonly [],
   const Outputs extends readonly AnyEventRef[] = readonly [],
   ActorContext = Record<string, unknown>,
->
+  Time extends Clock | undefined = undefined,
+>(
+  options: ActorOptions<States, Inputs, Internal, Outputs, ActorContext, Time>,
+): Actor<States, Inputs, Internal, Outputs, ActorContext, Time>;
 ```
 
-### Constructor options
+### Options
 
 | Option           | Type                                | What                                 |
 | ---------------- | ----------------------------------- | ------------------------------------ |
@@ -152,19 +156,20 @@ class Actor<
 
 ### Methods
 
-| Method                 | Signature                                    | What                                                                                    |
-| ---------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `send(event)`          | `(event: CreatedOf<Inputs[number]>) => void` | Send event                                                                              |
-| `inject(event)`        | `(event: InternalEvent) => void`             | Push internal event and drain (tests/embedders)                                         |
-| `dispose()`            | `() => void`                                 | Stop: abort effect, clear queue + subscribers                                           |
-| `recover(target)`      | `(target: { state; context }) => void`       | Restart dead machine from caller-supplied state                                         |
-| `snapshot()`           | `() => Snapshot`                             | State tree                                                                              |
-| `on("change", { fn })` | `(options) => () => void`                    | State or context changed (`fn: (snap, prev) => void`)                                   |
-| `on("done", { fn })`   | `(options) => () => void`                    | Final or error state                                                                    |
-| `on("error", { fn })`  | `(options) => () => void`                    | Death signal, seeded to late subscribers (`fn: (info) => void`)                         |
-| `on("output", { fn })` | `(options) => () => void`                    | Emitted output event (`fn: (event) => void`)                                            |
-| `settled()`            | `() => Promise<void>`                        | Queue drained and current states' effects done; a left state's effect is not waited for |
-| `pendingEffectCount()` | `() => number`                               | In-flight effects not yet settled (introspection)                                       |
+| Method                     | Signature                                    | What                                                                                    |
+| -------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `send(event)`              | `(event: CreatedOf<Inputs[number]>) => void` | Send event                                                                              |
+| `inject(event)`            | `(event: InternalEvent) => void`             | Push internal event and drain (tests/embedders)                                         |
+| `dispose()`                | `() => void`                                 | Stop: abort effect, clear queue + subscribers                                           |
+| `recover(target)`          | `(target: { state; context }) => void`       | Restart dead machine from caller-supplied state                                         |
+| `snapshot()`               | `() => Snapshot`                             | State tree                                                                              |
+| `on("change", { fn })`     | `(options) => () => void`                    | State or context changed (`fn: (snap, prev) => void`)                                   |
+| `on("transition", { fn })` | `(options) => () => void`                    | Each transition (`fn: (info: TransitionInfo) => void`)                                  |
+| `on("done", { fn })`       | `(options) => () => void`                    | Final or error state                                                                    |
+| `on("error", { fn })`      | `(options) => () => void`                    | Death signal, seeded to late subscribers (`fn: (info) => void`)                         |
+| `on("output", { fn })`     | `(options) => () => void`                    | Emitted output event (`fn: (event) => void`)                                            |
+| `settled()`                | `() => Promise<void>`                        | Queue drained and current states' effects done; a left state's effect is not waited for |
+| `pendingEffectCount()`     | `() => number`                               | In-flight effects not yet settled (introspection)                                       |
 
 ### Properties
 
@@ -208,8 +213,8 @@ Handlers are called as `(event, { context, actor, state })`. `state` is `{ name,
 
 Effects run on every state entry. Each takes a required camelCase `name`;
 executed effects are recorded in history as `{ stateName, effectName }`, and
-tests can assert on them by name (`harness.assertEffectRan(stateName,
-effectName)`). Initial state runs effects at construction with synthetic event
+tests can assert on them by name (`harness.assertEffectRan({ stateName, effectName })`,
+from `@mantaq/test`). Initial state runs effects at construction with synthetic event
 `{ type: "__init" }`. Terminal states run theirs on entry.
 
 ---
@@ -217,7 +222,7 @@ effectName)`). Initial state runs effects at construction with synthetic event
 ## `VirtualClock`
 
 ```ts
-class VirtualClock implements Clock {
+interface VirtualClock {
   advance(ms: number): void;
   hasPending(): boolean;
   pendingTimers(): Array<{
@@ -228,10 +233,13 @@ class VirtualClock implements Clock {
   }>;
   setDrain(fn: () => void): void;
   now(): number;
-  setTimeout(ms, cb, options?): number;
-  clearTimeout(id): void;
-  setInterval(ms, cb, options?): number;
-  clearInterval(id): void;
+  setTimeout(
+    ms: number,
+    options: { cb: () => void; signal?: AbortSignal; eventName?: string },
+  ): number;
+  clearTimeout(id: number): void;
+  setInterval(ms: number, options: { cb: () => void; signal?: AbortSignal }): number;
+  clearInterval(id: number): void;
 }
 ```
 
@@ -247,6 +255,7 @@ Deterministic. `advance(ms)` fires all due timers instantly. Aborted signal pass
 interface Snapshot<C = unknown> {
   path: string[];
   context: Readonly<C>;
+  payload?: unknown;
   regions: Record<string, Snapshot<unknown>>;
   done?: boolean;
   error?: ErrorInfo;
@@ -263,11 +272,10 @@ interface Snapshot<C = unknown> {
 interface Clock {
   setTimeout(
     ms: number,
-    cb: () => void,
-    options?: { signal?: AbortSignal; eventName?: string },
+    options: { cb: () => void; signal?: AbortSignal; eventName?: string },
   ): number;
   clearTimeout(id: number): void;
-  setInterval(ms: number, cb: () => void, options?: { signal?: AbortSignal }): number;
+  setInterval(ms: number, options: { cb: () => void; signal?: AbortSignal }): number;
   clearInterval(id: number): void;
   now(): number;
   setDrain?(fn: () => void): void;
@@ -277,12 +285,17 @@ interface Clock {
 ### `EffectInput`
 
 ```ts
-type EffectInput<ActorContext, Payload = unknown> = {
+type EffectInput<
+  ActorContext,
+  Payload = unknown,
+  Emit = InternalEvent,
+  Time extends Clock | undefined = Clock,
+> = {
   signal: AbortSignal;
   state: { name: string; payload: Payload };
   event: InternalEvent;
   context: Context<ActorContext>;
-  emit: (event: InternalEvent) => void;
+  emit: (event: Emit) => void;
   clock?: Clock; // present only when the actor has a clock
 };
 ```
@@ -301,7 +314,7 @@ type TransitionResult<
 };
 ```
 
-Handler returns infer from it. A handler's `emit` takes created events (`chosen.create({ x: 1 })`), so an internal event or output with a required payload does not compile without it, as in an effect's `emit`.
+A handler's return type is derived from `TransitionResult`. A handler's `emit` takes created events (`chosen.create({ x: 1 })`), so an internal event or output with a required payload does not compile without it, as in an effect's `emit`.
 
 ### `InternalEvent`
 
@@ -319,17 +332,23 @@ interface AnyActor<C = Record<string, unknown>> {
   context?: C;
   options?: {
     transitions?: Record<string, Record<string, unknown>>;
+    targets?: Record<string, Record<string, string[]>>;
     effects?: Record<string, unknown[]>;
     states?: ReadonlyArray<{ name: string; isFinal: boolean }>;
   };
-  send(event: AnyEventRef | InternalEvent): void;
+  send(event: InternalEvent): void;
   snapshot(): Snapshot<C>;
   on(
     event: "change",
     options: { fn: (snapshot: Snapshot<C>, prev: Snapshot<C>) => void },
   ): () => void;
   on(event: "done", options: { fn: () => void }): () => void;
+  on(event: "transition", options: { fn: (info: TransitionInfo) => void }): () => void;
   on(event: "error", options: { fn: (info: ErrorInfo) => void }): () => void;
+  on(event: "output", options: { fn: (event: InternalEvent) => void }): () => void;
+  recover(target: { state: AnyStateRef; context: C }): void;
+  inject(event: InternalEvent): void;
+  dispose(): void;
   settled(): Promise<void>;
 }
 ```
@@ -345,3 +364,11 @@ interface AnyActor<C = Record<string, unknown>> {
 | `ErrorInfo`                | `{ error; state; context; event; reason }`. Last failure       |
 | `ErrorState`               | `StateRef<"__error", unknown, true>`. Terminal error state     |
 | `SetupFn<...>`             | `(m: ActorBuilder<...>) => void`. The `setup` option type      |
+| `ActorOptions<...>`        | Options object `Actor` takes                                   |
+| `InitialState<S>`          | `initial` value for `S`: a ref, or `{ state, payload }`        |
+| `PayloadOf<S>`             | Payload type of state ref `S`                                  |
+| `EventTypeOf<E>`           | Type string of event ref `E`                                   |
+| `TransitionHandler<...>`   | Handler type for one `on(event, { handler })` entry            |
+| `BuiltMaps<...>`           | Compiled transitions, targets and effects per actor            |
+| `TransitionInfo`           | `{ event; from; to; transitioned; effects }`. Per transition   |
+| `ErrorReason`              | Why it died: `transition`, `effect`, `budget`, ...             |

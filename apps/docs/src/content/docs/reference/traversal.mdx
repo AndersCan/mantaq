@@ -25,7 +25,7 @@ wrapped.send(eat.create());
 wrapped.history.visitedStates().has("full"); // true
 ```
 
-A new `meal` and `eat`, built as on the `@mantaq/core` page. `buildGraph` answers what can happen; `instrument` records what did.
+The meal and eat in this example are built as on the [`@mantaq/core`](/mantaq/reference/core/) page. `buildGraph` answers what can happen; `instrument` records what did.
 
 ---
 
@@ -42,13 +42,13 @@ function buildGraph<C>(
 ): ActorGraph;
 ```
 
-Builds graph from actor definition. Nodes are states, edges are transitions. Effect self-loops and region children included.
+Builds graph from actor definition. Nodes are states, edges are transitions. Effect self-loops (a state's edge to itself that runs an effect) and region children (states inside a [region](/mantaq/core-concepts/states/#regions)) included.
 
 `internalIds` marks event types as internal. Their edges excluded from coverage. `sampleContexts` provides context values for handler evaluation.
 
 ```ts
-const graph = buildGraph(checkout, { internalIds: new Set(["paymentOk"]) });
-graph.nodes.length; // number of states
+const graph = buildGraph(meal);
+graph.nodes.length; // states, plus the __initial__ and * nodes when present
 graph.edges.length; // number of transitions
 ```
 
@@ -76,8 +76,8 @@ function instrument<C>(actor: AnyActor<C>): InstrumentedActor<C>;
 Wraps actor to record every state visit, transition, and effect in a `History` instance. Returns `InstrumentedActor` with same API plus `history` property.
 
 ```ts
-const wrapped = instrument(checkout);
-wrapped.send(submitBasicInfo.create());
+const wrapped = instrument(meal);
+wrapped.send(eat.create());
 wrapped.history.visitedStates(); // Set<string>
 ```
 
@@ -86,7 +86,7 @@ wrapped.history.visitedStates(); // Set<string>
 ## `History`
 
 ```ts
-class History {
+interface History {
   append(entry: HistoryEntry): void;
   entries(): readonly HistoryEntry[];
   stateVisits(): StateVisit[];
@@ -99,11 +99,19 @@ class History {
 }
 ```
 
-Append-only log. Query by type or get derived sets.
+Log of runtime entries. Query by type or get derived sets.
 
 - `visitedStates()`: unique state names entered
 - `firedTransitions()`: `"from:event"` strings for fired transitions
 - `reset()`: clear all entries
+
+### `createHistory()`
+
+```ts
+function createHistory(): History;
+```
+
+Returns an empty `History`. `instrument` uses it to record each wrapped actor.
 
 ---
 
@@ -158,7 +166,7 @@ Shortest path by edge count. `undefined` if unreachable.
 function sendableEdges(graph: ActorGraph): GraphEdge[];
 ```
 
-The edges an outside sender can take: root-level, with a declared target, not internal.
+The edges an outside sender can take: root-level, with a declared target, not internal, and not an effect self-loop.
 
 ### `coveringWalks(graph)`
 
@@ -168,9 +176,17 @@ function coveringWalks(graph: ActorGraph): CoveringWalks;
 
 Walks from the initial state that together take every sendable edge at least once. A walk ends where no untaken edge can be reached; the next one starts from a fresh actor.
 
-- A state's own handler that moves the machine keeps the any-state handler from moving it. One that stays does not: the step's `to` is then the any-state target.
-- Events the machine raises itself are followed as steps with `sender: "machine"`. A runner waits for those and sends the rest.
+- A state's own handler that moves the machine keeps the any-state handler (set with `m.any().on`, graph node `*`) from moving it. One that stays does not: the step's `to` is then the any-state target.
+- Events the machine raises itself are followed as steps with `sender: "machine"`. A runner (the code that sends the walk's events) waits for those and sends the rest.
 - `to` is the planned target. When an event declares several targets the handler picks one, so a runner compares `to` with the actual state.
+
+### `isAnyNode(id)`
+
+```ts
+function isAnyNode(id: string): boolean;
+```
+
+True for `ANY_NODE_NAME` and for any-state node IDs inside a region (`region.*`).
 
 ---
 
@@ -194,6 +210,7 @@ interface GraphNode {
   isActive: boolean;
   isFinal: boolean;
   isInitial?: boolean;
+  isAny?: boolean; // the `*` source of `m.any().on` edges
 }
 ```
 
@@ -208,12 +225,26 @@ interface GraphEdge {
   isActive: boolean;
   isInternal?: boolean;
   isUndetermined?: boolean;
+  isStay?: boolean; // handled without a state change
+  isDeclared?: boolean; // target comes from the `to` list
   payload?: { action?: string };
-  contexts?: string[];
+  contexts: string[];
+  effects?: GraphEffect[]; // effect self-loops: effects run on entry
 }
 ```
 
-### `CoveringWalks`
+### `GraphEffect`
+
+`GraphEffect` is not exported from the package. It is the element type of `GraphEdge.effects`.
+
+```ts
+interface GraphEffect {
+  name: string;
+  sends: string[] | null; // null = events not declared
+}
+```
+
+### `WalkStep` and `CoveringWalks`
 
 ```ts
 interface WalkStep {
@@ -264,6 +295,7 @@ interface TransitionRecord {
 ```ts
 interface EffectRecord {
   stateName: string;
+  effectName: string;
 }
 ```
 
@@ -272,28 +304,51 @@ interface EffectRecord {
 ```ts
 interface InstrumentedActor<C> {
   history: History;
-  send(event: unknown): void;
+  send(event: InternalEvent): void;
   state: AnyActor["state"];
   snapshot(): Snapshot<C>;
   regions: Record<string, AnyActor>;
   context?: C;
-  clock: AnyActor["clock"];
-  on(event: "change", fn: (snapshot: Snapshot<C>, prev: Snapshot<C>) => void): () => void;
-  on(event: "transition", fn: (info: TransitionInfo) => void): () => void;
-  on(event: "done", fn: () => void): () => void;
-  on(event: "error", fn: (info: ErrorInfo) => void): () => void;
-  on(event: "output", fn: (event: InternalEvent) => void): () => void;
+  clock?: AnyActor["clock"];
+  on<E extends "change" | "done" | "transition" | "error" | "output">(
+    event: E,
+    options: {
+      fn: E extends "change"
+        ? (snapshot: Snapshot<C>, prev: Snapshot<C>) => void
+        : E extends "done"
+          ? () => void
+          : E extends "transition"
+            ? (info: TransitionInfo) => void
+            : E extends "error"
+              ? (info: ErrorInfo) => void
+              : (event: InternalEvent) => void;
+    },
+  ): () => void;
   recover(target: { state: AnyActor["state"]; context: C }): void;
   settled(): Promise<void>;
+  options?: AnyActor["options"];
   inject(event: InternalEvent): void;
   dispose(): void;
 }
+```
+
+`on` takes the event name and an options object with `fn`. The handler's arguments depend on the event: `change` gets `(snapshot, prev)`, `transition` gets `TransitionInfo`, `error` gets `ErrorInfo`, `output` gets `InternalEvent`, and `done` gets none.
+
+```ts
+const unsubscribe = actor.on("change", {
+  fn: (snapshot, prev) => {
+    /* ... */
+  },
+});
 ```
 
 ---
 
 ## Constants
 
-| Constant          | Value           | What                          |
-| ----------------- | --------------- | ----------------------------- |
-| `INITIAL_NODE_ID` | `"__initial__"` | Synthetic graph entry node ID |
+| Constant          | Value           | What                           |
+| ----------------- | --------------- | ------------------------------ |
+| `INITIAL_NODE_ID` | `"__initial__"` | Synthetic graph entry node ID  |
+| `ANY_NODE_NAME`   | `"*"`           | Source node of any-state edges |
+
+The `parse*` helpers and the `StateDef`, `SyntheticEvent`, `TransitionHandler`, `TransitionDispatchMap` and `SendRecord` exports are not documented here. Sibling packages such as `@mantaq/test` and `@mantaq/inspect` use them. Application code does not need them. `TransitionHandler` here is not the handler type in `@mantaq/core`.
