@@ -49,10 +49,10 @@ harness.assertStateVisited({ stateName: "success" });
 
 ### Query helpers
 
-Non-throwing, return booleans. `wasStateVisited` takes a bare state name; `wasTransitionVisited` takes an object:
+Non-throwing, return booleans. Each takes an object, like its assertion twin:
 
 ```ts
-harness.wasStateVisited("payment");
+harness.wasStateVisited({ stateName: "payment" });
 harness.wasTransitionVisited({ from: "payment", event: "submitPayment" });
 ```
 

@@ -73,13 +73,15 @@ describe("createTestHarness", () => {
     const harness = createTestHarness(actor);
     const goEvent = event("GO")();
 
-    expect(harness.wasStateVisited("b")).toBe(false);
+    expect(harness.wasStateVisited({ stateName: "b" })).toBe(false);
+    // @ts-expect-error a bare state name is no longer accepted; pass { stateName }.
+    harness.wasStateVisited("b");
     expect(harness.wasTransitionVisited({ from: "a", event: "GO" })).toBe(false);
 
     harness.send(goEvent.create());
 
-    expect(harness.wasStateVisited("a")).toBe(true);
-    expect(harness.wasStateVisited("b")).toBe(true);
+    expect(harness.wasStateVisited({ stateName: "a" })).toBe(true);
+    expect(harness.wasStateVisited({ stateName: "b" })).toBe(true);
     expect(harness.wasTransitionVisited({ from: "a", event: "GO" })).toBe(true);
     expect(harness.wasTransitionVisited({ from: "a", event: "STOP" })).toBe(false);
   });
