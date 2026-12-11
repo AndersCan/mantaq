@@ -44,6 +44,10 @@ export const checkout = actorSpec({
 });
 ```
 
+`CheckoutContext` is the context type from `checkout.ts`. Its `basicInfo` and
+`paymentInfo` fields hold the visitor's input. This spec is a reduced checkout:
+it skips the shipping step that `checkout.ts` has.
+
 Options move out of `Actor({ ... })` into an `actorSpec` value. This becomes the
 type anchor every part references.
 
@@ -61,7 +65,7 @@ import { definePart } from "@mantaq/sugar";
 import type { checkout } from "../checkout-spec";
 import { basicInfo, payment, submitBasicInfo } from "../checkout-spec";
 
-export const basicInfoPart = definePart<typeof checkout>((m) => {
+export const basicInfoNoShippingPart = definePart<typeof checkout>((m) => {
   m.state(basicInfo).on(submitBasicInfo, {
     to: [payment],
     handler: (event, opts) => {
@@ -74,7 +78,31 @@ export const basicInfoPart = definePart<typeof checkout>((m) => {
 });
 ```
 
-Effects stay with their state:
+Card details arrive on `submitPayment`. The payment part stores them before
+the charge runs.
+
+```ts
+// parts/payment.ts
+import { definePart } from "@mantaq/sugar";
+import type { checkout } from "../checkout-spec";
+import { payment, submitPayment, submitting } from "../checkout-spec";
+
+export const paymentPart = definePart<typeof checkout>((m) => {
+  m.state(payment).on(submitPayment, {
+    to: [submitting],
+    handler: (event, opts) => {
+      const cur = opts.context.get();
+      cur.paymentInfo = event.payload;
+      opts.context.set(cur);
+      return { state: submitting };
+    },
+  });
+});
+```
+
+Effects stay with their state. `withPromise` and `withTimeout` are covered in
+[Effect Helpers](/mantaq/sugar/effect-helpers/). `chargeCard` is the payment
+call from `checkout.ts`:
 
 ```ts
 // parts/submitting.ts
@@ -121,16 +149,23 @@ Cross-state handlers go in their own part too. Reach the actor through
 
 ```ts
 // checkout-actor.ts
+import { VirtualClock } from "@mantaq/core";
 import { withParts } from "@mantaq/sugar";
 import { checkout } from "./checkout-spec";
-import { basicInfoPart } from "./parts/basic-info";
+import { basicInfoNoShippingPart } from "./parts/basic-info";
+import { paymentPart } from "./parts/payment";
 import { submittingPart } from "./parts/submitting";
 
-export const checkoutActor = withParts(checkout, basicInfoPart, submittingPart);
+export const checkoutActor = withParts(
+  { ...checkout, clock: VirtualClock() },
+  basicInfoNoShippingPart,
+  paymentPart,
+  submittingPart,
+);
 ```
 
-Pass `clock`, `regions`, or `internalBudget` through the spec the same way
-as `Actor({ ... })`.
+The composed actor needs a clock because `withTimeout` throws without one. Step 3 sets it on the spec, since `withParts` passes the spec to `Actor`. Pass `regions` or `internalBudget` through the spec the same way as `Actor({ ... })`. `regions` holds named child actors. `internalBudget` caps
+internal events per step (default 10,000).
 
 ### 4. Mix with inline code
 
@@ -141,24 +176,26 @@ as `Actor({ ... })`.
 import { Actor, VirtualClock } from "@mantaq/core";
 import { use } from "@mantaq/sugar";
 import { basicInfo, checkout } from "./checkout-spec";
-import { basicInfoPart } from "./parts/basic-info";
+import { basicInfoNoShippingPart } from "./parts/basic-info";
 import { submittingPart } from "./parts/submitting";
 
 const actor = Actor({
   ...checkout,
   clock: VirtualClock(),
   setup: (m) => {
-    use(m, basicInfoPart);
+    use(m, basicInfoNoShippingPart);
     use(m, submittingPart);
     m.state(basicInfo).effect({
       name: "trackBasicInfoVisit",
       fn: (input) => {
-        // an extra inline effect; parts and inline code share the same builder
+        console.log("basic info shown", input.context.get().basicInfo);
       },
     });
   },
 });
 ```
+
+The inline effect and the parts share one builder, `m`.
 
 ### Rules
 

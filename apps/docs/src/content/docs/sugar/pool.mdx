@@ -14,7 +14,7 @@ import kitchenSource from "../../../pool/kitchen.ts?raw";
 
 ## Why
 
-Hand-rolling a queue with workers means wiring the inbox, the idle and busy tracking and the retry yourself. The pool gives you all three, drawn as parts of your machine.
+Hand-rolling a queue with workers means wiring the inbox, the state tracking and the retry yourself. The pool gives you all three, drawn as parts of your machine.
 
 ## How
 
@@ -23,6 +23,8 @@ Hand-rolling a queue with workers means wiring the inbox, the idle and busy trac
 <Machine src="src/pool/team-inbox.ts" runEffects />
 
 </div>
+
+The inbox has three states. `allWorkersFree`: nothing waits and no worker runs. `workersBusy`: workers run and nothing waits. `workWaiting`: items wait because every worker runs. Each worker is `free` or `working`.
 
 ### Try it
 
@@ -34,11 +36,11 @@ Hand-rolling a queue with workers means wiring the inbox, the idle and busy trac
 
 <Code code={poolSource} lang="ts" title="team-inbox.ts" />
 
-`run` gets the items and resolves when they are done. If it rejects, the items go back to the front of the inbox. `keep: "set"` drops an arrival whose key already waits, and `batch: Infinity` hands a worker everything that waits: use both when a second request for the same thing adds nothing.
+`run` gets the items and resolves when they are done. If it rejects, the items go back to the front of the inbox. `keep: "set"` treats two items as the same when `JSON.stringify(item)` matches; pass `key` to change that. It drops an arrival whose key already waits. With the default `keep: "queue"`, every item is kept and `key` has no effect. `batch: Infinity` hands a worker everything that waits: use both when a second request for the same thing adds nothing.
 
 ### Send it work from your own machine
 
-Return your machine and the pool's two parts from one `create`, and the diagram draws them together: your machine's states, the inbox's states and one cook.
+Return your machine and the pool's parts from one `create`.
 
 <div data-pagefind-ignore>
 
@@ -48,6 +50,8 @@ Return your machine and the pool's two parts from one `create`, and the diagram 
 
 1. Open the Details of the `ORDER_PLACED` arrow with its `?`, set a dish and press **Send**. Do it twice. `orders` reads `workersBusy`; both cooks are working.
 2. Open the Details of the `orders.WORKERS_RESIZED` arrow, set `count` to `1` and press **Send**. Then advance 1000 ms. One cook is left and `orders` reads `allWorkersFree`.
+
+[`Actor`](/mantaq/core-concepts/actors/) makes the kitchen machine, and its `ITEM_ARRIVED` output feeds the pool inbox. [`onOutput`](/mantaq/reference/sugar/) forwards each output of one actor to another actor's `send`.
 
 <Code code={kitchenSource} lang="ts" title="kitchen.ts" />
 

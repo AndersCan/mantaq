@@ -13,45 +13,72 @@ Reading `snapshot().path` by hand breaks once a state has regions or several sta
 
 ## How
 
+```ts
+import { Actor, event, state } from "@mantaq/core";
+import { matches, isIn, activeLeaves, tag } from "@mantaq/sugar";
+import { basicInfo, checkout, error, payment, submitting } from "../checkout";
+```
+
 ### matches
 
 ```ts
-matches(checkout, "payment"); // top-level
-matches(checkout, "basicInfo"); // top-level
+matches(checkout, "basicInfo"); // true: checkout starts in basicInfo
+matches(checkout, "payment"); // false
 ```
 
-Dot-notation path check. Prefix match, top-level only.
+Dot-notation path check from the top state down. Descends into regions by name; does not search the tree.
 
-With fraud region, the path includes region names:
+With a fraud region, the path includes region names. This fixture runs a fraud check beside the checkout:
 
 ```ts
+const scanning = state("scanning")();
+const cleared = state("cleared")();
+const scanDone = event("scanDone")();
+
+const fraudMonitor = Actor({
+  inputs: [scanDone],
+  states: [scanning, cleared],
+  initial: scanning,
+  setup: (m) => {
+    m.state(scanning).on(scanDone, { to: [cleared], handler: () => ({ state: cleared }) });
+  },
+});
+
+const checkoutWithFraud = Actor({
+  inputs: [],
+  states: [basicInfo],
+  initial: basicInfo,
+  setup: () => {},
+  regions: { fraud: fraudMonitor },
+});
+
 matches(checkoutWithFraud, "basicInfo"); // true
-matches(checkoutWithFraud, "basicInfo.scanning"); // true (region child)
-matches(checkoutWithFraud, "basicInfo.cleared"); // false
+matches(checkoutWithFraud, "basicInfo.fraud.scanning"); // true
+matches(checkoutWithFraud, "basicInfo.fraud.cleared"); // false while scanning
 ```
 
 Not a whole-tree search. A nested `"payment"` under a different top state
 fails. Use `isIn` for recursive search.
 
-Without sugar: `checkout.snapshot().path[0] === "payment"`.
+Without sugar: `checkout.snapshot().path[0] === "basicInfo"`.
 
 ### isIn
 
 Recursive search. Is a state anywhere in the snapshot tree?
 
 ```ts
-isIn(checkoutWithFraud.snapshot(), "cleared"); // true if "cleared" anywhere
+isIn(checkoutWithFraud.snapshot(), "scanning"); // true: the fraud region is scanning
 ```
 
-Checks the full path and all regions.
+Checks each level's top state and every region, recursively.
 
 ### activeLeaves
 
 All leaf states in the current path.
 
 ```ts
-activeLeaves(checkout.snapshot()); // ["payment"]
-activeLeaves(checkoutWithFraud.snapshot()); // ["basicInfo.scanning"]
+activeLeaves(checkout.snapshot()); // ["basicInfo"]
+activeLeaves(checkoutWithFraud.snapshot()); // ["basicInfo.fraud.scanning"]
 ```
 
 Returns multiple leaves with parallel regions.
@@ -64,10 +91,9 @@ Group states. Check membership.
 const busy = tag(submitting, payment);
 busy.has(checkout.snapshot()); // true if in submitting or payment
 
-const failed = tag(error, flagged);
-if (failed.has(checkout.snapshot())) showRetryUI();
+const stuck = tag(error, submitting);
+if (stuck.has(checkout.snapshot())) console.log("retry");
 ```
 
-- `tag` groups at the top level
+- `tag` groups states
 - `.has()` searches the whole tree
-- Scales: many states, one check

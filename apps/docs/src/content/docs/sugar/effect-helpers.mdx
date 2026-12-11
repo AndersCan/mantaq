@@ -9,9 +9,11 @@ description: Promise bridging and timeout helpers for effects
 
 ## Why
 
-A promise that resolves after the machine left the state, or a timer that fires after exit, would send a stale event. Both helpers check `signal.aborted` before emitting, so late results do nothing, and both use the actor's clock, so tests stay deterministic on `VirtualClock`.
+A promise that resolves after the machine left the state, or a timer that fires after exit, would send a stale event. Both helpers check `signal.aborted` before emitting, so late results do nothing. `withTimeout` arms its timer on the actor's clock, so tests stay deterministic on `VirtualClock`. `withPromise` resolves from the promise and uses no clock.
 
 ## How
+
+The examples use the checkout machine from `checkout.ts`: state `submitting`, events `paymentOk`, `paymentFail` and `paymentTimeout`.
 
 ### withPromise
 
@@ -21,19 +23,16 @@ withPromise({
   signal,
   emit,
   events: {
-    success: (data) => ({ type: "paymentOk", payload: data }),
-    error: (err) => ({ type: "paymentFail", payload: err }),
+    success: (data) => paymentOk.create({ orderId: data }),
+    error: (err) => paymentFail.create({ reason: String(err) }),
   },
 });
 ```
 
-- Awaits the promise
-- On resolve: calls `success`, emits resulting event
-- On reject: calls `error`, emits resulting event
 - Checks `signal.aborted` before each emit
 - Mapper return value must be `{ type, payload? }` envelope
 
-Sugar equivalent:
+Inside an effect, `signal` and `emit` come from the effect input:
 
 ```ts
 setup: (m) => {
@@ -41,7 +40,7 @@ setup: (m) => {
     name: "chargeCard",
     fn: (input) => {
       const s = input.context.get();
-      withPromise({
+      return withPromise({
         promise: chargeCard(s.paymentInfo!.cardNumber),
         signal: input.signal,
         emit: input.emit,
@@ -57,9 +56,11 @@ setup: (m) => {
 
 ### Errors as values
 
-When the port returns `Promise<Either<PaymentError, string>>`, map the result with `Either.match` (from `@mantaq/utils`) inside `success`. No extra helper is needed and neither branch needs a cast:
+When `chargeCard` returns `Promise<Either<PaymentError, string>>`, map the result with `Either.match` (from `@mantaq/utils`) inside `success`. `checkout.ts` uses a plain `Promise<string>` instead. No extra helper is needed and neither branch needs a cast:
 
 ```ts
+type PaymentError = { message: string };
+
 type PaymentEvent =
   | { type: "paymentOk"; payload: { orderId: string } }
   | { type: "paymentFail"; payload: { reason: string } };
@@ -68,7 +69,7 @@ m.state(submitting).effect({
   name: "chargeCard",
   fn: (input) => {
     const s = input.context.get();
-    withPromise({
+    return withPromise({
       promise: chargeCard(s.paymentInfo!.cardNumber),
       signal: input.signal,
       emit: input.emit,
@@ -96,7 +97,7 @@ withTimeout(800, { input, event: () => paymentTimeout.create() });
 - Schedules timeout on the actor's clock
 - On fire: checks `signal.aborted`, calls `event`, emits resulting event
 - State exit aborts the effect signal, no emit after exit
-- Warns on invalid `ms`
+- Throws a `RangeError` for a non-finite `ms` on `VirtualClock`
 
 Equivalent without sugar:
 
@@ -104,7 +105,11 @@ Equivalent without sugar:
 m.state(submitting).effect({
   name: "startSubmitTimeout",
   fn: ({ clock, signal, emit }) => {
-    clock.setTimeout(800, { signal, cb: () => emit(paymentTimeout.create()) });
+    clock.setTimeout(800, {
+      signal,
+      eventName: "paymentTimeout",
+      cb: () => emit(paymentTimeout.create()),
+    });
   },
 });
 ```
@@ -114,7 +119,7 @@ m.state(submitting).effect({
 ```ts
 import { VirtualClock } from "@mantaq/core";
 import { matches } from "@mantaq/sugar";
-import { checkoutMachine, submitBasicInfo, submitPayment, submitShipping } from "./checkout";
+import { checkoutMachine, submitBasicInfo, submitPayment, submitShipping } from "../checkout";
 
 const clock = VirtualClock();
 const { actor: checkout } = checkoutMachine.create({
@@ -127,5 +132,3 @@ checkout.send(submitPayment.create({ cardNumber: "4242 4242 4242 4242" }));
 clock.advance(800); // triggers timeout synchronously
 matches(checkout, "error"); // true: no answer in 800ms
 ```
-
-Same clock, same inputs, same trace.
