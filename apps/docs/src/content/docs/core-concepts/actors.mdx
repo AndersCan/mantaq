@@ -3,6 +3,8 @@ title: Actors
 description: Core runtime unit.
 ---
 
+import Machine from "@mantaq/inspect/astro/Machine.astro";
+
 ## What
 
 An actor is a running machine: you send it events and read its state.
@@ -15,6 +17,8 @@ Code outside the machine needs one handle to drive it, observe it and wait for i
 
 ### Create
 
+`checkoutMachine` is a `machine()` from checkout.ts. Its `create()` returns `{ actor }`; see [Machines in an app](/mantaq/guides/machines-in-an-app/).
+
 ```ts
 import { checkoutMachine } from "./checkout";
 
@@ -23,13 +27,13 @@ const { actor: checkout } = checkoutMachine.create();
 
 Needs [checkout.ts](https://github.com/anderscan/mantaq/blob/main/apps/docs/src/content/docs/checkout.ts) and `@mantaq/sugar`.
 
-The checkout actor moves through `basicInfo`, `shippingAddress`, `payment`, `submitting` and `success`; `back` steps to the previous state, and `error` is reached from `submitting`.
+The checkout actor moves through `basicInfo`, `shippingAddress`, `payment`, `submitting` and `success`. `back` steps to the previous state from `payment`, `shippingAddress` and `error`; `paymentFail` or `paymentTimeout` moves `submitting` to `error`.
 
-```
-basicInfo -> shippingAddress -> payment -> submitting -> success
-                  ^ (back) v                   v (back)
-                                              error
-```
+<div data-pagefind-ignore>
+
+<Machine src="src/content/docs/checkout.ts" />
+
+</div>
 
 ### Send events
 
@@ -76,8 +80,6 @@ checkout.snapshot();
 // { path: ["shippingAddress"], context: { basicInfo: {...} }, regions: {} }
 ```
 
-### Options and setup
+### Options
 
-See the [core reference](/mantaq/reference/core/).
-
-Handlers return `{ state }`, or `{}` to stay.
+See the [core reference](/mantaq/reference/core/) for actor options.

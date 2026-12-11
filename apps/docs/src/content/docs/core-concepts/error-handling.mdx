@@ -15,19 +15,23 @@ A throw inside a handler or effect would leave the machine in an unknown state. 
 
 ### `snapshot().error`
 
+The examples use `checkout`, the actor exported from `checkout.ts`.
+
 ```ts
+import { checkout, payment } from "./checkout";
+
 checkout.snapshot().error; // { error, state, context, event, reason }
 ```
 
-| Field     | Meaning                                                                      |
-| --------- | ---------------------------------------------------------------------------- |
-| `error`   | thrown value                                                                 |
-| `state`   | last good state                                                              |
-| `context` | its context                                                                  |
-| `event`   | trigger                                                                      |
-| `reason`  | `transition`, `effect`, `unhandled`, `budget`, `output`, `internal`, `async` |
+| Field     | Meaning                                                                                                                                                                                                                                                                                                                                                                            |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `error`   | thrown value                                                                                                                                                                                                                                                                                                                                                                       |
+| `state`   | last good state                                                                                                                                                                                                                                                                                                                                                                    |
+| `context` | its context                                                                                                                                                                                                                                                                                                                                                                        |
+| `event`   | trigger                                                                                                                                                                                                                                                                                                                                                                            |
+| `reason`  | `transition` (a handler failed or targeted an invalid state), `effect` (an effect threw or rejected), `unhandled` (an internal event was emitted in a state with no handler for it), `budget` (internal event budget exceeded), `output` (an output subscriber threw), `internal` (reserved; the runtime does not set it yet), `async` (reserved; the runtime does not set it yet) |
 
-After a failure `snapshot().done` is `true`. Only the constructor throws. Queued events are dropped and later sends do nothing; throwing subscribers are swallowed.
+After a failure `snapshot().done` is `true`. Only the constructor throws. Queued events are dropped and later sends do nothing. Throwing change, done, transition and error subscribers are swallowed. A throwing output subscriber puts the machine in `__error` with reason `output`.
 
 ### Catch and emit
 
@@ -61,17 +65,17 @@ const payments = Actor({
 });
 ```
 
-Needs [checkout.ts](https://github.com/anderscan/mantaq/blob/main/apps/docs/src/content/docs/checkout.ts) and `@mantaq/sugar`.
+`.effect` runs `fn` on entry. `signal` aborts when the state is left. `emit` sends an internal event listed in `sends`.
+
+The `chargeCard` stub in checkout.ts always resolves, so the `.catch` branch never runs here. A provider that declines rejects, which emits `paymentFail` and enters `error`.
+
+Needs [checkout.ts](https://github.com/anderscan/mantaq/blob/main/apps/docs/src/content/docs/checkout.ts).
 
 ### `on("error")`
 
 Replays to late subscribers.
 
 ```ts
-import { checkoutMachine, payment } from "./checkout";
-
-const { actor: checkout } = checkoutMachine.create();
-
 checkout.on("error", {
   fn: (info) => {
     console.error(`${info.reason} on ${info.event.type}:`, info.error);
@@ -87,15 +91,16 @@ Breaks determinism; effects do not restart.
 checkout.recover({ state: payment, context: { paymentInfo: { cardNumber: "..." } } });
 ```
 
-### Dead vs failed
+### Dead vs modelled error
 
 - **Dead:** `"__error"`. Recreate the actor.
-- **Failed:** a modelled `error` state. Render it normally.
+- **Modelled error:** the `error` state in your machine. Render it normally.
 
 ```ts
 checkout.on("change", {
   fn: () => {
-    console.log(checkout.state.name); // "basicInfo"
+    if (checkout.state.name === "__error") console.log("dead: recreate the actor");
+    if (checkout.state.name === "error") console.log("modelled error: render it");
   },
 });
 ```
