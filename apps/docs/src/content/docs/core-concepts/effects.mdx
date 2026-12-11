@@ -42,8 +42,8 @@ Calls to a payment API or a timer do not belong in a transition handler. An effe
 m.state(submitting).effect({
   name: "chargeCard",
   fn: ({ emit, context }) => {
-    const paymentInfo = context.get().paymentInfo;
-    if (!paymentInfo) return;
+    // submitPayment saves paymentInfo before submitting is entered.
+    const paymentInfo = context.get().paymentInfo!;
     return chargeCard(paymentInfo.cardNumber).then((orderId) => {
       emit(paymentOk.create({ orderId }));
     });
@@ -64,8 +64,8 @@ m.state(submitting).effect({
   name: "chargeCard",
   sends: [paymentOk, paymentFail, paymentTimeout],
   fn: ({ emit, context }) => {
-    const paymentInfo = context.get().paymentInfo;
-    if (!paymentInfo) return;
+    // submitPayment saves paymentInfo before submitting is entered.
+    const paymentInfo = context.get().paymentInfo!;
     return chargeCard(paymentInfo.cardNumber).then((orderId) => {
       emit(paymentOk.create({ orderId }));
     });

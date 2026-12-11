@@ -3,8 +3,6 @@ title: Actors
 description: Core runtime unit.
 ---
 
-import Machine from "@mantaq/inspect/astro/Machine.astro";
-
 ## What
 
 An actor is a running machine: you send it events and read its state.
@@ -28,12 +26,6 @@ const { actor: checkout } = checkoutMachine.create();
 Needs [checkout.ts](https://github.com/anderscan/mantaq/blob/main/apps/docs/src/content/docs/checkout.ts) and `@mantaq/sugar`.
 
 The checkout actor moves through `basicInfo`, `shippingAddress`, `payment`, `submitting` and `success`. `back` steps to the previous state from `payment`, `shippingAddress` and `error`; `paymentFail` or `paymentTimeout` moves `submitting` to `error`.
-
-<div data-pagefind-ignore>
-
-<Machine src="src/content/docs/checkout.ts" />
-
-</div>
 
 ### Send events
 
