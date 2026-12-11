@@ -256,6 +256,9 @@ export function Actor<
 
     send(event: CreatedOf<Inputs[number]>): void {
       if (disposed) return;
+      if (internalIds.has(event.type) && !inputIds.has(event.type)) {
+        return enterError("unhandled", { event, error: new Error("[Actor] internal event sent") });
+      }
       dispatch(event);
       emitChangeIfDirty();
     },
@@ -337,10 +340,7 @@ export function Actor<
             ),
           });
         }
-        /**
-         * external events with no handler in this state are ignored by design
-         * (broadcast fan-out, cross-state sends). Silent, documented pattern.
-         */
+        // An input with no handler here is ignored by design (broadcast fan-out, cross-state sends).
       }
     } finally {
       lastEntry = previous;
