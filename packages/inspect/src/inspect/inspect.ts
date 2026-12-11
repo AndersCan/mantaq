@@ -152,8 +152,13 @@ interface Created {
   made?: unknown;
 }
 
+/** What a machine's `create` returns: its actor, and any extras beside it. */
+interface Made {
+  actor: AnyActor<unknown>;
+}
+
 /** The actor of a factory result, and the whole result. */
-function createdOf(result: { actor: AnyActor<unknown> }): Created {
+function createdOf(result: Made): Created {
   return { actor: result.actor, made: result };
 }
 

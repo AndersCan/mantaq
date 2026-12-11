@@ -842,10 +842,11 @@ describe("type level contract — machine", () => {
   });
 
   test("create must return { actor }: a bare actor is a type error", () => {
-    machine("bare", {
+    const bare = machine("bare", {
       // @ts-expect-error create returns a bare actor, not { actor, ...extras }
       create: () => Actor({ inputs: [], states: [idle], initial: idle, setup: () => {} }),
     });
+    expect(bare.id).toBe("bare");
   });
 
   test("machines with different contexts share Machine[]", () => {
