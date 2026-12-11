@@ -17,12 +17,10 @@ Waiting is part of the behaviour: food left on the stove burns. Treating time as
 
 <Step n={8}>
   After 10 seconds in `cooking`, `cookTimer` uses `withTimeout` to send `overcooked`, which moves
-  the person back to `hungry` with no plate. An event the machine sends itself is listed under
-  `internal`. A timer needs time: `create` gets a `clock`, and you pass it to `Actor`. Forget it and
-  TypeScript stops at the timer.
+  the person back to `hungry` with no plate. The stove here is instant, so `cooked` arrives first
+  and stops `cookTimer`. A timer needs a clock: create receives one, and you pass it to `Actor`.
+  Leave it out and TypeScript reports an error on the timer.
 </Step>
 
 A timer belongs to the state whose effect starts it: leaving `cooking` stops `cookTimer`, so a late
-`overcooked` never arrives. For a timer that repeats across two states, such as a light that turns
-red, then green, then red again, give each state its own `withTimeout` effect; each state starts
-its timer on entry and the other state's timer is already stopped.
+`overcooked` never arrives.

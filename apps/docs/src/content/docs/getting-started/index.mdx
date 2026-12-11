@@ -16,8 +16,10 @@ A system that can be in many conditions at once turns into flags that disagree (
 ## How
 
 <Step n={1}>
-  The meal starts in `hungry`. `machine` names the machine; `create` builds a fresh one, and the
-  app, your tests and the diagram all call it.
+  The meal starts in `hungry`, a state made with `state`. `machine` names the machine, and `create`
+  builds a fresh one with `Actor`: `states` lists its states, `initial` is where it starts, and
+  `inputs` and `setup` stay empty until step 3. The app, your tests and the diagram all call
+  `create`.
 </Step>
 
 ```sh
@@ -26,6 +28,8 @@ cd my-app && npm install
 npm install @mantaq/core @mantaq/sugar
 npm install -D vitest
 ```
+
+`@mantaq/sugar` adds helpers such as `withTimeout`. Step 8 is the first to use it.
 
 Keep `strict` on; the examples rely on it. `tsconfig.json` has no `strict` line because TypeScript 6 and later turn it on by default. This prints `default: true` to confirm; if it prints `false`, add `"strict": true` under `compilerOptions`:
 

@@ -16,8 +16,16 @@ Something outside the machine has to say that a change happened. Events are the 
 ## How
 
 <Step n={3}>
-  `eat` carries the food, read as `event.payload`; its type is the `<{ food: string }>` generic
-  on the second call, `event(...)<{ food: string }>()`, which follows the call that names `eat`. With no food the handler returns `{}`, which
-  keeps them `hungry`; returning nothing does the same. Click `eat`: the person moves to `full`.
+  Add `eat` to `inputs`, and the `.on(eat, ...)` transition from `hungry` to `full`; `to` lists the states the handler may return.
+  `eat` carries the food. The handler's first argument is the event. The code calls it `eating`, and the food is in `eating.payload`. Its type is the `<{ food: string }>` generic
+  on the second call, `event(...)<{ food: string }>()`, which follows the call that names `eat`. With empty food (`""`), the handler returns `{}`, which
+  keeps them `hungry`; returning nothing does the same. Otherwise it returns `{ state: full }`, and the person moves to `full`. Click `eat`.
   More in [Events](/mantaq/core-concepts/events/).
 </Step>
+
+Code sends the same event. `meal3` is the machine in `src/meal-03.ts` (the step 3 code block is titled `meal.ts`), and `eat` is the event from step 3, declared in that file. Add the snippet at the bottom of that file, since `eat` is not exported. `create()` builds a fresh actor from `meal3`, and `send` takes an event built with `eat.create({ food })`:
+
+```ts
+const actor = meal3.create();
+actor.send(eat.create({ food: "soup" }));
+```

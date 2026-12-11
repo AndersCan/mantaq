@@ -16,6 +16,10 @@ Work such as cooking belongs to a state, not to a click. Starting on entry and s
 ## How
 
 <Step n={7}>
-  `cook` puts the food on the stove. In `cooking`, `cookMeal` answers `cooked`, which puts a plate
-  on the table.
+  `cook` puts the food on the stove. In `cooking`, the `cookMeal` effect runs, and its `fn` calls
+  `emit` to send `cooked`. `sends` declares the events the effect may emit. `cooked` is listed under
+  `internal` because the machine sends it itself. `signal` aborts when the person leaves `cooking`,
+  so the `signal.aborted` check drops a late answer. `cooked` puts a plate on the table and takes
+  the person back to `hungry`. Returning the promise from `fn`, as `cookMeal().then(...)` does here,
+  makes the machine wait for it, and a rejected `cookMeal` is reported as an error.
 </Step>

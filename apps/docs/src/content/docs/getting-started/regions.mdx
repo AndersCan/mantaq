@@ -7,7 +7,7 @@ import Step from "../../../components/Step.astro";
 
 ## What
 
-A region is a second state that runs beside the machine.
+A region is a second actor, with its own states, that runs beside the machine.
 
 ## Why
 
@@ -16,5 +16,7 @@ Thirst does not wait for the meal. Two independent parts as one flat machine nee
 ## How
 
 <Step n={9}>
-  `thirst` starts `thirsty`; `drink` moves it to `quenched` whatever the meal is doing.
+  `regions: {thirst}` runs `thirst` beside the meal. `thirst` starts `thirsty`; `drink` moves it to
+  `quenched` whatever the meal is doing. The meal does not take `drink`, so send it to the region:
+  `actor.regions.thirst.send(drink.create())`.
 </Step>

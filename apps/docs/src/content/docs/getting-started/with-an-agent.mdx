@@ -1,11 +1,11 @@
 ---
 title: Start with your coding agent
-description: From an empty Vite project to two machines that talk in the live viewer, with one prompt.
+description: From a Vite project to two machines that talk in the live viewer, with one prompt.
 ---
 
 ## What
 
-One prompt takes an empty Vite project to your machine in the live viewer. A coding agent installs the packages, writes the machine and starts the dev server. You need Node.js 22.12 or later, a Vite project and a coding agent.
+One prompt takes a Vite project to two machines running in the live viewer. You need Node.js 22.12 or later, a coding agent and a Vite project (the block below makes one if you have none).
 
 ## Why
 
@@ -30,18 +30,20 @@ No skills support? Tell your agent to read https://anderscan.github.io/mantaq/ll
 ### 2. Tell your agent what to model
 
 ```text
-Use the mantaq skill. A checkout that waits up to 30 seconds for payment and expires when time runs out, and a stock service that holds the item while checkout waits and lets it go when checkout expires. Set it up and open it in the live viewer.
+Use the mantaq skill. A meal that waits up to 10 seconds on the stove and burns when time runs out, and a stove that stays on while the meal cooks and turns off when the meal burns. Set it up and open it in the live viewer.
 ```
 
 Or describe your own flow in plain words.
 
-A step that can time out: say how long it waits and what happens when time runs out, for example "payment expires after 15 minutes and the customer can pay again". Leave it out and the agent draws 15 minutes, marked as a placeholder, and asks.
+A step that can time out: say how long it waits and what happens when time runs out, for example "food burns after 10 seconds on the stove". Leave it out and the agent draws 15 minutes, marked as a placeholder, and asks.
 
 ### 3. What you get
 
-The agent installs `@mantaq/core`, `@mantaq/sugar` (for the 30-second timer) and `@mantaq/inspect`, writes `src/checkout.machine.ts` with both machines and the Vite plugin, and starts the dev server. The viewer is at `/__mantaq/?machine=checkout` on the port the dev server prints. Click the first arrow out of checkout's start state: the Step tab says what checkout sent to stock and where stock went. If the file has only the checkout machine, ask the agent to add the stock machine the prompt names.
+The agent installs `@mantaq/core`, `@mantaq/sugar` (for the 10-second timer) and `@mantaq/inspect`, writes `src/meal.machine.ts` with both machines and `vite.config.ts` with the Vite plugin, and starts the dev server. The viewer is at `/__mantaq/?machine=meal` on the port the dev server prints.
 
-The Vite config looks like this:
+The live viewer draws each state as a box and each event as an arrow. Click the first arrow out of the meal's start state: the Step tab in the side panel says what the meal sent to the stove and where the stove went. If the file has only the meal machine, ask the agent to add the stove machine the prompt names.
+
+The Vite config (`vite.config.ts`) adds the plugin `mantaqViz` from `@mantaq/inspect/vite`. Its `machines` option is a glob; the viewer loads each matching file:
 
 ```ts
 import { defineConfig } from "vite";

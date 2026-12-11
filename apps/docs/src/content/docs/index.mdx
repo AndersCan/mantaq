@@ -24,7 +24,7 @@ hero:
 import { Card, CardGrid } from "@astrojs/starlight/components";
 import Machine from "@mantaq/inspect/astro/Machine.astro";
 
-State machine library for TypeScript. You declare states and events; Mantaq runs transitions, effects, timeouts, child actors, and cleanup. All types inferred from declarations.
+State machine library for TypeScript. You declare states and events; Mantaq runs transitions, effects, timeouts, child actors, and cleanup. Events, states and payloads are inferred from declarations.
 
 ## See it
 
@@ -34,16 +34,19 @@ State machine library for TypeScript. You declare states and events; Mantaq runs
 
 </div>
 
+A checkout flow: basicInfo, shippingAddress, payment, submitting, then success or error.
+
 A built-in fuzzer sends random event sequences to every machine and reports states nothing reaches, handlers that throw, and events an effect sends that no state handles.
 
 ## Why Mantaq?
 
 <CardGrid stagger>
   <Card title="Tiny API" icon="star">
-    Three things: `state`, `event`, `Actor`. Learn them, build anything.
+    Four things: `machine`, `state`, `event`, `Actor`. Learn them, build anything.
   </Card>
   <Card title="Fully Typed" icon="document">
-    Events, states, context, all inferred. No manual type annotations.
+    Events, states and payloads are inferred. Context is typed by its initial value or an
+    annotation.
   </Card>
   <Card title="Testable" icon="add-document">
     `VirtualClock` makes time deterministic. No fake timer hacks.

@@ -15,4 +15,7 @@ Some runs are over: a finished meal does not start again. Marking the end in the
 
 ## How
 
-<Step n={4}>`full` has no way out.</Step>
+<Step n={4}>
+  `.final()` on `full` marks the end of the run. The actor then emits `done`, and `snapshot().done`
+  is `true`. More in [States](/mantaq/core-concepts/states/).
+</Step>

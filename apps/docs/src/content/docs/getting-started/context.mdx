@@ -16,5 +16,5 @@ A state says where the person is, not what they have. The number of plates on th
 ## How
 
 <Step n={5}>
-  `serve` puts one more plate on the table: `plates` goes up and the person stays `hungry`.
+  `serve` puts one more plate on the table. `context` starts as `{ plates: 0 }`, typed `MealContext` and set by the `context:` option. The handler gets it as `{ context }`, reads it with `context.get()`, writes `plates + 1` with `context.set()`, and `to: []` keeps the person `hungry`. More in [Context](/mantaq/core-concepts/context/).
 </Step>

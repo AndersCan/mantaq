@@ -25,8 +25,8 @@ export const meal4 = machine("meal4", {
           /** Food makes a hungry person full. */
           .on(eat, {
             to: [full],
-            handler: (event) => {
-              if (event.payload.food === "") return {};
+            handler: (eating) => {
+              if (eating.payload.food === "") return {};
               return { state: full };
             },
           });

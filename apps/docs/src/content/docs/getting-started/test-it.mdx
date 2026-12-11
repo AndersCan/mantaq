@@ -16,18 +16,19 @@ A timer that needs ten real seconds makes a slow, flaky test. A virtual clock tu
 
 ## How
 
+The test imports `cook` and `meal9` from the last step: the step 9 code block is titled `meal.ts`, and it is saved as `src/meal-09.ts`.
+
 <Code
-  code={testSource
-    .replace('"vite-plus/test"', '"vitest"')
-    .replace('"./meal-09"', '"./meal"')
-    .replaceAll("meal9", "meal")}
+  code={testSource.replace('"vite-plus/test"', '"vitest"')}
   lang="ts"
   title="src/meal.test.ts"
 />
 
+`VirtualClock()` is the test clock. `clock.advance(ms)` moves its time forward and runs any timer that is due.
+
 A machine without timers is created with `create()`. Pass `clock` only once it has a timer, so the test moves time instead of waiting for it.
 
-The food is still cooking at 9.999 seconds and burnt at 10. Burning after 10 seconds is a choice made for this stove; yours may need another time.
+The food is still cooking at 9.999 seconds and burns at 10. Food that burns goes in the bin: the person is hungry again, and no plate is added, so `plates` stays 0. The stand-in `cookMeal` in `meal-09.ts` resolves at once, so a live run serves the food before the timer. The test runs synchronously, so the stand-in's answer waits until after the checks; do not add `await` here, or the food is served first. To see food burn in a live run, replace `cookMeal` with your real stove.
 
 ```bash
 npx vitest run
