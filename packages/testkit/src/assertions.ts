@@ -1,6 +1,7 @@
 import type { AnyActor } from "@mantaq/core";
 import type { ActorGraph, History } from "@mantaq/traversal";
-import { INITIAL_NODE_ID } from "@mantaq/traversal";
+import { INITIAL_NODE_ID, isAnyNode } from "@mantaq/traversal";
+import { isInAnyScope } from "./coverage.ts";
 
 /**
  * Assertion-style precondition. A violated assertion is a programmer bug in
@@ -16,10 +17,11 @@ function isFailed(check: { holds: boolean; detail: string }): true {
 
 export function assertAllStatesVisited(graph: ActorGraph, checked: { history: History }): void {
   const visited = checked.history.visitedStates();
-  const missing = graph.nodes
-    .filter((node) => node.id !== INITIAL_NODE_ID)
-    .filter((node) => !visited.has(node.id))
-    .map((node) => node.id);
+  const stateNodes = graph.nodes.filter(
+    (node) => node.id !== INITIAL_NODE_ID && !isAnyNode(node.id),
+  );
+  const unvisited = stateNodes.filter((node) => !visited.has(node.id));
+  const missing = unvisited.map((node) => node.id);
   isFailed({
     holds: missing.length === 0,
     detail: `assertAllStatesVisited failed: states not visited: ${missing.join(", ")}`,
@@ -31,6 +33,7 @@ export function assertAllTransitionsVisited(
   checked: { history: History },
 ): void {
   const fired = checked.history.firedTransitions();
+  const records = checked.history.transitions();
   const edges = graph.edges.filter(
     (edge) =>
       edge.source !== INITIAL_NODE_ID &&
@@ -38,7 +41,14 @@ export function assertAllTransitionsVisited(
       !edge.isUndetermined &&
       !edge.isInternal,
   );
-  const missing = edges.filter((edge) => !fired.has(`${edge.source}:${edge.label}`));
+  const missing = edges.filter((edge) =>
+    isAnyNode(edge.source)
+      ? !records.some(
+          (record) =>
+            record.event === edge.label && isInAnyScope(record.from, { anyNodeId: edge.source }),
+        )
+      : !fired.has(`${edge.source}:${edge.label}`),
+  );
   isFailed({
     holds: missing.length === 0,
     detail: `assertAllTransitionsVisited failed: transitions not visited: ${missing
