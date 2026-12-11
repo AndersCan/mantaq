@@ -33,7 +33,7 @@ export interface TestHarness<C = Record<string, unknown>> {
   assertEffectRan(expected: { stateName: string; effectName: string }): void;
   assertEffectNeverRan(banned: { stateName: string; effectName: string }): void;
 
-  wasStateVisited(stateName: string): boolean;
+  wasStateVisited(queried: { stateName: string }): boolean;
   wasTransitionVisited(expected: { from: string; event: string }): boolean;
   wasEffectRun(queried: { stateName: string; effectName: string }): boolean;
 

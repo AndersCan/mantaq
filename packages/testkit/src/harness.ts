@@ -54,7 +54,7 @@ export function createTestHarness<C>(actor: AnyActor<C>): TestHarness<C> {
     assertEffectRan: (expected) => assertEffectRan(instrumented.history, expected),
     assertEffectNeverRan: (banned) => assertEffectNeverRan(instrumented.history, banned),
 
-    wasStateVisited: (stateName) => instrumented.history.visitedStates().has(stateName),
+    wasStateVisited: ({ stateName }) => instrumented.history.visitedStates().has(stateName),
     wasTransitionVisited: (expected) =>
       instrumented.history.firedTransitions().has(`${expected.from}:${expected.event}`),
     wasEffectRun: (queried) =>
