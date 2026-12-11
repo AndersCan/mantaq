@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.0
+
+<sub>2026-12-11</sub>
+
+- _(minor)_
+  Breaking (types only): a handler's `emit` entries are typed as created events, like an effect's `emit`, so an internal event or output with a required payload no longer compiles without it (`emit: [{ type: "CHOSEN" }]` for `event("CHOSEN")<{ x: number }>()`). Use `chosen.create({ x: 1 })`. `TransitionResult` gains an optional third parameter, the emitted event type.
+- _(minor)_
+  Breaking: an internal event an effect emits synchronously while its state is entered now waits until the step that entered the state is reported, as the docs say. Transition order is the step first, then the handler's emitted events, then the effect's. An effect that emits and then throws in that step fails on its own throw; the emitted event is not handled.
+
 ## 0.10.1
 
 <sub>2026-12-02</sub>

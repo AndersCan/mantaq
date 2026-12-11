@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.45.1
+
+<sub>2026-12-11</sub>
+
+- _(patch)_ [user]: The dotted timer arrow starts at its state's border instead of a gap to the right
+- _(patch)_ Back arrows on the board draw dashed again, and arrows between the same two machines keep one order in every locale.
+- _(patch)_ A machine whose id is also one of its actors' names draws one box per part; the root box reads `<id> (machine)`.
+- _(patch)_ Back lanes on the flow board nest by target column, so a later lane no longer crosses an earlier one.
+- _(patch)_ The `?` beside an arrow label shows a hover title, "Details of <arrow>".
+- _(patch)_
+  A flow board label too wide for the requested width wraps over lines (after `_` or `-`, or at a case change), so the board fits the width.
+- _(patch)_ [user]: The `?` beside an arrow label is announced once by screen readers, not twice.
+
 ## 0.45.0
 
 <sub>2026-12-09</sub>

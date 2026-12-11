@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.55.1
+
+<sub>2026-12-11</sub>
+
+- _(patch)_
+  [user]: Arrows whose state is registered in a loop over non-literal state names are no longer given another state's handler; they show as not analyzed with the reason.
+- _(patch)_
+  A `.mjs`/`.js` machine file passed as `source` is read, and a source file that does not define the machine is reported in `unreadSource`, so the gate fails instead of skipping its source checks.
+- _(patch)_ `inspect()` warns when the factory returns an actor under a region's name, since that actor is not drawn.
+- _(patch)_ An effect in a state whose name contains a dot keeps its `withTimeout` length.
+- _(patch)_
+  A lost run found after a timer in another machine plays that timer's event, and a timer payload with a Date (or any value JSON rewrites) falls back to the fuzzer's steps instead of turning into a string.
+- _(patch)_ `openViz` resolves to a Left naming the folder when `tempRoot` does not exist, instead of rejecting.
+- _(patch)_
+  A `@group` tag that is not drawn (a dotted name, a state name in several regions, a group split across regions) gives a warning naming the state, the group and the rule.
+
 ## 0.55.0
 
 <sub>2026-12-09</sub>
