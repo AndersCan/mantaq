@@ -1,5 +1,5 @@
 import type { CoverageReport } from "./types.ts";
-import type { ActorGraph, History } from "@mantaq/traversal";
+import type { ActorGraph, History, TransitionRecord } from "@mantaq/traversal";
 import { INITIAL_NODE_ID, isAnyNode } from "@mantaq/traversal";
 
 export function computeCoverage(graph: ActorGraph, tracked: { history: History }): CoverageReport {
@@ -8,12 +8,9 @@ export function computeCoverage(graph: ActorGraph, tracked: { history: History }
   const effects = tracked.history.effects();
 
   const firedRecords = tracked.history.transitions();
-  const isFired = (edge: { source: string; label: string }) =>
+  const isFired = (edge: GraphEdgeRef) =>
     isAnyNode(edge.source)
-      ? firedRecords.some(
-          (record) =>
-            record.event === edge.label && isInAnyScope(record.from, { anyNodeId: edge.source }),
-        )
+      ? isAnyEdgeFired(edge, { records: firedRecords })
       : firedTransitions.has(`${edge.source}:${edge.label}`);
 
   const graphNodes = graph.nodes.filter(
@@ -67,6 +64,26 @@ export function computeCoverage(graph: ActorGraph, tracked: { history: History }
         effectStatesFromGraph.size === 0 ? 0 : (effectsRan.size / effectStatesFromGraph.size) * 100,
     },
   };
+}
+
+interface GraphEdgeRef {
+  source: string;
+  target: string;
+  label: string;
+}
+
+export interface IsAnyEdgeFiredOptions {
+  records: TransitionRecord[];
+}
+
+/** True when a recorded transition covers the any-edge: same event, same scope, and it went to the edge's target. */
+export function isAnyEdgeFired(edge: GraphEdgeRef, options: IsAnyEdgeFiredOptions): boolean {
+  return options.records.some(
+    (record) =>
+      record.event === edge.label &&
+      record.to === edge.target &&
+      isInAnyScope(record.from, { anyNodeId: edge.source }),
+  );
 }
 
 export interface IsInAnyScopeOptions {
