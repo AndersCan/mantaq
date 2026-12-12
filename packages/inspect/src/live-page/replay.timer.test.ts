@@ -91,7 +91,7 @@ describe("a timer whose payload JSON would change or drop", () => {
     ["Infinity", Infinity],
     ["-0", -0],
     ["a Set", new Set(["a"])],
-    ["an undefined field", { n: undefined }],
+    ["an undefined array element", [undefined]],
   ];
   for (const [name, value] of cases) {
     test(`is not written in as data when it is ${name}`, () => {
@@ -100,6 +100,13 @@ describe("a timer whose payload JSON would change or drop", () => {
       );
     });
   }
+
+  test("is written in when a field is undefined, since reads of it are unchanged", () => {
+    const written = { kind: "event" as const, event: "LOST", payload: { value: { n: undefined } } };
+    expect(recordedSteps(valueTimer({ n: undefined }), { steps })).toEqual(
+      Either.right({ steps: [...steps, written], end: "gaveUp" }),
+    );
+  });
 
   test("is still written in when it is plain JSON data", () => {
     const payload = { n: 1.5, tags: ["a", true, 0], nested: { ok: "yes" } };

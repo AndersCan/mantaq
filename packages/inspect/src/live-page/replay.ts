@@ -146,10 +146,12 @@ export function replaySteps(
 
 /** The payload as JSON data, or Left when JSON.stringify rejects it or changes a value (a Date's toJSON, a Set, NaN). */
 function plainJson(payload: unknown): Either<string, VizJson> {
-  let rewritten = false;
+  let rewritten = payload === undefined;
   const text = Either.from(() =>
     JSON.stringify(payload, function (this: object, key: string, value: unknown) {
-      if (!Object.is(value, Reflect.get(this, key)) || !keepsJson(value)) rewritten = true;
+      const dropped = value === undefined && !Array.isArray(this);
+      const changed = !Object.is(value, Reflect.get(this, key)) || !keepsJson(value);
+      if (changed && !dropped) rewritten = true;
       return value;
     }),
   );
@@ -158,7 +160,7 @@ function plainJson(payload: unknown): Either<string, VizJson> {
     : Either.right(JSON.parse(text[1]));
 }
 
-/** False for a value JSON changes or drops: NaN, Infinity, -0, undefined, a function, a Set or a Map. */
+/** False for a value JSON changes or drops: NaN, Infinity, -0, a function, a Set, a Map, or an undefined array element (JSON writes null). */
 function keepsJson(value: unknown): boolean {
   if (typeof value === "number") return Number.isFinite(value) && !Object.is(value, -0);
   if (typeof value === "object" && value !== null) {
