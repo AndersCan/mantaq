@@ -257,16 +257,17 @@ type ErrorReason =
 
 ### TransitionResult
 
-What a transition handler returns: an optional target state (with optional payload), and/or events to emit. `emit` may carry a payload; the declared `AllowedEmit` constrains the `type`.
+What a transition handler returns: an optional target state (with optional payload), and/or events to emit. Each `emit` entry is a created event, so a declared event with a payload must be emitted with that payload; the declared `AllowedEmit` constrains the `type`.
 
 ```ts
 type TransitionResult<
   AllowedState extends AnyStateRef = AnyStateRef,
   AllowedEmit extends string = string,
+  Emit = { type: AllowedEmit; payload?: unknown },
 > = {
   state?: AllowedState | { state: AllowedState; payload?: unknown };
   payload?: unknown;
-  emit?: Array<{ type: AllowedEmit; payload?: unknown }>;
+  emit?: Emit[];
 };
 ```
 
