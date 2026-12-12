@@ -1,4 +1,11 @@
-import { allPaths, findCycles, reachable, shortestPath, unreachableNodes } from "./algorithms.ts";
+import {
+  allPaths,
+  findCycles,
+  reachable,
+  shortestPath,
+  trappedNodes,
+  unreachableNodes,
+} from "./algorithms.ts";
 import type { ActorGraph } from "./types.ts";
 import { describe, expect, test } from "vite-plus/test";
 
@@ -184,5 +191,42 @@ describe("shortestPath", () => {
 
   test("returns just the start node when it is also the target", () => {
     expect(shortestPath(linearGraph(), { fromId: "a", toId: "a" })).toEqual(["a"]);
+  });
+});
+
+describe("trappedNodes", () => {
+  test("returns an empty list when every state can reach a final state", () => {
+    expect(trappedNodes(linearGraph())).toEqual([]);
+  });
+
+  test("returns the states whose walks never reach a final state", () => {
+    const graph: ActorGraph = {
+      nodes: [
+        { id: "a", label: "a", isActive: true, isFinal: false },
+        { id: "b", label: "b", isActive: false, isFinal: false },
+        { id: "c", label: "c", isActive: false, isFinal: true },
+        { id: "d", label: "d", isActive: false, isFinal: false },
+      ],
+      edges: [
+        { id: "a-go-b", source: "a", target: "b", label: "GO", isActive: true, contexts: [] },
+        { id: "b-go-c", source: "b", target: "c", label: "GO", isActive: true, contexts: [] },
+        { id: "a-stay-d", source: "a", target: "d", label: "STAY", isActive: true, contexts: [] },
+        { id: "d-loop-d", source: "d", target: "d", label: "LOOP", isActive: true, contexts: [] },
+      ],
+    };
+    expect(trappedNodes(graph)).toEqual(["d"]);
+  });
+
+  test("returns every state when the graph has no final state", () => {
+    const graph: ActorGraph = {
+      nodes: [
+        { id: "a", label: "a", isActive: true, isFinal: false },
+        { id: "b", label: "b", isActive: false, isFinal: false },
+      ],
+      edges: [
+        { id: "a-go-b", source: "a", target: "b", label: "GO", isActive: true, contexts: [] },
+      ],
+    };
+    expect(trappedNodes(graph)).toEqual(["a", "b"]);
   });
 });
