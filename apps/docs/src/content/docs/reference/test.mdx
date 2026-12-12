@@ -144,7 +144,7 @@ All throw on failure.
 
 | Method                                            | What                                                  |
 | ------------------------------------------------- | ----------------------------------------------------- |
-| `assertAllStatesVisited()`                        | Every graph node (non-`__initial__`) was hit          |
+| `assertAllStatesVisited()`                        | Every state node (non-`__initial__`, non-`*`) was hit |
 | `assertAllTransitionsVisited()`                   | Every graph edge (non-internal, non-undetermined) hit |
 | `assertStateVisited({ stateName })`               | Named state was entered at least once                 |
 | `assertStateNeverVisited({ stateName })`          | Named state was never entered                         |
