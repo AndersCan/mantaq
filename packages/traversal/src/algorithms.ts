@@ -166,9 +166,12 @@ export function shortestPath(
  * reaches one (itself), so it is never trapped.
  */
 export function trappedNodes(graph: ActorGraph): string[] {
-  const incoming: Record<string, string[]> = {};
+  /* A Map, not a plain object: ids such as "constructor" or "__proto__" would resolve to Object.prototype. */
+  const incoming = new Map<string, string[]>();
   for (const edge of graph.edges) {
-    (incoming[edge.target] ??= []).push(edge.source);
+    const sources = incoming.get(edge.target);
+    if (sources) sources.push(edge.source);
+    else incoming.set(edge.target, [edge.source]);
   }
   // A worklist: for...of over an array also visits the ids pushed while it runs.
   const worklist: string[] = [];
@@ -180,7 +183,7 @@ export function trappedNodes(graph: ActorGraph): string[] {
     }
   }
   for (const current of worklist) {
-    for (const source of incoming[current] ?? []) {
+    for (const source of incoming.get(current) ?? []) {
       if (!canFinish.has(source)) {
         canFinish.add(source);
         worklist.push(source);

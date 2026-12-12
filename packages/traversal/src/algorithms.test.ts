@@ -217,6 +217,49 @@ describe("trappedNodes", () => {
     expect(trappedNodes(graph)).toEqual(["d"]);
   });
 
+  test("keeps a state that loops through a final node out of the trapped list", () => {
+    const graph: ActorGraph = {
+      nodes: [
+        { id: "a", label: "a", isActive: true, isFinal: false },
+        { id: "b", label: "b", isActive: false, isFinal: true },
+      ],
+      edges: [
+        { id: "a-go-b", source: "a", target: "b", label: "GO", isActive: true, contexts: [] },
+        { id: "b-back-a", source: "b", target: "a", label: "BACK", isActive: true, contexts: [] },
+      ],
+    };
+    expect(trappedNodes(graph)).toEqual([]);
+  });
+
+  test("handles state ids that collide with Object.prototype keys", () => {
+    const graph: ActorGraph = {
+      nodes: [
+        { id: "a", label: "a", isActive: true, isFinal: false },
+        { id: "constructor", label: "constructor", isActive: false, isFinal: true },
+        { id: "__proto__", label: "__proto__", isActive: false, isFinal: false },
+      ],
+      edges: [
+        {
+          id: "a-to-ctor",
+          source: "a",
+          target: "constructor",
+          label: "GO",
+          isActive: true,
+          contexts: [],
+        },
+        {
+          id: "proto-loop",
+          source: "__proto__",
+          target: "__proto__",
+          label: "LOOP",
+          isActive: true,
+          contexts: [],
+        },
+      ],
+    };
+    expect(trappedNodes(graph)).toEqual(["__proto__"]);
+  });
+
   test("returns every state when the graph has no final state", () => {
     const graph: ActorGraph = {
       nodes: [
