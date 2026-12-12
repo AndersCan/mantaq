@@ -436,15 +436,15 @@ export function Actor<
           actor: selfReference(),
           state: { name: currentState.name, payload: currentPayload },
         });
+        if (next.emit) {
+          queue.push(...next.emit);
+          emitted = true;
+        }
         if (next.state && handler.allowTransition) {
           const entered = applyTransition(event, { step: next });
           target = entered.target;
           effects = entered.effects;
           transitioned = true;
-        }
-        if (next.emit) {
-          queue.push(...next.emit);
-          emitted = true;
         }
       },
     });
