@@ -160,3 +160,39 @@ export function shortestPath(
   }
   return undefined;
 }
+
+/**
+ * Nodes that no walk from them can ever reach a final node. A final node
+ * reaches one (itself), so it is never trapped.
+ */
+export function trappedNodes(graph: ActorGraph): string[] {
+  /* A Map, not a plain object: ids such as "constructor" or "__proto__" would resolve to Object.prototype. */
+  const incoming = new Map<string, string[]>();
+  for (const edge of graph.edges) {
+    const sources = incoming.get(edge.target);
+    if (sources) sources.push(edge.source);
+    else incoming.set(edge.target, [edge.source]);
+  }
+  // A worklist: for...of over an array also visits the ids pushed while it runs.
+  const worklist: string[] = [];
+  const canFinish = new Set<string>();
+  for (const node of graph.nodes) {
+    if (node.isFinal) {
+      worklist.push(node.id);
+      canFinish.add(node.id);
+    }
+  }
+  for (const current of worklist) {
+    for (const source of incoming.get(current) ?? []) {
+      if (!canFinish.has(source)) {
+        canFinish.add(source);
+        worklist.push(source);
+      }
+    }
+  }
+  const trapped: string[] = [];
+  for (const node of graph.nodes) {
+    if (!canFinish.has(node.id)) trapped.push(node.id);
+  }
+  return trapped;
+}

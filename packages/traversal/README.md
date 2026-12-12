@@ -94,18 +94,26 @@ The algorithms module operates on an `ActorGraph` and is pure. No actor
 needed:
 
 ```ts
-import { reachable, allPaths, findCycles, unreachableNodes, shortestPath } from "@mantaq/traversal";
+import {
+  reachable,
+  allPaths,
+  findCycles,
+  unreachableNodes,
+  trappedNodes,
+  shortestPath,
+} from "@mantaq/traversal";
 ```
 
-| Function                                | Returns                 | Use                                                  |
-| --------------------------------------- | ----------------------- | ---------------------------------------------------- |
-| `reachable(graph, { fromId, toId })`    | `boolean`               | Is `toId` reachable from `fromId`?                   |
-| `allPaths(graph, { fromId, toId })`     | `string[][]`            | Every distinct path of node ids between two states.  |
-| `findCycles(graph)`                     | `string[][]`            | Every cycle in the graph, as node-id loops.          |
-| `unreachableNodes(graph, { fromId })`   | `string[]`              | Nodes no walk from `fromId` can ever reach.          |
-| `shortestPath(graph, { fromId, toId })` | `string[] \| undefined` | The fewest-edge path, or `undefined` if unreachable. |
-| `sendableEdges(graph)`                  | `GraphEdge[]`           | The edges an outside sender can take.                |
-| `coveringWalks(graph)`                  | `CoveringWalks`         | Event walks that take every sendable edge once.      |
+| Function                                | Returns                 | Use                                                   |
+| --------------------------------------- | ----------------------- | ----------------------------------------------------- |
+| `reachable(graph, { fromId, toId })`    | `boolean`               | Is `toId` reachable from `fromId`?                    |
+| `allPaths(graph, { fromId, toId })`     | `string[][]`            | Every distinct path of node ids between two states.   |
+| `findCycles(graph)`                     | `string[][]`            | Every cycle in the graph, as node-id loops.           |
+| `unreachableNodes(graph, { fromId })`   | `string[]`              | Nodes no walk from `fromId` can ever reach.           |
+| `trappedNodes(graph)`                   | `string[]`              | Nodes no walk from them can ever reach a final state. |
+| `shortestPath(graph, { fromId, toId })` | `string[] \| undefined` | The fewest-edge path, or `undefined` if unreachable.  |
+| `sendableEdges(graph)`                  | `GraphEdge[]`           | The edges an outside sender can take.                 |
+| `coveringWalks(graph)`                  | `CoveringWalks`         | Event walks that take every sendable edge once.       |
 
 A common check is "every declared state is reachable from the initial state":
 
