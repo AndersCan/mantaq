@@ -1,4 +1,11 @@
-import { allPaths, findCycles, reachable, shortestPath, unreachableNodes } from "./algorithms.ts";
+import {
+  allPaths,
+  findCycles,
+  reachable,
+  shortestPath,
+  trappedNodes,
+  unreachableNodes,
+} from "./algorithms.ts";
 import type { ActorGraph } from "./types.ts";
 import { describe, expect, test } from "vite-plus/test";
 
@@ -166,6 +173,102 @@ describe("unreachableNodes", () => {
 
   test("returns an empty list when everything is reachable from the root", () => {
     expect(unreachableNodes(linearGraph(), { fromId: "a" })).toEqual([]);
+  });
+});
+
+describe("trappedNodes", () => {
+  test("returns no trapped nodes when every state can reach a final node", () => {
+    expect(trappedNodes(linearGraph())).toEqual([]);
+  });
+
+  test("returns a sink state with no outgoing edges", () => {
+    const graph: ActorGraph = {
+      nodes: [
+        { id: "a", label: "a", isActive: true, isFinal: false },
+        { id: "b", label: "b", isActive: false, isFinal: true },
+        { id: "d", label: "d", isActive: false, isFinal: false },
+      ],
+      edges: [
+        { id: "a-go-b", source: "a", target: "b", label: "GO", isActive: true, contexts: [] },
+        { id: "a-stop-d", source: "a", target: "d", label: "STOP", isActive: false, contexts: [] },
+      ],
+    };
+    expect(trappedNodes(graph)).toEqual(["d"]);
+  });
+
+  test("returns both states of a two-state cycle with no exit", () => {
+    const graph: ActorGraph = {
+      nodes: [
+        { id: "a", label: "a", isActive: true, isFinal: false },
+        { id: "b", label: "b", isActive: false, isFinal: false },
+        { id: "c", label: "c", isActive: false, isFinal: true },
+      ],
+      edges: [
+        { id: "a-x-b", source: "a", target: "b", label: "X", isActive: true, contexts: [] },
+        { id: "b-y-a", source: "b", target: "a", label: "Y", isActive: false, contexts: [] },
+      ],
+    };
+    expect(trappedNodes(graph)).toEqual(["a", "b"]);
+  });
+
+  test("returns no trapped nodes when an onAny edge reaches a final node", () => {
+    const graph: ActorGraph = {
+      nodes: [
+        { id: "any", label: "*", isActive: false, isFinal: false, isAny: true },
+        { id: "a", label: "a", isActive: true, isFinal: false },
+        { id: "b", label: "b", isActive: false, isFinal: false },
+        { id: "done", label: "done", isActive: false, isFinal: true },
+      ],
+      edges: [
+        {
+          id: "any-stop-done",
+          source: "any",
+          target: "done",
+          label: "STOP",
+          isActive: false,
+          contexts: [],
+        },
+      ],
+    };
+    expect(trappedNodes(graph)).toEqual([]);
+  });
+
+  test("never returns the isAny node, even when its edges reach no final node", () => {
+    const graph: ActorGraph = {
+      nodes: [
+        { id: "any", label: "*", isActive: false, isFinal: false, isAny: true },
+        { id: "a", label: "a", isActive: true, isFinal: false },
+        { id: "done", label: "done", isActive: false, isFinal: true },
+      ],
+      edges: [
+        { id: "any-x-a", source: "any", target: "a", label: "X", isActive: false, contexts: [] },
+      ],
+    };
+    expect(trappedNodes(graph)).toEqual(["a"]);
+  });
+
+  test("returns every non-final node when the graph has no final node", () => {
+    const graph: ActorGraph = {
+      nodes: [
+        { id: "a", label: "a", isActive: true, isFinal: false },
+        { id: "b", label: "b", isActive: false, isFinal: false },
+      ],
+      edges: [{ id: "a-x-b", source: "a", target: "b", label: "X", isActive: true, contexts: [] }],
+    };
+    expect(trappedNodes(graph)).toEqual(["a", "b"]);
+  });
+
+  test("follows graph.nodes order, not id order", () => {
+    const graph: ActorGraph = {
+      nodes: [
+        { id: "z", label: "z", isActive: true, isFinal: false },
+        { id: "a", label: "a", isActive: false, isFinal: false },
+        { id: "m", label: "m", isActive: false, isFinal: false },
+        { id: "f", label: "f", isActive: false, isFinal: true },
+      ],
+      edges: [],
+    };
+    expect(trappedNodes(graph)).toEqual(["z", "a", "m"]);
   });
 });
 

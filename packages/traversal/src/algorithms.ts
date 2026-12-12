@@ -137,6 +137,44 @@ export function unreachableNodes(graph: ActorGraph, options: { fromId: string })
   return result;
 }
 
+/** Adjacency where every node also takes each `isAny` node's edges; no edge leads into an `isAny` node, and a final node ends a walk, so only non-final nodes are changed in effect. */
+function expandAnyEdges(graph: ActorGraph): AdjacencyMap {
+  const anyNodes = new Set<string>();
+  for (const node of graph.nodes) {
+    if (node.isAny) anyNodes.add(node.id);
+  }
+  const anyEdges: Array<{ target: string; label: string }> = [];
+  for (const edge of graph.edges) {
+    if (anyNodes.has(edge.source)) anyEdges.push({ target: edge.target, label: edge.label });
+  }
+  const adjacency = buildAdjacency(graph);
+  const expanded: AdjacencyMap = {};
+  for (const node of graph.nodes) {
+    const own = adjacency[node.id] ?? [];
+    expanded[node.id] = own.concat(anyEdges);
+  }
+  return expanded;
+}
+
+/**
+ * Non-final nodes from which no final node is reachable, in `graph.nodes` order. An `isAny`
+ * node stands for every non-final state, so its edges count from each of them.
+ */
+export function trappedNodes(graph: ActorGraph): string[] {
+  const finals = new Set<string>();
+  for (const node of graph.nodes) {
+    if (node.isFinal) finals.add(node.id);
+  }
+  const expanded = expandAnyEdges(graph);
+  const result: string[] = [];
+  for (const node of graph.nodes) {
+    if (node.isFinal || node.isAny) continue;
+    const visited = bfsWalk(expanded, { start: node.id, visit: (nodeId) => finals.has(nodeId) });
+    if (!Object.keys(visited).some((nodeId) => finals.has(nodeId))) result.push(node.id);
+  }
+  return result;
+}
+
 export function shortestPath(
   graph: ActorGraph,
   endpoints: { fromId: string; toId: string },

@@ -103,6 +103,7 @@ import { reachable, allPaths, findCycles, unreachableNodes, shortestPath } from 
 | `allPaths(graph, { fromId, toId })`     | `string[][]`            | Every distinct path of node ids between two states.  |
 | `findCycles(graph)`                     | `string[][]`            | Every cycle in the graph, as node-id loops.          |
 | `unreachableNodes(graph, { fromId })`   | `string[]`              | Nodes no walk from `fromId` can ever reach.          |
+| `trappedNodes(graph)`                   | `string[]`              | Non-final nodes no walk can take to a final node.    |
 | `shortestPath(graph, { fromId, toId })` | `string[] \| undefined` | The fewest-edge path, or `undefined` if unreachable. |
 | `sendableEdges(graph)`                  | `GraphEdge[]`           | The edges an outside sender can take.                |
 | `coveringWalks(graph)`                  | `CoveringWalks`         | Event walks that take every sendable edge once.      |
