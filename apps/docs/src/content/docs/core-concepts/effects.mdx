@@ -60,11 +60,13 @@ m.state(submitting).effect({
 `paymentTimeout` is the checkout event exported from [checkout.ts](https://github.com/anderscan/mantaq/blob/main/apps/docs/src/content/docs/checkout.ts). Import it rather than declaring it again:
 
 {/* docs-check: skip */}
+
 ```ts
 import { paymentTimeout } from "./checkout";
 ```
 
 {/* docs-check: skip */}
+
 ```ts
 m.state(submitting).effect({
   name: "chargeCard",
