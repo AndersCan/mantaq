@@ -161,6 +161,16 @@ function findCycles(graph: ActorGraph): string[][];
 
 All cycles as arrays of node IDs.
 
+### `trappedNodes(graph)`
+
+{/* docs-check: skip */}
+
+```ts
+function trappedNodes(graph: ActorGraph): string[];
+```
+
+Non-final node IDs from which no final node is reachable.
+
 ### `unreachableNodes(graph, { fromId })`
 
 {/* docs-check: skip */}
