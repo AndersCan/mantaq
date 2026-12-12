@@ -77,12 +77,16 @@ export interface IsAnyEdgeFiredOptions {
   records: TransitionRecord[];
 }
 
-/** True when a recorded transition covers the any-edge: same event, same scope, and it went to the edge's target. */
+/**
+ * True when a recorded transition covers the any-edge: same event, same scope, and it went to the edge's target.
+ * An edge without `to` stays put, so its target is the any node and a record counts when it did not move.
+ */
 export function isAnyEdgeFired(edge: GraphEdgeRef, options: IsAnyEdgeFiredOptions): boolean {
+  const isStay = isAnyNode(edge.target);
   return options.records.some(
     (record) =>
       record.event === edge.label &&
-      record.to === edge.target &&
+      (isStay ? record.to === record.from : record.to === edge.target) &&
       isInAnyScope(record.from, { anyNodeId: edge.source }),
   );
 }
