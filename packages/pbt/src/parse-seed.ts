@@ -13,7 +13,7 @@ export interface SeedError {
 export function parseSeed(raw: string | undefined): Either<SeedError, number> {
   if (raw === undefined || raw === "") return Either.right(DEFAULT_SEED);
   const parsedSeed = Number(raw);
-  if (!Number.isInteger(parsedSeed)) {
+  if (!Number.isSafeInteger(parsedSeed) || raw.trim() === "") {
     return Either.left<SeedError>({
       kind: "invalid-seed",
       raw,
