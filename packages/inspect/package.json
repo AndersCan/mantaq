@@ -78,6 +78,7 @@
     "@mantaq/traversal": "workspace:*",
     "@mantaq/utils": "workspace:*",
     "@mantaq/viz": "workspace:*",
+    "@mantaq/watch": "workspace:*",
     "typescript": "catalog:"
   },
   "devDependencies": {

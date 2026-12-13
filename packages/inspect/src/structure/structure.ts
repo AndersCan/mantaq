@@ -1,4 +1,5 @@
-import { eventTypes, isActor, otherActorsOf, regionActors } from "../fuzz/run.ts";
+import { eventTypes } from "../fuzz/run.ts";
+import { actorMapsOf, isActor, otherActorsOf, regionActors } from "@mantaq/watch/internal";
 import {
   INITIAL_NODE_ID,
   buildGraph,
@@ -8,8 +9,7 @@ import {
   type GraphNode,
 } from "@mantaq/traversal";
 import type { VizDocument, VizEdge, VizEvent, VizMachine, VizState } from "@mantaq/viz";
-import type { ActorMapLike } from "./maps.ts";
-import { actorMapsOf } from "./maps.ts";
+import type { ActorMapLike } from "@mantaq/watch/internal";
 import type { AnyActor } from "@mantaq/core";
 import { Either } from "@mantaq/utils";
 import { VIZ_SCHEMA_VERSION } from "@mantaq/viz";

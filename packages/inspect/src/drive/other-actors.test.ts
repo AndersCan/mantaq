@@ -1,7 +1,7 @@
 import { VirtualClock } from "@mantaq/core";
 import { expect, test } from "vite-plus/test";
 import { checkout } from "../fixtures/checkout.ts";
-import { otherActorsOf } from "../fuzz/run.ts";
+import { otherActorsOf } from "@mantaq/watch/internal";
 import { uploadRegions } from "../fixtures/upload-regions.ts";
 
 test("another actor next to the actor is a part, named by its property", () => {
