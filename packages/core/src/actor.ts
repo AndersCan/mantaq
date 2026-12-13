@@ -172,6 +172,7 @@ export function Actor<
   let currentPayload: unknown;
   let contextValue = parseContextOption<ActorContext>(options.context);
   let lastState: AnyStateRef;
+  let lastPayload: unknown;
   let regionActors: Record<string, AnyActor> = {};
   let queue = InternalQueue();
   const subs = Subscribers<ActorContext>();
@@ -202,6 +203,7 @@ export function Actor<
   currentPayload =
     !isStateRef(initialInput) && "payload" in initialInput ? initialInput.payload : undefined;
   lastState = initState;
+  lastPayload = currentPayload;
 
   if (options.regions) {
     for (const [key, child] of Object.entries(options.regions)) {
@@ -283,8 +285,12 @@ export function Actor<
   subs.seed(snapshot());
 
   function emitChangeIfDirty(): void {
-    if (currentState === lastState && !contextWritten) return;
+    const nodeUnchanged = currentState === lastState && Object.is(currentPayload, lastPayload);
+    if (nodeUnchanged && !contextWritten) {
+      return;
+    }
     lastState = currentState;
+    lastPayload = currentPayload;
     contextWritten = false;
     subs.emitChange(snapshot());
   }
@@ -305,6 +311,7 @@ export function Actor<
     currentPayload = undefined;
     contextValue = target.context;
     lastState = target.state;
+    lastPayload = undefined;
     contextWritten = false;
     lastEntry = undefined;
     pendingEffects = [];
@@ -588,6 +595,7 @@ export function Actor<
     currentState = errorState;
     currentPayload = undefined;
     lastState = errorState;
+    lastPayload = undefined;
     contextWritten = false;
     subs.emitError(errorInfo);
     subs.emitChange(snapshot());
