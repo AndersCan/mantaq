@@ -39,7 +39,7 @@ A group has these limits:
 - The states of an actor map cannot be in a group.
 - A state name that is used in two or more regions, the root included (for example `idle` at the root and `upload.idle`), cannot be in a group.
 
-A tag that breaks the limit on dots, the limit on actor maps or the limit on shared state names is ignored for that state, and the state is drawn on its own. A group whose states are in two regions breaks the limit on the same machine or region, so the tag is ignored for all of its states. The diagram shows the result; nothing else reports the reason.
+A tag that breaks the limit on dots, the limit on actor maps or the limit on shared state names is ignored for that state, and the state is drawn on its own. A group whose states are in two regions breaks the limit on the same machine or region, so the tag is ignored for all of its states. The diagram shows the result, and the build log has a warning with the reason.
 
 ### What the viewer shows
 
