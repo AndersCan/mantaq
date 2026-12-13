@@ -1,3 +1,4 @@
+import { ANY_NODE_NAME, isAnyNode } from "./graph-ids.ts";
 import type { ActorGraph } from "./types.ts";
 
 type AdjacencyMap = Record<string, Array<{ target: string; label: string }>>;
@@ -182,12 +183,21 @@ export function trappedNodes(graph: ActorGraph): string[] {
       canFinish.add(node.id);
     }
   }
+  function markCanFinish(id: string): void {
+    if (canFinish.has(id)) return;
+    canFinish.add(id);
+    worklist.push(id);
+    if (isAnyNode(id)) {
+      // An onAny edge leaves every non-final state of its scope ("*" is the whole machine, "region.*" one region).
+      const prefix = id.slice(0, id.length - ANY_NODE_NAME.length);
+      for (const node of graph.nodes) {
+        if (node.id.startsWith(prefix)) markCanFinish(node.id);
+      }
+    }
+  }
   for (const current of worklist) {
     for (const source of incoming.get(current) ?? []) {
-      if (!canFinish.has(source)) {
-        canFinish.add(source);
-        worklist.push(source);
-      }
+      markCanFinish(source);
     }
   }
   const trapped: string[] = [];
