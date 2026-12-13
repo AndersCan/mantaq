@@ -88,14 +88,14 @@ function machine<Id extends string, Made, Options extends object = {}>(
   id: Id,
   definition: { create: (options: Options & { clock: Clock }) => Made },
 ): Machine<Id, Omit<Options, "clock">, Made>;
-export const meal = machine("meal", { create: () => Actor({/* … */}) });
-const actor = meal.create();
+export const meal = machine("meal", { create: () => ({ actor: Actor({/* … */}) }) });
+const { actor } = meal.create();
 const timed = light.create({ clock: VirtualClock() });
 ```
 
 ### Machine
 
-What `machine()` returns: an `id` and a `create` that builds a fresh actor (or `{ actor, ...others }`).
+What `machine()` returns: an `id` and a `create` that builds a fresh `{ actor, ...others }`.
 
 ```ts
 interface Machine<Id extends string, Options extends object, Made> {
@@ -257,16 +257,17 @@ type ErrorReason =
 
 ### TransitionResult
 
-What a transition handler returns: an optional target state (with optional payload), and/or events to emit. `emit` may carry a payload; the declared `AllowedEmit` constrains the `type`.
+What a transition handler returns: an optional target state (with optional payload), and/or events to emit. Each `emit` entry is a created event, so a declared event with a payload must be emitted with that payload; the declared `AllowedEmit` constrains the `type`.
 
 ```ts
 type TransitionResult<
   AllowedState extends AnyStateRef = AnyStateRef,
   AllowedEmit extends string = string,
+  Emit = { type: AllowedEmit; payload?: unknown },
 > = {
   state?: AllowedState | { state: AllowedState; payload?: unknown };
   payload?: unknown;
-  emit?: Array<{ type: AllowedEmit; payload?: unknown }>;
+  emit?: Emit[];
 };
 ```
 
