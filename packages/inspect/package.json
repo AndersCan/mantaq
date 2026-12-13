@@ -24,7 +24,8 @@
     "directory": "packages/inspect"
   },
   "bin": {
-    "mantaq-check-site": "./src/site-check/check-site-cli.ts"
+    "mantaq-check-site": "./src/site-check/check-site-cli.ts",
+    "mantaq-viz": "./src/viz-cli/viz-cli.ts"
   },
   "files": [
     "dist",
@@ -47,7 +48,8 @@
   },
   "publishConfig": {
     "bin": {
-      "mantaq-check-site": "./dist/check-site-cli.mjs"
+      "mantaq-check-site": "./dist/check-site-cli.mjs",
+      "mantaq-viz": "./dist/viz-cli.mjs"
     },
     "exports": {
       ".": "./dist/index.mjs",

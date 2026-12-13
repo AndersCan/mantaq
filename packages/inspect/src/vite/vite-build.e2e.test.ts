@@ -40,7 +40,7 @@ describe("mantaqViz build", () => {
     const html = readFileSync(join(out, "index.html"), "utf8");
     const entry = html.match(/<script type="module" src="([^"]+)"/)?.[1] ?? "";
     expect(entry).not.toBe("");
-    document.body.innerHTML = '<main id="app" data-src="viz.json"></main>';
+    document.body.innerHTML = '<main id="app" data-viz="viz.json"></main>';
     const text = readFileSync(join(out, "viz.json"), "utf8");
     globalThis.fetch = async () => new Response(text);
     await import(/* @vite-ignore */ pathToFileURL(join(out, entry)).href);

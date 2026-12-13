@@ -13,4 +13,5 @@ export { movesFrom, unhandledSends } from "./moves.ts";
 export type { Move, MoveGroup } from "./moves.ts";
 export { routingWarnings } from "./routing.ts";
 export type { RoutingWarning } from "./routing.ts";
-export { UPDATE_EVENT, livePageHtml } from "./html.ts";
+export { PAGE_ROOT_ID, PAGE_SOURCE, PAGE_STYLESHEETS, UPDATE_EVENT, pageHtml } from "./html.ts";
+export type { PageCss, PageParts, PageScript, PageSource } from "./html.ts";
