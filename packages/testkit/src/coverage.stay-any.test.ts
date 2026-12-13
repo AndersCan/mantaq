@@ -1,4 +1,5 @@
 import { Actor, event, state } from "@mantaq/core";
+import { buildGraph, createHistory } from "@mantaq/traversal";
 import { describe, expect, test } from "vite-plus/test";
 import { assertAllTransitionsVisited } from "./assertions.ts";
 import { computeCoverage } from "./coverage.ts";
@@ -37,5 +38,48 @@ describe("onAny edge without a target (stay)", () => {
     expect(() => assertAllTransitionsVisited(harness.graph, { history: harness.history })).toThrow(
       /a:GO/,
     );
+  });
+});
+
+describe("onAny stay edge at root with regions", () => {
+  test("a root stay onAny edge is uncovered when RESET fired only inside regions", () => {
+    const resetEvent = event("RESET")();
+    const idleState = state("idle")();
+    const child = Actor({
+      inputs: [resetEvent],
+      outputs: [],
+      states: [idleState],
+      initial: idleState,
+      setup: (machine) => {
+        machine.any().on(resetEvent, { handler: () => ({}) });
+      },
+    });
+    const rootState = state("root")();
+    const actor = Actor({
+      inputs: [resetEvent],
+      outputs: [],
+      states: [rootState],
+      initial: rootState,
+      regions: { r1: child, r2: child },
+      setup: (machine) => {
+        machine.any().on(resetEvent, { handler: () => ({}) });
+      },
+    });
+    const graph = buildGraph(actor);
+    const history = createHistory();
+
+    history.append({
+      type: "transition",
+      data: { from: "r1.idle", event: "RESET", to: "r1.idle" },
+    });
+    history.append({
+      type: "transition",
+      data: { from: "r2.idle", event: "RESET", to: "r2.idle" },
+    });
+
+    expect(computeCoverage(graph, { history }).transitions.uncovered).toContainEqual({
+      from: "*",
+      event: "RESET",
+    });
   });
 });
