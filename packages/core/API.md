@@ -88,14 +88,14 @@ function machine<Id extends string, Made, Options extends object = {}>(
   id: Id,
   definition: { create: (options: Options & { clock: Clock }) => Made },
 ): Machine<Id, Omit<Options, "clock">, Made>;
-export const meal = machine("meal", { create: () => Actor({/* … */}) });
-const actor = meal.create();
+export const meal = machine("meal", { create: () => ({ actor: Actor({/* … */}) }) });
+const { actor } = meal.create();
 const timed = light.create({ clock: VirtualClock() });
 ```
 
 ### Machine
 
-What `machine()` returns: an `id` and a `create` that builds a fresh actor (or `{ actor, ...others }`).
+What `machine()` returns: an `id` and a `create` that builds a fresh `{ actor, ...others }`.
 
 ```ts
 interface Machine<Id extends string, Options extends object, Made> {
