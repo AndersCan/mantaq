@@ -171,8 +171,7 @@ export function Actor<
   let currentState: States[number] | ErrorState;
   let currentPayload: unknown;
   let contextValue = parseContextOption<ActorContext>(options.context);
-  let lastState: AnyStateRef;
-  let lastPayload: unknown;
+  let last: [state: AnyStateRef, payload: unknown];
   let regionActors: Record<string, AnyActor> = {};
   let queue = InternalQueue();
   const subs = Subscribers<ActorContext>();
@@ -199,11 +198,8 @@ export function Actor<
   const initState = resolveInitial(options.initial);
   isInitialDeclared(new Set(options.states.map((entry) => entry.name)), { candidate: initState });
   currentState = initState;
-  const initialInput = options.initial;
-  currentPayload =
-    !isStateRef(initialInput) && "payload" in initialInput ? initialInput.payload : undefined;
-  lastState = initState;
-  lastPayload = currentPayload;
+  currentPayload = "payload" in options.initial ? options.initial.payload : undefined;
+  last = [initState, currentPayload];
 
   if (options.regions) {
     for (const [key, child] of Object.entries(options.regions)) {
@@ -285,12 +281,9 @@ export function Actor<
   subs.seed(snapshot());
 
   function emitChangeIfDirty(): void {
-    const nodeUnchanged = currentState === lastState && Object.is(currentPayload, lastPayload);
-    if (nodeUnchanged && !contextWritten) {
-      return;
-    }
-    lastState = currentState;
-    lastPayload = currentPayload;
+    const moved = currentState !== last[0] || !Object.is(currentPayload, last[1]);
+    if (!moved && !contextWritten) return;
+    last = [currentState, currentPayload];
     contextWritten = false;
     subs.emitChange(snapshot());
   }
@@ -310,8 +303,7 @@ export function Actor<
     currentState = target.state;
     currentPayload = undefined;
     contextValue = target.context;
-    lastState = target.state;
-    lastPayload = undefined;
+    last = [target.state, undefined];
     contextWritten = false;
     lastEntry = undefined;
     pendingEffects = [];
@@ -443,15 +435,15 @@ export function Actor<
           actor: selfReference(),
           state: { name: currentState.name, payload: currentPayload },
         });
+        if (next.emit) {
+          queue.push(...next.emit);
+          emitted = true;
+        }
         if (next.state && handler.allowTransition) {
           const entered = applyTransition(event, { step: next });
           target = entered.target;
           effects = entered.effects;
           transitioned = true;
-        }
-        if (next.emit) {
-          queue.push(...next.emit);
-          emitted = true;
         }
       },
     });
@@ -594,8 +586,7 @@ export function Actor<
     effectAbort?.abort();
     currentState = errorState;
     currentPayload = undefined;
-    lastState = errorState;
-    lastPayload = undefined;
+    last = [errorState, undefined];
     contextWritten = false;
     subs.emitError(errorInfo);
     subs.emitChange(snapshot());
