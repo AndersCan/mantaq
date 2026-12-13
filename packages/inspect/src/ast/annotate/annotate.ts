@@ -308,9 +308,17 @@ interface TaggedState {
  * A name the validator rejects, or a group that still reaches several scopes, is left off.
  */
 function groupsOf(states: ReadonlyArray<VizState>, notes: StateNotes): Map<string, string> {
+  const outsideNames = new Set<string>();
   for (const state of states) {
-    const group = noteOf(localState(state.id), { notes, kind: "stateGroups" });
-    if (group !== undefined && actorMapOf(state.id, notes) !== undefined) {
+    if (actorMapOf(state.id, notes) === undefined) outsideNames.add(localState(state.id));
+  }
+  for (const state of states) {
+    const name = localState(state.id);
+    const group = noteOf(name, { notes, kind: "stateGroups" });
+    const inMap = actorMapOf(state.id, notes) !== undefined;
+    const sameNameOutside = outsideNames.has(name);
+    const warnsMapTag = group !== undefined && inMap && !sameNameOutside;
+    if (warnsMapTag) {
       notes.warn?.(
         `state ${state.id}: @group ${JSON.stringify(group)} not drawn: the states of an actor map cannot be in a group`,
       );
