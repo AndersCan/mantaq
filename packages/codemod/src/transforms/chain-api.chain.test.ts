@@ -74,3 +74,33 @@ describe("chain-api on an expression-position chain with several links", () => {
     );
   });
 });
+
+describe("chain-api on a lone statement-form link that nests a builder call", () => {
+  test("leaves the single link unchanged and rewrites only the nested call", () => {
+    const out = run(
+      machine(
+        `    m.on(idle, { event: go, to: [busy], handler: () => { m.on(busy, { event: stop, to: [done], handler: () => ({ state: done }) }); return { state: busy }; } });`,
+      ),
+      [chainApi],
+    );
+    expect(syntaxErrors(out)).toBe(0);
+    expect(squash(out).split("setup:(m)=>{")[1]).toBe(
+      "m.on(idle,{event:go,to:[busy],handler:()=>{m.state(busy).on(stop,{to:[done],handler:()=>({state:done})});return{state:busy};}});},});",
+    );
+  });
+});
+
+describe("chain-api on a lone expression-position link that nests a builder call", () => {
+  test("keeps the single link in place and rewrites only the nested call", () => {
+    const text = `${HEADER}export const actor = Actor({
+  inputs: [go, stop],
+  states: [idle, busy, done],
+  initial: idle,
+  setup: (m) => m.on(idle, { event: go, to: [busy], handler: () => { m.on(busy, { event: stop, to: [done], handler: () => ({ state: done }) }); return { state: busy }; } }),
+});
+`;
+    expect(squash(run(text, [chainApi])).split("setup:(m)=>")[1]).toBe(
+      "m.on(idle,{event:go,to:[busy],handler:()=>{m.state(busy).on(stop,{to:[done],handler:()=>({state:done})});return{state:busy};}}),});",
+    );
+  });
+});
