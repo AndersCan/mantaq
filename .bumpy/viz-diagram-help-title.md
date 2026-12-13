@@ -1,3 +1,4 @@
+---
 "@mantaq/viz": patch
 ---
 
