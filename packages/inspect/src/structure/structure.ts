@@ -228,7 +228,11 @@ export function toVizMachine(input: VizInput): VizMachine {
       payload: null,
     }));
   const regions = [
-    ...new Set([...states.flatMap((state) => (state.region ? [state.region] : [])), ...mapNames]),
+    ...new Set([
+      ...states.flatMap((state) => (state.region ? [state.region] : [])),
+      ...mapNames,
+      ...actorNames,
+    ]),
   ].sort();
 
   const outputs = eventTypes(input.actor.options, "outputs").sort();
