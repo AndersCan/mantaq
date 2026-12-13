@@ -88,7 +88,7 @@ const fraudMonitor = Actor({
   },
 });
 
-const checkout = Actor({
+const fraudCheckout = Actor({
   inputs: [],
   states: [basicInfo],
   initial: basicInfo,
@@ -97,7 +97,7 @@ const checkout = Actor({
 });
 
 fraudMonitor.send(scanDone.create({ risky: false }));
-matches(checkout, "basicInfo.fraud.cleared"); // true
+matches(fraudCheckout, "basicInfo.fraud.cleared"); // true
 ```
 
 Each region is its own actor.
@@ -110,4 +110,4 @@ Each region is its own actor.
 
 </div>
 
-The photo upload machine has seven states: `showingUploadScreen`, `showingUploadedPhoto`, `waitingForPhoto`, `sendingPhoto`, `photoSent`, `online` and `offline`. Five events move it: `photoPicked`, `uploadConfirmed`, `connectionLost`, `connectionRestored` and `photoUploaded`. The parent does not pass events down. Send events on the region: `actor.regions.upload.send(...)`.
+`photo-upload.ts` has one screen and two regions, `upload` and `network`. They share one diagram; see [Parts that talk](/mantaq/core-concepts/diagrams/#parts-that-talk). The screen is the parent actor. Send events on a region: `actor.regions.upload.send(...)`. So it does not pass events down. The `upload` region reports `photoUploaded` to the screen.
