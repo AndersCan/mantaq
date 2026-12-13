@@ -8,9 +8,10 @@ export function computeCoverage(graph: ActorGraph, tracked: { history: History }
   const effects = tracked.history.effects();
 
   const firedRecords = tracked.history.transitions();
+  const nodeIds = new Set(graph.nodes.map((node) => node.id));
   function isFired(edge: GraphEdgeRef): boolean {
     return isAnyNode(edge.source)
-      ? isAnyEdgeFired(edge, { records: firedRecords })
+      ? isAnyEdgeFired(edge, { records: firedRecords, nodeIds })
       : firedTransitions.has(`${edge.source}:${edge.label}`);
   }
 
@@ -75,6 +76,7 @@ interface GraphEdgeRef {
 
 export interface IsAnyEdgeFiredOptions {
   records: TransitionRecord[];
+  nodeIds: ReadonlySet<string>;
 }
 
 /**
@@ -87,16 +89,28 @@ export function isAnyEdgeFired(edge: GraphEdgeRef, options: IsAnyEdgeFiredOption
     (record) =>
       record.event === edge.label &&
       (isStay ? record.to === record.from : record.to === edge.target) &&
-      isInAnyScope(record.from, { anyNodeId: edge.source }),
+      isInAnyScope(record.from, { anyNodeId: edge.source, nodeIds: options.nodeIds }),
   );
 }
 
 interface IsInAnyScopeOptions {
   anyNodeId: string;
+  nodeIds: ReadonlySet<string>;
 }
 
-/** True when a transition fired from `from` counts for the any-state node `anyNodeId` (a state of the same scope). */
+/**
+ * True when a transition fired from `from` counts for the any-state node `anyNodeId` (a state of the same scope).
+ * A dot separates a region from its states, but a top-level state may also carry a dot in its name. A dotted
+ * name belongs to a nested region only when its first segment is a state of the graph.
+ */
 function isInAnyScope(from: string, options: IsInAnyScopeOptions): boolean {
   const prefix = options.anyNodeId.slice(0, -1);
-  return from.startsWith(prefix) && !from.slice(prefix.length).includes(".");
+  if (!from.startsWith(prefix)) {
+    return false;
+  }
+  const segments = from.slice(prefix.length).split(".");
+  if (segments.length === 1) {
+    return true;
+  }
+  return !options.nodeIds.has(`${prefix}${segments[0]}`);
 }

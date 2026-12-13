@@ -227,6 +227,18 @@ describe("computeCoverage", () => {
       ]);
     });
 
+    test("a region onAny is uncovered when a RESET from outside the region reaches its target", () => {
+      const graph = buildGraph(makeRegionActor());
+      const history = createHistory();
+
+      history.append({ type: "transition", data: { from: "root", event: "RESET", to: "r1.idle" } });
+
+      expect(computeCoverage(graph, { history }).transitions.uncovered).toContainEqual({
+        from: "r1.*",
+        event: "RESET",
+      });
+    });
+
     test("a region onAny is covered when RESET fired in that region", () => {
       const graph = buildGraph(makeRegionActor());
       const history = createHistory();
@@ -258,5 +270,42 @@ describe("computeCoverage", () => {
         event: "RESET",
       });
     });
+  });
+});
+
+describe("computeCoverage onAny edge from a dotted top-level state", () => {
+  test("a root onAny edge fired from a top-level state whose name has a dot is covered", () => {
+    const goEvent = event("GO")();
+    const resetEvent = event("RESET")();
+    const dottedState = state("a.b")();
+    const stateC = state("c")();
+    const actor = Actor({
+      inputs: [goEvent, resetEvent],
+      outputs: [],
+      internal: [],
+      states: [dottedState, stateC],
+      initial: dottedState,
+      setup: (machine) => {
+        machine
+          .state(dottedState)
+          .on(goEvent, { to: [stateC], handler: () => ({ state: stateC }) });
+        machine
+          .any()
+          .on(resetEvent, { to: [dottedState], handler: () => ({ state: dottedState }) });
+      },
+    });
+    const graph = buildGraph(actor);
+    const history = createHistory();
+
+    history.append({
+      type: "transition",
+      data: { from: "a.b", event: "GO", to: "c" },
+    });
+    history.append({
+      type: "transition",
+      data: { from: "a.b", event: "RESET", to: "a.b" },
+    });
+
+    expect(computeCoverage(graph, { history }).transitions.uncovered).toEqual([]);
   });
 });

@@ -41,9 +41,10 @@ export function assertAllTransitionsVisited(
       !edge.isUndetermined &&
       !edge.isInternal,
   );
+  const nodeIds = new Set(graph.nodes.map((node) => node.id));
   const missing = edges.filter((edge) =>
     isAnyNode(edge.source)
-      ? !isAnyEdgeFired(edge, { records })
+      ? !isAnyEdgeFired(edge, { records, nodeIds })
       : !fired.has(`${edge.source}:${edge.label}`),
   );
   isFailed({
