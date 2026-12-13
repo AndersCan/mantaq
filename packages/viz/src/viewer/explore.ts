@@ -39,6 +39,22 @@ export interface ExploreContext {
   };
 }
 
+/** A duration in the largest unit it fills exactly, else in milliseconds. */
+export function durationText(ms: number): string {
+  const units: Array<[label: string, size: number]> = [
+    ["h", 3600000],
+    ["min", 60000],
+    ["s", 1000],
+  ];
+  for (const [label, size] of units) {
+    if (ms >= size && ms % size === 0) {
+      const count = ms / size;
+      return `${count} ${label}`;
+    }
+  }
+  return `${ms} ms`;
+}
+
 export function code(doc: Document, text: string): HTMLElement {
   return html(doc, "code", {}, [text]);
 }
@@ -321,7 +337,7 @@ function stepItem(
       html(doc, "p", { "data-live-outcome": "", "data-live-dropped": ignored ? "" : null }, [
         `${ignored ? "! " : ""}Step ${context.index + 1} of ${context.total}: `,
         ...(head === null
-          ? [`time passed ${step.kind === "advance" ? step.ms : 0} ms`]
+          ? [`time passed ${durationText(step.kind === "advance" ? step.ms : 0)}`]
           : outcomeText(doc, machine, head)),
       ]),
       ...(head === null ? [] : extras(head)),
