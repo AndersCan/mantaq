@@ -46,8 +46,10 @@ Ranked for trade-offs, highest first. Use these when reviewing a design.
      the visualizer. The visualizer adapts to core._ Core changes only when the
      diagram cannot be faithful without them (remedy, #286), and each change is
      justified by that need.
-   - Visualizer code lives in dev-time tooling. The deployed bundle carries none
-     of it.
+   - Visualizer code is opt-in. Core carries none of it, and sugar carries no
+     hook that only the visualizer uses. An app that wants to be watched adds
+     `@mantaq/watch`, which watches the real actor through core's hooks,
+     changes nothing it does, and sends only what the app shares (ADR 0007).
 
 3. **Ergonomics.** Sugar only, and only when types and one-way hold. Sugar wraps
    core, never adds behavior core lacks, never weakens types.
@@ -126,6 +128,7 @@ scope. We do not add machinery to make lying safe.
 - **No history states.** Core does not support them (#283).
 - **No runtime behavior that exists only in the visualizer or tests.** The diagram
   and the tests describe the real `Actor`, never a second implementation.
+  Watching (ADR 0007) is not behavior: it changes nothing the actor does.
 - **Fixes must shrink, not grow.** A "fix" that adds a registry, caching, or new
   invariants to defend against a scenario the types already prevent is rejected,
   however principled it sounds.
