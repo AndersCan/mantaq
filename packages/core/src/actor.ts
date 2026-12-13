@@ -171,7 +171,7 @@ export function Actor<
   let currentState: States[number] | ErrorState;
   let currentPayload: unknown;
   let contextValue = parseContextOption<ActorContext>(options.context);
-  let lastState: AnyStateRef;
+  let last: [state: AnyStateRef, payload: unknown];
   let regionActors: Record<string, AnyActor> = {};
   let queue = InternalQueue();
   const subs = Subscribers<ActorContext>();
@@ -198,10 +198,8 @@ export function Actor<
   const initState = resolveInitial(options.initial);
   isInitialDeclared(new Set(options.states.map((entry) => entry.name)), { candidate: initState });
   currentState = initState;
-  const initialInput = options.initial;
-  currentPayload =
-    !isStateRef(initialInput) && "payload" in initialInput ? initialInput.payload : undefined;
-  lastState = initState;
+  currentPayload = "payload" in options.initial ? options.initial.payload : undefined;
+  last = [initState, currentPayload];
 
   if (options.regions) {
     for (const [key, child] of Object.entries(options.regions)) {
@@ -283,8 +281,9 @@ export function Actor<
   subs.seed(snapshot());
 
   function emitChangeIfDirty(): void {
-    if (currentState === lastState && !contextWritten) return;
-    lastState = currentState;
+    const moved = currentState !== last[0] || !Object.is(currentPayload, last[1]);
+    if (!moved && !contextWritten) return;
+    last = [currentState, currentPayload];
     contextWritten = false;
     subs.emitChange(snapshot());
   }
@@ -304,7 +303,7 @@ export function Actor<
     currentState = target.state;
     currentPayload = undefined;
     contextValue = target.context;
-    lastState = target.state;
+    last = [target.state, undefined];
     contextWritten = false;
     lastEntry = undefined;
     pendingEffects = [];
@@ -587,7 +586,7 @@ export function Actor<
     effectAbort?.abort();
     currentState = errorState;
     currentPayload = undefined;
-    lastState = errorState;
+    last = [errorState, undefined];
     contextWritten = false;
     subs.emitError(errorInfo);
     subs.emitChange(snapshot());
