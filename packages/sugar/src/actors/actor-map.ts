@@ -14,11 +14,7 @@ export interface ActorMapChild {
 
 /**
  * Keyed registry of one actor type. `spawn(key)` builds a fresh instance via
- * the factory — same actor shape, keyed by id. The factory receives the key.
- *
- * With autoReap enabled, a child that reaches a final state (or dies into
- * `__error`) is removed from the map automatically. Without it, completed
- * children linger until explicitly killed.
+ * the factory — same actor shape, keyed by id, and the factory receives the key. With autoReap enabled, a child that reaches a final state (or dies into `__error`) is removed automatically; without it, completed children linger until explicitly killed.
  */
 export interface ActorMap extends SendableMap<SendableEvent> {
   spawn(key: string): void;
@@ -31,60 +27,194 @@ export interface ActorMap extends SendableMap<SendableEvent> {
   keys(): string[];
   snapshot(key: string): Snapshot | undefined;
   readonly size: number;
+  /**
+   * Hears `spawn` (child stored) and `remove` (child left; disposed once every listener heard it). Returns an
+   * unsubscribe. Listeners run in add order; a throwing one is ignored. A change a listener makes is reported after the
+   * current one. A listener that refills or disposes during a replace wins. During `dispose`, `spawn` and `ensure` do nothing.
+   */
+  on(name: "spawn" | "remove", listener: { fn: (key: string) => void }): () => void;
+}
+
+interface ReapedOptions {
+  child: ActorMapChild;
+}
+
+interface ChangeListener {
+  fn: (key: string) => void;
+}
+
+interface ListenOptions {
+  fn: (key: string) => void;
+}
+
+/** One reported change; `after` runs once every listener heard it (a removed child is disposed then). */
+interface Change {
+  name: "spawn" | "remove";
+  key: string;
+  after?: () => void;
+  /** For a replace: the child built in the removed one's place. */
+  successor?: ActorMapChild;
+}
+
+/**
+ * The spawn and remove listeners of one map: each runs in add order, and one that throws stops nothing.
+ * Changes are queued: a change made while a delivery runs is delivered after the current one reached every listener.
+ */
+function changeListeners() {
+  const listeners: Record<"spawn" | "remove", Set<ChangeListener>> = {
+    spawn: new Set(),
+    remove: new Set(),
+  };
+  const queue: Change[] = [];
+  let delivering = false;
+  let current: Change | undefined;
+  let afterDelivery: (() => void) | undefined;
+  function notify(change: Change): void {
+    queue.push(change);
+    if (!delivering) deliver();
+  }
+  function deliver(): void {
+    delivering = true;
+    try {
+      let change = queue.shift();
+      while (change !== undefined) {
+        current = change;
+        tell(change);
+        current = undefined;
+        change.after?.();
+        change = queue.shift();
+      }
+    } finally {
+      delivering = false;
+      current = undefined;
+      const then = afterDelivery;
+      afterDelivery = undefined;
+      then?.();
+    }
+  }
+  function tell(change: Change): void {
+    for (const listener of [...listeners[change.name]]) {
+      try {
+        listener.fn(change.key);
+      } catch (error: unknown) {
+        void error;
+      }
+    }
+  }
+  function subscribe(name: "spawn" | "remove", options: ListenOptions): () => void {
+    const entry: ChangeListener = { fn: options.fn };
+    listeners[name].add(entry);
+    return () => {
+      listeners[name].delete(entry);
+    };
+  }
+  /** Runs `done` now, or during a delivery once the changes queued so far reached every listener. */
+  function settle(done: () => void): void {
+    if (delivering) {
+      afterDelivery = done;
+      return;
+    }
+    done();
+  }
+  /** The change whose listeners are running now, if any. */
+  function hearing(): Change | undefined {
+    return current;
+  }
+  function clear(): void {
+    listeners.spawn.clear();
+    listeners.remove.clear();
+  }
+  return { notify, subscribe, clear, settle, hearing };
+}
+
+interface RefilledOptions {
+  key: string;
+  live: ActorMapChild | undefined;
+}
+
+/** A remove listener re-spawning `key` while its replace already put the new child there. */
+function refilledBy(change: Change | undefined, options: RefilledOptions): boolean {
+  if (change?.name !== "remove" || change.key !== options.key) return false;
+  return change.successor !== undefined && options.live === change.successor;
+}
+
+/** How a map treats children that finish. */
+export interface ActorMapOptions {
+  /** Remove a child when it reaches a final state or dies into `__error`. */
+  autoReap?: boolean;
 }
 
 export function createActorMap(
   factory: (id: string) => ActorMapChild,
-  { autoReap }: { autoReap?: boolean } = {},
+  options: ActorMapOptions = {},
 ): ActorMap {
   const actors = new Map<string, ActorMapChild>();
   const reapers = new Map<string, () => void>();
-  const reap = autoReap === true;
+  const reap = options.autoReap === true;
+  const { notify, subscribe, clear, settle, hearing } = changeListeners();
+  let disposing = false;
+  let generation = 0;
 
   function spawn(key: string): void {
-    if (actors.has(key)) {
-      kill(key);
-    }
+    if (disposing || refilledBy(hearing(), { key, live: actors.get(key) })) return;
+    const before = generation;
+    const removal = kill(key);
+    // A listener that disposed the map, or filled the key again, wins.
+    if (generation !== before || actors.has(key)) return;
+    store(key);
+    if (removal !== undefined) removal.successor = actors.get(key);
+  }
+
+  function store(key: string): void {
     const child = factory(key);
     actors.set(key, child);
-    if (!reap) return;
+    notify({ name: "spawn", key });
+    if (actors.get(key) !== child || !reap) return;
     if (child.snapshot().done) {
-      actors.delete(key);
-      void Promise.resolve().then(() => child.dispose());
+      reaped(key, { child });
       return;
     }
     const off = child.on("done", {
       fn: () => {
         off();
-        if (actors.get(key) === child) actors.delete(key);
         reapers.delete(key);
-        void Promise.resolve().then(() => child.dispose());
+        if (actors.get(key) === child) reaped(key, { child });
       },
     });
     reapers.set(key, off);
   }
 
-  function kill(key: string): void {
-    actors.get(key)?.dispose();
+  function reaped(key: string, gone: ReapedOptions): void {
+    actors.delete(key);
+    notify({ name: "remove", key });
+    void Promise.resolve().then(() => gone.child.dispose());
+  }
+
+  function kill(key: string): Change | undefined {
+    const child = actors.get(key);
+    if (child === undefined) return undefined;
     reapers.get(key)?.();
     reapers.delete(key);
     actors.delete(key);
+    const change: Change = { name: "remove", key, after: () => child.dispose() };
+    notify(change);
+    return change;
   }
 
-  /**
-   * Tear down the map and every live child. Without this, dropping an
-   * actor map (e.g. when its owning actor is disposed) leaks every child
-   * actor whose effects/timers/reapers keep running. Idempotent.
-   */
+  /** Tears down the map and every live child, so none keeps running. Idempotent. */
   function dispose(): void {
-    for (const child of actors.values()) {
-      child.dispose();
+    disposing = true;
+    generation += 1;
+    try {
+      for (const key of [...actors.keys()]) {
+        kill(key);
+      }
+    } finally {
+      settle(() => {
+        disposing = false;
+        clear();
+      });
     }
-    for (const off of reapers.values()) {
-      off();
-    }
-    reapers.clear();
-    actors.clear();
   }
 
   function ensure(key: string): void {
@@ -110,8 +240,11 @@ export function createActorMap(
   }
 
   return {
+    on: subscribe,
     spawn,
-    kill,
+    kill(key) {
+      kill(key);
+    },
     dispose,
     ensure,
     has,

@@ -74,6 +74,13 @@ export default defineConfig({
         },
       },
       {
+        /** Actor map listeners run like core's subscribers: each runs even if an earlier one throws. */
+        files: ["packages/sugar/src/actors/actor-map.ts"],
+        rules: {
+          "mantaq/no-try-catch": "off",
+        },
+      },
+      {
         files: ["packages/core/src/abort.mutation.test.ts"],
         rules: {
           "mantaq/no-throw": "off",
