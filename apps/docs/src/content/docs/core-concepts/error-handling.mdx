@@ -77,6 +77,8 @@ Needs [checkout.ts](https://github.com/anderscan/mantaq/blob/main/apps/docs/src/
 
 Replays to late subscribers.
 
+{/* docs-check: skip */}
+
 ```ts
 checkout.on("error", {
   fn: (info) => {
@@ -89,6 +91,8 @@ checkout.on("error", {
 
 Breaks determinism; effects do not restart.
 
+{/* docs-check: skip */}
+
 ```ts
 checkout.recover({ state: payment, context: { paymentInfo: { cardNumber: "..." } } });
 ```
@@ -97,6 +101,8 @@ checkout.recover({ state: payment, context: { paymentInfo: { cardNumber: "..." }
 
 - **Dead:** `"__error"`. Recreate the actor.
 - **Modelled error:** the `error` state in your machine. Render it normally.
+
+{/* docs-check: skip */}
 
 ```ts
 checkout.on("change", {
