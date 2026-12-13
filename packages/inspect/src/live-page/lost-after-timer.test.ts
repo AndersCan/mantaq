@@ -52,7 +52,7 @@ test("a lost message found after a timer: the held page plays the timer's event,
   const root = open({});
   expect(rowsOf(root)).toEqual([
     expect.stringContaining("Step 1 of 3: PAY_CLICKED: browsing → waiting"),
-    expect.stringContaining("Step 2 of 3: time passed 5000 ms"),
+    expect.stringContaining("Step 2 of 3: time passed 5 s"),
     expect.stringContaining("Step 3 of 3: WAITED_TOO_LONG: waiting → gaveUp"),
   ]);
   expect(droppedOf(root)).toEqual([LOST]);
@@ -63,7 +63,7 @@ test("a page that runs effects plays the timer's event once", () => {
   expect(rowsOf(root)).toEqual([
     expect.stringContaining("Step 1 of 2: PAY_CLICKED: browsing → waiting"),
     expect.stringMatching(
-      /time passed 5000 ms.*checkout took WAITED_TOO_LONG on its own: waiting → gaveUp/,
+      /time passed 5 s.*checkout took WAITED_TOO_LONG on its own: waiting → gaveUp/,
     ),
   ]);
   expect(droppedOf(root)).toEqual([LOST]);
