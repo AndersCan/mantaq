@@ -1,7 +1,7 @@
 import type { AnyActor } from "@mantaq/core";
 import type { ActorGraph, History } from "@mantaq/traversal";
 import { INITIAL_NODE_ID, isAnyNode } from "@mantaq/traversal";
-import { isAnyEdgeFired } from "./coverage.ts";
+import { isAnyEdgeFired, topLevelStateIds } from "./coverage.ts";
 
 /**
  * Assertion-style precondition. A violated assertion is a programmer bug in
@@ -41,9 +41,10 @@ export function assertAllTransitionsVisited(
       !edge.isUndetermined &&
       !edge.isInternal,
   );
+  const rootStateIds = topLevelStateIds(graph);
   const missing = edges.filter((edge) =>
     isAnyNode(edge.source)
-      ? !isAnyEdgeFired(edge, { records })
+      ? !isAnyEdgeFired(edge, { records, rootStateIds })
       : !fired.has(`${edge.source}:${edge.label}`),
   );
   isFailed({

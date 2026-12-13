@@ -8,9 +8,10 @@ export function computeCoverage(graph: ActorGraph, tracked: { history: History }
   const effects = tracked.history.effects();
 
   const firedRecords = tracked.history.transitions();
+  const rootStateIds = topLevelStateIds(graph);
   function isFired(edge: GraphEdgeRef): boolean {
     return isAnyNode(edge.source)
-      ? isAnyEdgeFired(edge, { records: firedRecords })
+      ? isAnyEdgeFired(edge, { records: firedRecords, rootStateIds })
       : firedTransitions.has(`${edge.source}:${edge.label}`);
   }
 
@@ -73,26 +74,55 @@ interface GraphEdgeRef {
   label: string;
 }
 
-export interface IsAnyEdgeFiredOptions {
-  records: TransitionRecord[];
+/** Ids of the states declared at the root scope: their id is their bare name, so a dot is part of the name. */
+export function topLevelStateIds(graph: ActorGraph): ReadonlySet<string> {
+  const ids = new Set<string>();
+  for (const node of graph.nodes) {
+    if (!node.isAny && node.label === node.id) {
+      ids.add(node.id);
+    }
+  }
+  return ids;
 }
 
-/** True when a recorded transition covers the any-edge: same event, same scope, and it went to the edge's target. */
+export interface IsAnyEdgeFiredOptions {
+  records: TransitionRecord[];
+  rootStateIds: ReadonlySet<string>;
+}
+
+/**
+ * True when a recorded transition covers the any-edge: same event, same scope, and it went to the edge's target.
+ * An edge without `to` stays put, so its target is the any node and a record counts when it did not move.
+ */
 export function isAnyEdgeFired(edge: GraphEdgeRef, options: IsAnyEdgeFiredOptions): boolean {
+  const isStay = isAnyNode(edge.target);
   return options.records.some(
     (record) =>
       record.event === edge.label &&
-      record.to === edge.target &&
-      isInAnyScope(record.from, { anyNodeId: edge.source }),
+      (isStay ? record.to === record.from : record.to === edge.target) &&
+      isInAnyScope(record.from, { anyNodeId: edge.source, rootStateIds: options.rootStateIds }),
   );
 }
 
 interface IsInAnyScopeOptions {
   anyNodeId: string;
+  rootStateIds: ReadonlySet<string>;
 }
 
-/** True when a transition fired from `from` counts for the any-state node `anyNodeId` (a state of the same scope). */
+/**
+ * True when a transition fired from `from` counts for the any-state node `anyNodeId` (a state of the same scope).
+ * A dot separates a region from its states, but a top-level state may also carry a dot in its name. A dotted
+ * name is a top-level state only when the graph declares it at the root, so region states such as `r1.idle`
+ * never count for the root any-state.
+ */
 function isInAnyScope(from: string, options: IsInAnyScopeOptions): boolean {
   const prefix = options.anyNodeId.slice(0, -1);
-  return from.startsWith(prefix) && !from.slice(prefix.length).includes(".");
+  if (!from.startsWith(prefix)) {
+    return false;
+  }
+  const rest = from.slice(prefix.length);
+  if (!rest.includes(".")) {
+    return true;
+  }
+  return prefix === "" && options.rootStateIds.has(from);
 }
