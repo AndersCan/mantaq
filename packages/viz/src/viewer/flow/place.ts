@@ -328,6 +328,9 @@ function measureOf(order: FlowOrder, options: PlaceOptions): Measure {
   let widest = 0;
   for (const text of texts) widest = Math.max(widest, textWidth(text));
   const box = Math.min(BOX_MAX, widest + 2 * BOX_PAD);
+  // The widest gap one column can take inside the requested width: MIN_GAP unless the width is tighter.
+  const sideTracks = order.back.length === 0 ? 0 : LANE_STEP * (2 * order.back.length - 1);
+  const gapFloor = Math.max(0, Math.min(MIN_GAP, options.width - 2 * MARGIN - box - sideTracks));
   // The gap the width leaves beside one column, less the back lanes' tracks; a wider label wraps to fit it.
   const gapRoom = Math.max(
     MIN_GAP,
@@ -339,7 +342,7 @@ function measureOf(order: FlowOrder, options: PlaceOptions): Measure {
     const lines = wrapLabel({ text: handoff.event, room: labelRoom });
     widestLabel = Math.max(widestLabel, widthOf(lines));
   }
-  const gap = Math.max(MIN_GAP, widestLabel + LABEL_PAD);
+  const gap = Math.max(gapFloor, widestLabel + LABEL_PAD);
   // Back lanes need room on both sides: the ways up sit left of the first column, the runs down right of the last.
   const leftTracks = LANE_STEP * order.back.length;
   const rightTracks = order.back.length === 0 ? 0 : gap / 2 + LANE_STEP * (order.back.length - 1);
