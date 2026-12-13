@@ -1,13 +1,16 @@
 // @vitest-environment happy-dom
 import { expect, test } from "vite-plus/test";
-import { machineOf, stateOf } from "../groups/shop-machines.ts";
+import { edgeOf, machineOf, stateOf } from "../groups/shop-machines.ts";
 import { partName, partsOf } from "../parts.ts";
 import { canvasOf } from "./canvas.ts";
 import type { Focus } from "./focus.ts";
 import { initialView } from "./view-state.ts";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
-import type { VizMachine } from "../../schema.ts";
+import { VIZ_SCHEMA_VERSION } from "../../schema.ts";
+import type { VizDocument, VizDriver, VizMachine } from "../../schema.ts";
+import { mountViewer } from "../embed.ts";
+import { walkDriver } from "../groups/walk-driver.ts";
 
 const whole: VizMachine = JSON.parse(
   readFileSync(join(import.meta.dirname, "..", "reference", "justus-whole-app.json"), "utf8"),
@@ -219,4 +222,57 @@ test("a click on a crumb without flow clears the steps past the clicked crumb", 
   }).framed();
   root.querySelector<HTMLButtonElement>(".focus-path button")?.click();
   expect(view.focus).toEqual([]);
+});
+
+/** The checkout with its payment and shipping states in groups; the walk starts in the cart. */
+const checkout = machineOf({
+  states: [
+    stateOf("inCart", { initial: true }),
+    stateOf("chargingCard", { group: "payment" }),
+    stateOf("confirming", { group: "payment" }),
+    stateOf("packing", { group: "shipping" }),
+    stateOf("sent", { group: "shipping", final: true }),
+  ],
+  edges: [
+    edgeOf("__initial__", { event: "", to: "inCart", kind: "initial" }),
+    edgeOf("inCart", { event: "checkout", to: "chargingCard" }),
+    edgeOf("chargingCard", { event: "charged", to: "confirming" }),
+    edgeOf("confirming", { event: "confirmed", to: "packing" }),
+    edgeOf("packing", { event: "packed", to: "sent" }),
+  ],
+});
+
+interface OutsideOptions {
+  driver: VizDriver;
+  focus: string[];
+}
+
+function outsideOf(options: OutsideOptions): string | undefined {
+  const root = document.createElement("div");
+  document.body.append(root);
+  const viz: VizDocument = { schemaVersion: VIZ_SCHEMA_VERSION, machines: [checkout] };
+  mountViewer(root, viz, { driver: options.driver, diagramOnly: true, focus: options.focus });
+  return root.querySelector(".walk-outside")?.textContent ?? undefined;
+}
+
+test("a walk outside an entered group names its state, and says how to walk on", () => {
+  const { driver } = walkDriver(checkout, { guarded: new Set() });
+  expect(outsideOf({ driver, focus: ["@shipping"] })).toBe(
+    "The walk is in inCart, outside group shipping. Go back to walk on.",
+  );
+});
+
+test("a watched app's walk outside an entered group says to go back to see it", () => {
+  const { driver } = walkDriver(checkout, { guarded: new Set() });
+  const watching: VizDriver = { ...driver, watched: () => [] };
+  expect(outsideOf({ driver: watching, focus: ["@shipping"] })).toBe(
+    "The walk is in inCart, outside group shipping. Go back to see it.",
+  );
+});
+
+test("a walk outside an entered group whose state is drawn there adds no hint", () => {
+  const { driver } = walkDriver(checkout, { guarded: new Set() });
+  expect(outsideOf({ driver, focus: ["@payment"] })).toBe(
+    "The walk is in inCart, outside group payment.",
+  );
 });

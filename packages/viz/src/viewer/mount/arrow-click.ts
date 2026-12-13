@@ -156,10 +156,10 @@ interface MembersWhyOptions {
   members: ReadonlyArray<VizEdge>;
 }
 
-/** Why a click on a drawn arrow sends none of its real edges: the walk is elsewhere; undefined with no walk. */
+/** Why a click on a drawn arrow sends none of its real edges: the walk is elsewhere; undefined with no walk or in a watch, which sends nothing. */
 function membersWhy(from: ArrowSendContext, options: MembersWhyOptions): string | undefined {
   const { machine, view } = from;
-  if (view.live === null) return undefined;
+  if (view.live === null || from.driver?.watched !== undefined) return undefined;
   return whyNoneHere(machine, { edges: options.members, live: view.live, picked: view.picked });
 }
 

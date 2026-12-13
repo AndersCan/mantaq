@@ -8,6 +8,7 @@ export default defineConfig({
       index: "src/index.ts",
       viewer: "src/viewer/embed.ts",
       page: "src/viewer/page.ts",
+      watch: "src/viewer/watch/mount-watch.ts",
     },
     dts: {
       generator: "tsgo",

@@ -49,10 +49,10 @@ export function arrowClick(from: ArrowSendContext, edge: VizEdge): ArrowClick {
   }
 }
 
-/** Whether Details can send this arrow: the one decision Details and the diagram share. */
+/** Whether Details can send this arrow: the one decision Details and the diagram share. A watched driver takes nothing from the page: none. */
 export function arrowSend(from: ArrowSendContext, edge: VizEdge): ArrowSend {
   const { machine, view } = from;
-  if (view.live === null) return { kind: "none" };
+  if (view.live === null || from.driver?.watched !== undefined) return { kind: "none" };
   if (edge.kind !== "transition" && edge.kind !== "stay") return { kind: "none" };
   const senders = sentByParts(machine, edge);
   if (senders.length > 0) {

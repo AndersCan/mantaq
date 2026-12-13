@@ -15,6 +15,8 @@ import type { VizDocument, VizMachine } from "../schema.ts";
 import { explorePanel } from "./explore.ts";
 import type { FocusMove } from "./mount/focus.ts";
 import { html } from "./dom.ts";
+import { WATCH_DETAILS_HINT } from "./watch-texts/texts.ts";
+import { keepReader } from "./watched/keep-reader.ts";
 import { markDiagram } from "./mount/diagram-marks.ts";
 import { realMachineOf } from "./groups/fold-groups.ts";
 import { renderPanel } from "./panel.ts";
@@ -49,7 +51,7 @@ export function mountViewer(
   listenEscape(root, { escape: () => redraws.escape(), opened });
   listenFullscreen(root);
   listenNavigation(root, { viewport: () => redraws.canvas.viewport() });
-  watchDriver(view, { driver, redraw: () => redraws.redraw() });
+  watchDriver(view, { driver, redraw: (dropped) => redraws.redraw(dropped) });
   function showControls(): void {
     view.diagramOnly = false;
     view.tab = "step";
@@ -74,7 +76,7 @@ export function mountViewer(
 
 /** What a driver event, a width change, Escape or a link's path does, and the viewport that zoom and pan act on; the last drawn machine sets them. */
 interface Redraws {
-  redraw: () => void;
+  redraw: (dropped: number) => void;
   canvas: Pick<Canvas, "refit" | "viewport">;
   escape: () => boolean;
 }
@@ -88,15 +90,19 @@ interface DrawContext {
   showControls: () => void;
 }
 
-/** Draws the canvas and the panel for `machine`, and wires every walk, pick and click to them. */
+/**
+ * Draws the canvas and the panel for `machine`, and wires every walk, pick and click to them. In a watch the
+ * app's steps arrive on their own: the panel is no live region (a screen reader would read it all each time),
+ * and an arrival moves neither the canvas nor the reader's place in the panel. Walking and selecting only swap
+ * the panel and marks; the SVG stays put so keyboard focus survives.
+ */
 function drawMachine(machine: VizMachine, context: DrawContext): void {
   const { root, view, options, showControls } = context;
   const doc = root.ownerDocument;
   const { driver } = options;
   root.classList.toggle("diagram-only", view.diagramOnly);
-  const panel = html(doc, "aside", { class: "panel", "aria-live": "polite" });
+  const panel = html(doc, "aside", { class: "panel", "aria-live": liveRegion(view) });
   const focus = focusReader(view, { root: machine });
-  // Walking and selecting only swap the panel and marks; the SVG stays put so keyboard focus survives.
   let shownSteps = 0;
   function refresh(): void {
     dropGonePick(view);
@@ -109,13 +115,14 @@ function drawMachine(machine: VizMachine, context: DrawContext): void {
         pick: pickRow,
         routes: options.routes,
         followedLook: followedLook(view),
+        newest: driver?.watched?.().length,
       }),
     });
     const details = renderPanel(doc, {
       machine: focus().drawn,
       selection: view.selection,
       select: showDetails,
-      ...(focus().canvas === "board" ? { hint: "Click a machine to see its states." } : {}),
+      hint: detailsHint(view, { board: focus().canvas === "board" }),
       send: sendFor({ root, doc, machine, view, driver }, { sendEvent, edit }),
       why: (arrow) => drawnWhy({ machine, view, driver }, { shown: focus().drawn, id: arrow }),
     });
@@ -147,7 +154,9 @@ function drawMachine(machine: VizMachine, context: DrawContext): void {
     refresh();
     keepCurrentInView(root, { focus: focus(), view });
   }
-  context.redraws.redraw = follow;
+  context.redraws.redraw = view.watched
+    ? (dropped: number) => keepReader(panel, { refresh, dropped })
+    : follow;
   function walked(sent?: ViewState["sent"]): void {
     view.sent = sent;
     noticeCleared(root, view);
@@ -206,6 +215,21 @@ function drawMachine(machine: VizMachine, context: DrawContext): void {
   canvas.framed();
   canvas.refit();
   follow();
+}
+
+/** A watched app's steps arrive on their own: a screen reader would read the whole panel each time. */
+function liveRegion(view: ViewState): "off" | "polite" {
+  return view.watched ? "off" : "polite";
+}
+
+interface DetailsHintOptions {
+  board: boolean;
+}
+
+/** What Details say while nothing is selected; undefined: the panel's own hint. */
+function detailsHint(view: ViewState, options: DetailsHintOptions): string | undefined {
+  if (options.board) return "Click a machine to see its states.";
+  return view.watched ? WATCH_DETAILS_HINT : undefined;
 }
 
 interface CloseSelectionOptions {

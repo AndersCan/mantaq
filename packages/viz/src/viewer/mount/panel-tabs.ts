@@ -50,7 +50,7 @@ export function panelTabs(doc: Document, context: PanelTabsOptions): HTMLElement
 /** The live driver's part of the panel context. */
 export function liveOf(
   view: ViewState,
-  handlers: Pick<LiveContext, "send" | "pick" | "routes" | "followedLook">,
+  handlers: Pick<LiveContext, "send" | "pick" | "routes" | "followedLook" | "newest">,
 ): { live?: LiveContext } {
   if (view.live === null) return {};
   return {
@@ -59,6 +59,7 @@ export function liveOf(
       afters: view.afters,
       lasts: view.lasts,
       picked: view.picked,
+      gone: view.gone?.text,
       ...handlers,
     },
   };

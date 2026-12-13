@@ -1,6 +1,7 @@
 import { decodePayloads, legacyPayloads } from "../send/payloads.ts";
 import type { VizEvent, VizJson, VizLiveState, VizLiveStep } from "../../schema.ts";
 import { decodeValues } from "../fill.ts";
+import { followedGone } from "../watch-texts/watch-notes.ts";
 import type { FocusStep } from "./focus.ts";
 import type { HeldViewport } from "../viewport/viewport.ts";
 import type { Payloads } from "../send/payloads.ts";
@@ -13,6 +14,11 @@ export type PanelTab = "screen" | "step" | "context" | "details";
 export interface PickedChild {
   map: string;
   key: string;
+}
+
+/** A followed child the app removed, and the line that says so. */
+export interface GoneChild extends PickedChild {
+  text: string;
 }
 
 export interface ViewState {
@@ -47,6 +53,10 @@ export interface ViewState {
   blockedFor: { live: VizLiveState; picked: ViewState["picked"]; payloads: Payloads } | undefined;
   /** The canvas's scale and tool, kept across steps, moves along the path and redraws; not saved. Fitted until the reader zooms. */
   viewport: HeldViewport;
+  /** The driver reports a run it does not control (`VizDriver.watched`): the page shows it and sends nothing. */
+  watched: boolean;
+  /** In a watch: the followed child the app removed, and what the Step tab says about it (see `followedGone`). */
+  gone: GoneChild | undefined;
   /** The canvas height at the fitted width, in CSS pixels, where the height follows the drawing; a zoom out keeps at least this. Unset inside a capped canvas. */
   canvasFloor: number | undefined;
 }
@@ -78,15 +88,18 @@ export function initialView(options: ViewerOptions, document: InitialViewOptions
     blockedFor: undefined,
     viewport: { scale: 1, tool: "select", sizing: "fitted" },
     canvasFloor: undefined,
+    watched: options.driver?.watched !== undefined,
+    gone: undefined,
   };
 }
 
-/** A pick of a child that is gone is dropped. */
+/** A pick of a child that is gone is dropped; in a watch the Step tab then says so, since the reader did not cause it. */
 export function dropGonePick(view: ViewState): void {
   const { picked } = view;
   const there = view.live?.children.some(
     (child) => child.map === picked?.map && child.key === picked.key,
   );
+  if (view.watched) view.gone = followedGone(view);
   if (picked !== null && there !== true) view.picked = null;
 }
 

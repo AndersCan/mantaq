@@ -69,11 +69,11 @@ export interface StepSenderContext {
   walked: (sent?: ViewState["sent"]) => void;
 }
 
-/** Sends a step to the driver and redraws; no driver, no step. */
+/** Sends a step to the driver and redraws; no driver, or a watched one (it takes no step from the page), no step. */
 export function stepSender(context: StepSenderContext): StepSend {
   const { view, driver, walked } = context;
   const send: StepSend = (step, options) => {
-    if (driver === undefined) return;
+    if (driver === undefined || driver.watched !== undefined) return;
     stepInto(view, { driver, step });
     walked(options?.sent);
   };

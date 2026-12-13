@@ -15,6 +15,8 @@ export interface FlowBoardOptions {
   open: (machine: string) => void;
   /** Box to focus after mounting, e.g. the machine just left. */
   focusMachine?: string;
+  /** Set when the caller cannot know the handoffs (a watch): the board says nothing about order. */
+  noRoutes?: boolean;
 }
 
 /** The unmount of each root's board, so a second mount on the same root stops the first. */
@@ -31,7 +33,7 @@ export function mountFlowBoard(root: HTMLElement, options: FlowBoardOptions): ()
   const flow = flowOfDocument(options.viz.machines, options.routes ?? {});
   const canvas = html(doc, "div", { class: "canvas" });
   const noOrder =
-    flow.handoffs.length === 0
+    flow.handoffs.length === 0 && options.noRoutes !== true
       ? [
           html(doc, "p", { class: "muted", role: "status" }, [
             "No app code hands one machine's output to another, so these machines have no order yet.",
