@@ -119,6 +119,14 @@ const json = serializeViz(vizDocument([machine]));
 
 `machineBrief(machine)` turns a machine into a Markdown brief of its states, the events each takes and under which condition, entry effects and ignored events, for whoever builds the feature.
 
+## Write viz.json without Vite
+
+```sh
+npx mantaq-viz src/pr-tracker.ts > viz.json
+```
+
+`mantaq-viz <files...>` writes one viz document of every machine the files export: the same text `vite build` with `mantaqViz` writes to `viz.json`. The files load with plain `import()`. Only the document goes to standard output; what the machine files print goes to standard error. Exit codes: 0 written, 1 a file is missing, fails to load or exports no machine (nothing is written), 2 usage (no file, or any flag). Draw the document with `pageHtml` and `@mantaq/viz/page.js`, or watch the running machines with [`@mantaq/watch`](../watch/README.md).
+
 ## Screen preview
 
 Next to a machine file, add `<machine file>.preview.ts` (`door.ts` -> `door.preview.ts`). Its default export draws the app's own screen for a state; the live page then opens on a **Screen** tab showing it in a phone-width frame. Dev server only. `state` is `{ name, payload, context }` as the walk produced them; the frame takes no input.

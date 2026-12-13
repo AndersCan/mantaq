@@ -28,6 +28,28 @@ if (root) {
 
 The viewer shows one machine: the `machine` option picks it (default: the first in the document).
 
+## A page from any server
+
+`@mantaq/viz/page.js` is one browser script with every dependency inside it and no CSS. `pageHtml` writes the page it runs in, so a server needs no bundler:
+
+```ts
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { PAGE_STYLESHEETS, pageHtml } from "@mantaq/viz";
+
+const read = (file: string) => readFileSync(fileURLToPath(import.meta.resolve(file)), "utf8");
+const css = { text: PAGE_STYLESHEETS.map(read).join("\n") };
+const page = pageHtml({ source: { viz: "/viz.json" }, script: { url: "/page.js" }, css });
+// Send `page` at `/`, read("@mantaq/viz/page.js") at `/page.js`, and the document at `/viz.json`.
+```
+
+- `source`: `{ viz: url }` fetches a document (from `mantaq-viz` in `@mantaq/inspect`) and draws it. `{ watch: url }` opens a server-sent events stream from [`@mantaq/watch`](../watch/README.md) and shows the running app.
+- `script`: `{ url }` links `page.js`; `{ text }` inlines it.
+- `css`: `{ urls }` links the `PAGE_STYLESHEETS` files; `{ text }` inlines them.
+- `title`: default `"mantaq viz"`.
+
+A failed fetch shows its error in place of the diagram; a lost stream shows a status line above it. In a bundled app, `mountWatch(root, { connection: sseConnect(url, { EventSource }), now: () => new Date() })` from `@mantaq/viz/watch` does the same as a `watch` page.
+
 ## Walking the graph
 
 What each mark means and how to walk it: [How the visualizer works](https://anderscan.github.io/mantaq/guides/visualizer/). Without a `driver` the viewer draws the diagram and Details; nothing can be sent.

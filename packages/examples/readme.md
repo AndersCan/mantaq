@@ -6,7 +6,7 @@ recovery, by reimplementing familiar state-machine patterns (multi-step forms,
 async workflows, auth sessions, caches, undo/redo, event sourcing, and more) in
 Mantaq.
 
-Every file is a self-contained `*.test.ts`, except `membership.ts`, which keeps its machine in its own file, and the `order/` folder. Each one both **demonstrates**
+Every file is a self-contained `*.test.ts`, except `membership.ts`, which keeps its machine in its own file, and the `order/` and `pr-tracker/` folders. Each one both **demonstrates**
 an idiom and **proves** it: the assertions in the file are part of the suite, so
 the example doubles as a test. Run the package and the examples self-verify.
 
@@ -46,6 +46,7 @@ primitive set. The table maps each example to the Mantaq idioms it exercises.
 | Actor map            | `actor-map.test.ts`                     | `ActorMap` spawning/tearing down child actors, collecting results via `onOutput`                                                         |
 | Membership workflow  | `membership.ts`, `membership.test.ts`   | State payload for the in-flight request, `Either` port results via `withPromise`, `onOutput` into a second machine, restore from records |
 | State groups         | `order/order.ts`, `order/order.test.ts` | `@group` tags fold 12 states into payment and delivery groups; input events only, so the live page clicks every arrow                    |
+| Watch a running app  | `pr-tracker/`                           | `ActorMap` of pull requests, watched with `@mantaq/watch` from a plain `node:http` server                                                |
 
 These reimplement classic state-machine patterns so you can see the Mantaq
 idioms side by side with the mental model you already have. Read the file

@@ -287,7 +287,16 @@ importers:
       '@mantaq/utils':
         specifier: workspace:*
         version: link:../utils
+      '@mantaq/viz':
+        specifier: workspace:*
+        version: link:../viz
+      '@mantaq/watch':
+        specifier: workspace:*
+        version: link:../watch
     devDependencies:
+      '@mantaq/inspect':
+        specifier: workspace:*
+        version: link:../inspect
       '@types/node':
         specifier: ^26.2.0
         version: 26.2.0

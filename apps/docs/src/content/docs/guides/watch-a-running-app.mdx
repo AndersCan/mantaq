@@ -1,0 +1,58 @@
+---
+title: Watch a running app
+description: Serve a page that shows where a running app's machines are and each step they take, from a plain Node server.
+author: ai
+---
+
+import { Code } from "@astrojs/starlight/components";
+import serverSource from "../../../../../../packages/examples/pr-tracker/server.ts?raw";
+import mainSource from "../../../../../../packages/examples/pr-tracker/main.ts?raw";
+
+## What
+
+A watch page shows the machines of an app that is running: where each one is now, and each step it takes. The page only reads. It cannot send the app an event.
+
+## Why
+
+The [visualizer](/mantaq/guides/visualizer/) walks a copy of a machine that it builds itself. A running app has its own actors, on real time, often many of them: a tracker with one child per open pull request. Logs show what each one did as lines of text. A watch shows the real actors on the diagram, without changing what they do.
+
+## How
+
+<Code code={serverSource} lang="ts" title="packages/examples/pr-tracker/server.ts" />
+
+The server has three routes:
+
+- `/` sends the page that `pageHtml` from `@mantaq/viz` writes. Its `source` is the stream URL, and its stylesheets are inlined.
+- `/page.js` sends `@mantaq/viz/page.js`, the viewer as one browser script.
+- `/watch` is a server-sent events stream. `connect` sends the `open` message with the diagram, then where the tracker is, then each step. `sseText` writes each message as `data:` lines. A `: ping` comment every 15 s keeps proxies from closing a quiet stream. When the page closes, the request's `close` event stops the connection.
+
+`share` decides which app data leaves the process. The tracker shares its context, two counts, and keeps error text, which can quote the code host's replies, in the process. Without `share`, nothing is shared. Event payloads are never sent.
+
+### Start the watch
+
+<Code code={mainSource} lang="ts" title="packages/examples/pr-tracker/main.ts" />
+
+`main.ts` reads `viz.json`, `page.js` and the `PAGE_STYLESHEETS` files from their packages. It passes the tracker to `watch` under its machine id, `prTracker`. A made-up code host then reports a pull request event every 2 s.
+
+`watch` returns `Either`: a machine id that the document does not have is refused, and nothing is watched.
+
+### Run it
+
+In a clone of the repository:
+
+```sh
+pnpm install
+vp run @mantaq/viz#build
+cd packages/examples
+pnpm run pr-tracker
+```
+
+`pnpm run pr-tracker` writes `viz.json` with `mantaq-viz` from `@mantaq/inspect`, then starts the server. Open `http://localhost:8080`. Each pull request is a key in the `prs` map, drawn in its state. Each report joins the step list, with the pull request's own step under it. **Back** moves through the steps the page has seen; **Now** goes to the newest one.
+
+In your own app, write the diagram with `npx mantaq-viz src/pr-tracker.ts > viz.json`, and again each time a machine changes. A page whose diagram lacks a state the app is in says so.
+
+### Limits
+
+- The page shows the steps since it connected.
+- Anyone who can open `/watch` sees what `share` gives. Put the routes behind your own auth.
+- Context that an effect writes without a step is sent with the next step. Timers are not sent.
