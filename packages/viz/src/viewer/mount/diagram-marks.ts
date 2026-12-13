@@ -102,17 +102,28 @@ interface HelpOptions {
   arrow: SVGGElement;
 }
 
+interface SetHelpNameOptions {
+  name: string;
+}
+
+/** Names a `?` for assistive tech and its hover title alike, so the two never disagree. */
+function setHelpName(help: SVGGElement, options: SetHelpNameOptions): void {
+  help.setAttribute("aria-label", options.name);
+  const title = help.querySelector(":scope > title");
+  if (title !== null) title.textContent = options.name;
+}
+
 /** An arrow's `?` opens its Details, and is the current choice while they show. Without a panel it is drawn only on an arrow that sends nothing, and puts why in the line under the board; it is the current choice while the line says it. */
 function markHelp(help: SVGGElement, options: HelpOptions): void {
   const { view, answer, why } = options;
   const selected = sameSelection(answer.selection, { other: view.selection });
   const arrowName = options.arrow.getAttribute("aria-label") ?? "";
   if (!view.diagramOnly) {
-    help.setAttribute("aria-label", `Details of ${arrowName}`);
+    setHelpName(help, { name: `Details of ${arrowName}` });
     affordance(help, view.tab === "details" && selected ? "current" : "button");
     return;
   }
-  help.setAttribute("aria-label", `Why ${arrowName} sends nothing`);
+  setHelpName(help, { name: `Why ${arrowName} sends nothing` });
   const sentNow = isJustSent(answer.edge, { view });
   if (why === undefined) affordance(help, "plain");
   else affordance(help, selected && !sentNow ? "current" : "button");
