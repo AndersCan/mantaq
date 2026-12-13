@@ -10,6 +10,13 @@ describe("chain-api on a link that nests another builder call", () => {
     expect(run(text, [chainApi])).toBe(text);
   });
 
+  test("leaves a statement-form single-link chain unchanged when its handler nests a builder call", () => {
+    const text = machine(
+      `    m.on(idle, { event: go, to: [busy], handler: () => { m.effect(done); return { state: busy }; } });`,
+    );
+    expect(run(text, [chainApi])).toBe(text);
+  });
+
   test("leaves a single-link expression-position chain unchanged when its handler nests a builder call", () => {
     const text = `${HEADER}export const actor = Actor({
   inputs: [go, stop],
