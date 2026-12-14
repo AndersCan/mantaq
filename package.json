@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "scripts:test": "node --import ./scripts/test-home.import.mjs --test scripts/lib/test-home.test.mjs",
+    "scripts:test": "node --import ./scripts/test-home.import.mjs --test scripts/lib/test-home.test.mjs scripts/oxlint-plugin.test.mjs",
     "ready": "vp check && vp run guard && vp run bump:check && vp run workflows:check && vp run peer:check && vp run knip && vp run docs:check && vp run scripts:test && vp run -r test && vp run -r build && node scripts/docs-live-check.mjs && node scripts/ai-label-check.mjs",
     "guard": "node scripts/vision-guard.mjs",
     "bump:check": "node --import ./scripts/test-home.import.mjs --test scripts/bump-check.test.mjs && node scripts/bump-check.mjs",

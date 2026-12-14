@@ -67,12 +67,13 @@ release. Add a tool name to select part of the graph. For example, run
 
 Split by filename. The split is **what survives a refactor**, not what it tests:
 
-| Suffix               | Purpose                                                      | Stryker? | Refactor story                 |
-| -------------------- | ------------------------------------------------------------ | -------- | ------------------------------ |
-| `*.test.ts`          | features, happy paths                                        | no       | stable, hand-edited            |
-| `*.error.test.ts`    | failure paths: `Left`, warnings, budget, abort, unregistered | no       | stable, hand-edited            |
-| `*.property.test.ts` | PBT invariants vs reference model                            | **yes**  | regenerable, broad not precise |
-| `*.mutation.test.ts` | directed tests for stubborn surviving mutants                | **yes**  | throw away, recreate           |
+| Suffix               | Purpose                                                                                                                                                                                 | Stryker? | Refactor story                 |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------------------ |
+| `*.test.ts`          | features, happy paths                                                                                                                                                                   | no       | stable, hand-edited            |
+| `*.error.test.ts`    | failure paths: `Left`, warnings, budget, abort, unregistered                                                                                                                            | no       | stable, hand-edited            |
+| `*.property.test.ts` | PBT invariants vs reference model                                                                                                                                                       | **yes**  | regenerable, broad not precise |
+| `*.mutation.test.ts` | directed tests for stubborn surviving mutants                                                                                                                                           | **yes**  | throw away, recreate           |
+| `*.e2e.test.ts`      | tests that write real files, spawn processes, build sites or start a browser, always in their own temp dir. Every other test does no file or process I/O and gets fakes through options | no       | stable, hand-edited            |
 
 Property tests = quantitative engine. fast-check uses pinned seed (`MANTAQ_SEED` env overrides; default in `@mantaq/pbt`), so runs replay identically. Shared generators + `runProperty` live in `@mantaq/pbt` (`anyName`, `anyDuration`, `anyActorSnapshot`, ...).
 

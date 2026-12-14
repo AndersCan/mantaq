@@ -134,6 +134,12 @@ export default defineConfig({
         },
       },
       {
+        files: ["**/*.test.ts", "**/*.test.mjs"],
+        rules: {
+          "mantaq/no-test-io": "error",
+        },
+      },
+      {
         files: ["**/*.test.ts"],
         rules: {
           "eslint/max-lines-per-function": "off",
