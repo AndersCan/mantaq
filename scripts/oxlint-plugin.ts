@@ -34,24 +34,71 @@ const OS_IO_NAMES = new Set(["tmpdir", "homedir"]);
 
 const E2E_SUFFIX = ".e2e.test.";
 
-function importedName(specifier) {
+interface ReportEntry {
+  node: unknown;
+  messageId: string;
+}
+
+interface RuleContext {
+  readonly filename?: string;
+  getFilename(): string;
+  report(entry: ReportEntry): void;
+}
+
+interface NodeLike {
+  type: string;
+}
+
+interface NameNode {
+  type: string;
+  name?: string;
+  value?: string;
+}
+
+interface MemberNode {
+  type: string;
+  object: NameNode;
+  property: NameNode;
+  computed: boolean;
+}
+
+interface ImportSpecifierNode {
+  type: string;
+  importKind?: string;
+  imported?: { name?: string; value?: string };
+  local?: { name: string };
+}
+
+interface ImportNode {
+  type: string;
+  importKind?: string;
+  source: { value: string };
+  specifiers: ImportSpecifierNode[];
+}
+
+interface ImportExpressionNode {
+  type: string;
+  source: { type: string; value?: string };
+}
+
+interface TryNode {
+  type: string;
+  handler?: unknown;
+}
+
+interface MemberNameOptions {
+  computed: boolean;
+}
+
+function importedName(specifier: ImportSpecifierNode) {
   return specifier.imported?.name ?? specifier.imported?.value;
 }
 
-function baseName(filename) {
+function baseName(filename: string) {
   return filename.split(/[\\/]/).pop() ?? filename;
 }
 
-/**
- * @typedef {object} MemberNameOptions
- * @property {boolean} computed
- */
-
-/**
- * @param {{ type: string, name?: string, value?: unknown }} property
- * @param {MemberNameOptions} options
- */
-function memberName(property, options) {
+function memberName(property: NameNode, options: MemberNameOptions): string | undefined {
   const isPlainName = !options.computed && property.type === "Identifier";
   if (isPlainName) {
     return property.name;
@@ -64,7 +111,7 @@ function memberName(property, options) {
   return undefined;
 }
 
-function bannedNamesFor(source) {
+function bannedNamesFor(source: string): Set<string> {
   if (FS_MODULES.has(source)) {
     return FS_IO_NAMES;
   }
@@ -86,9 +133,9 @@ export default {
           tryCatch: TRY_CATCH_MESSAGE,
         },
       },
-      create(context) {
+      create(context: RuleContext) {
         return {
-          TryStatement(node) {
+          TryStatement(node: TryNode) {
             if (node.handler) {
               context.report({ node, messageId: "tryCatch" });
             }
@@ -106,9 +153,9 @@ export default {
           throwStatement: THROW_MESSAGE,
         },
       },
-      create(context) {
+      create(context: RuleContext) {
         return {
-          ThrowStatement(node) {
+          ThrowStatement(node: NodeLike) {
             context.report({ node, messageId: "throwStatement" });
           },
         };
@@ -124,9 +171,9 @@ export default {
           consoleMethod: NO_CONSOLE_MESSAGE,
         },
       },
-      create(context) {
+      create(context: RuleContext) {
         return {
-          MemberExpression(node) {
+          MemberExpression(node: MemberNode) {
             if (
               node.object.type === "Identifier" &&
               node.object.name === "console" &&
@@ -149,15 +196,15 @@ export default {
           testIo: NO_TEST_IO_MESSAGE,
         },
       },
-      create(context) {
+      create(context: RuleContext) {
         const filename = context.filename ?? context.getFilename();
         if (baseName(filename).includes(E2E_SUFFIX)) {
           return {};
         }
         // local name -> banned names, for default/namespace imports of fs and os
-        const moduleLocals = new Map();
+        const moduleLocals = new Map<string, Set<string>>();
         return {
-          ImportDeclaration(node) {
+          ImportDeclaration(node: ImportNode) {
             if (node.importKind === "type") {
               return;
             }
@@ -172,7 +219,7 @@ export default {
                 continue;
               }
               if (specifier.type === "ImportSpecifier") {
-                if (banned.has(importedName(specifier))) {
+                if (banned.has(importedName(specifier) ?? "")) {
                   context.report({ node: specifier, messageId: "testIo" });
                 }
               } else if (banned.size > 0 && specifier.local) {
@@ -180,19 +227,19 @@ export default {
               }
             }
           },
-          MemberExpression(node) {
+          MemberExpression(node: MemberNode) {
             if (node.object.type !== "Identifier") {
               return;
             }
-            const banned = moduleLocals.get(node.object.name);
+            const banned = moduleLocals.get(node.object.name ?? "");
             const propertyName = memberName(node.property, { computed: node.computed });
-            if (banned?.has(propertyName)) {
+            if (banned?.has(propertyName ?? "")) {
               context.report({ node, messageId: "testIo" });
             }
           },
-          ImportExpression(node) {
+          ImportExpression(node: ImportExpressionNode) {
             const source = node.source;
-            if (source.type === "Literal" && PROCESS_MODULES.has(source.value)) {
+            if (source.type === "Literal" && PROCESS_MODULES.has(source.value ?? "")) {
               context.report({ node, messageId: "testIo" });
             }
           },

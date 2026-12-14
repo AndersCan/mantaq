@@ -1,28 +1,44 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import plugin from "./oxlint-plugin.mjs";
+import plugin from "./oxlint-plugin.ts";
 
 const rule = plugin.rules["no-test-io"];
 
-/**
- * @typedef {object} DeclarationOptions
- * @property {string} source
- * @property {object[]} specifiers
- */
+interface NodeLike {
+  type: string;
+}
 
-/**
- * @typedef {object} RunOptions
- * @property {string} filename
- * @property {object[]} nodes
- */
+interface DeclarationOptions {
+  source: string;
+  specifiers: object[];
+}
 
-/** @param {string} name */
-function specifier(name) {
+interface MemberOptions {
+  object: string;
+  property: string;
+}
+
+interface RunOptions {
+  filename: string;
+  nodes: NodeLike[];
+}
+
+interface Report {
+  node: unknown;
+  messageId: string;
+}
+
+type Handler = { bivarianceHack(node: NodeLike): void }["bivarianceHack"];
+
+interface Visitor {
+  [nodeType: string]: Handler | undefined;
+}
+
+function specifier(name: string) {
   return { type: "ImportSpecifier", imported: { type: "Identifier", name } };
 }
 
-/** @param {DeclarationOptions} options */
-function declaration(options) {
+function declaration(options: DeclarationOptions) {
   return {
     type: "ImportDeclaration",
     source: { type: "Literal", value: options.source },
@@ -30,24 +46,15 @@ function declaration(options) {
   };
 }
 
-/** @param {string} name */
-function namespaceSpecifier(name) {
+function namespaceSpecifier(name: string) {
   return { type: "ImportNamespaceSpecifier", local: { type: "Identifier", name } };
 }
 
-/** @param {string} name */
-function defaultSpecifier(name) {
+function defaultSpecifier(name: string) {
   return { type: "ImportDefaultSpecifier", local: { type: "Identifier", name } };
 }
 
-/**
- * @typedef {object} MemberOptions
- * @property {string} object
- * @property {string} property
- */
-
-/** @param {MemberOptions} options */
-function member(options) {
+function member(options: MemberOptions) {
   return {
     type: "MemberExpression",
     object: { type: "Identifier", name: options.object },
@@ -56,17 +63,18 @@ function member(options) {
   };
 }
 
-/** @param {string} source */
-function dynamicImport(source) {
+function dynamicImport(source: string) {
   return { type: "ImportExpression", source: { type: "Literal", value: source } };
 }
 
-/** @param {RunOptions} options */
-function run(options) {
-  const reports = [];
-  const visitor = rule.create({
+function run(options: RunOptions) {
+  const reports: Report[] = [];
+  const visitor: Visitor = rule.create({
     filename: options.filename,
-    report: (entry) => reports.push(entry),
+    getFilename: () => options.filename,
+    report: (entry) => {
+      reports.push(entry);
+    },
   });
   for (const node of options.nodes) {
     visitor[node.type]?.(node);
@@ -74,13 +82,13 @@ function run(options) {
   return reports;
 }
 
-test("flags any import from child_process at the declaration", () => {
+void test("flags any import from child_process at the declaration", () => {
   const node = declaration({ source: "node:child_process", specifiers: [specifier("spawn")] });
   const reports = run({ filename: "packages/x/src/x.test.ts", nodes: [node] });
   assert.deepEqual(reports, [{ node, messageId: "testIo" }]);
 });
 
-test("flags a namespace import from child_process", () => {
+void test("flags a namespace import from child_process", () => {
   const node = declaration({
     source: "child_process",
     specifiers: [{ type: "ImportNamespaceSpecifier", local: { name: "cp" } }],
@@ -88,7 +96,7 @@ test("flags a namespace import from child_process", () => {
   assert.equal(run({ filename: "scripts/x.test.mjs", nodes: [node] }).length, 1);
 });
 
-test("flags mkdtempSync from node:fs on the specifier", () => {
+void test("flags mkdtempSync from node:fs on the specifier", () => {
   const bad = specifier("mkdtempSync");
   const reports = run({
     filename: "packages/x/src/x.test.ts",
@@ -97,7 +105,7 @@ test("flags mkdtempSync from node:fs on the specifier", () => {
   assert.deepEqual(reports, [{ node: bad, messageId: "testIo" }]);
 });
 
-test("flags writeFile from fs/promises", () => {
+void test("flags writeFile from fs/promises", () => {
   const bad = specifier("writeFile");
   const reports = run({
     filename: "scripts/x.test.mjs",
@@ -106,7 +114,7 @@ test("flags writeFile from fs/promises", () => {
   assert.deepEqual(reports, [{ node: bad, messageId: "testIo" }]);
 });
 
-test("does not flag readFileSync from node:fs", () => {
+void test("does not flag readFileSync from node:fs", () => {
   const reports = run({
     filename: "packages/x/src/x.test.ts",
     nodes: [declaration({ source: "node:fs", specifiers: [specifier("readFileSync")] })],
@@ -114,7 +122,7 @@ test("does not flag readFileSync from node:fs", () => {
   assert.deepEqual(reports, []);
 });
 
-test("flags tmpdir from node:os on the specifier", () => {
+void test("flags tmpdir from node:os on the specifier", () => {
   const bad = specifier("tmpdir");
   const reports = run({
     filename: "packages/x/src/x.test.ts",
@@ -123,7 +131,7 @@ test("flags tmpdir from node:os on the specifier", () => {
   assert.deepEqual(reports, [{ node: bad, messageId: "testIo" }]);
 });
 
-test("flags homedir from bare os", () => {
+void test("flags homedir from bare os", () => {
   const bad = specifier("homedir");
   const reports = run({
     filename: "scripts/x.test.mjs",
@@ -132,7 +140,7 @@ test("flags homedir from bare os", () => {
   assert.deepEqual(reports, [{ node: bad, messageId: "testIo" }]);
 });
 
-test("does not flag unrelated modules", () => {
+void test("does not flag unrelated modules", () => {
   const reports = run({
     filename: "scripts/x.test.mjs",
     nodes: [declaration({ source: "node:path", specifiers: [specifier("join")] })],
@@ -140,7 +148,7 @@ test("does not flag unrelated modules", () => {
   assert.deepEqual(reports, []);
 });
 
-test("exempts e2e test files", () => {
+void test("exempts e2e test files", () => {
   const nodes = [
     declaration({ source: "node:child_process", specifiers: [specifier("spawn")] }),
     declaration({ source: "node:fs", specifiers: [specifier("writeFileSync")] }),
@@ -150,13 +158,13 @@ test("exempts e2e test files", () => {
   assert.deepEqual(run({ filename: "scripts/x.e2e.test.mjs", nodes }), []);
 });
 
-test("exempts only files whose basename is e2e, not folders", () => {
+void test("exempts only files whose basename is e2e, not folders", () => {
   const node = declaration({ source: "node:fs", specifiers: [specifier("writeFileSync")] });
   assert.equal(run({ filename: "packages/x.e2e.test.y/x.test.ts", nodes: [node] }).length, 1);
   assert.deepEqual(run({ filename: "packages/x/x.e2e.test.ts", nodes: [node] }), []);
 });
 
-test("does not flag type-only imports", () => {
+void test("does not flag type-only imports", () => {
   const nodes = [
     {
       ...declaration({ source: "node:child_process", specifiers: [specifier("ChildProcess")] }),
@@ -172,7 +180,7 @@ test("does not flag type-only imports", () => {
   assert.deepEqual(run({ filename: "packages/x/src/x.test.ts", nodes }), []);
 });
 
-test("flags a member call on a namespace import of fs", () => {
+void test("flags a member call on a namespace import of fs", () => {
   const nodes = [
     declaration({ source: "node:fs", specifiers: [namespaceSpecifier("fs")] }),
     member({ object: "fs", property: "writeFileSync" }),
@@ -182,7 +190,7 @@ test("flags a member call on a namespace import of fs", () => {
   assert.deepEqual(reports, [{ node: nodes[1], messageId: "testIo" }]);
 });
 
-test("flags a member call on a default import of fs", () => {
+void test("flags a member call on a default import of fs", () => {
   const nodes = [
     declaration({ source: "node:fs", specifiers: [defaultSpecifier("fsp")] }),
     member({ object: "fsp", property: "rmSync" }),
@@ -191,12 +199,12 @@ test("flags a member call on a default import of fs", () => {
   assert.deepEqual(reports, [{ node: nodes[1], messageId: "testIo" }]);
 });
 
-test("does not flag a member call on an identifier not bound to fs or os", () => {
+void test("does not flag a member call on an identifier not bound to fs or os", () => {
   const nodes = [member({ object: "fs", property: "writeFileSync" })];
   assert.deepEqual(run({ filename: "scripts/x.test.mjs", nodes }), []);
 });
 
-test("flags dynamic import of child_process", () => {
+void test("flags dynamic import of child_process", () => {
   const nodes = [dynamicImport("node:child_process"), dynamicImport("child_process")];
   const reports = run({ filename: "packages/x/src/x.test.ts", nodes });
   assert.deepEqual(reports, [
@@ -205,7 +213,7 @@ test("flags dynamic import of child_process", () => {
   ]);
 });
 
-test("flags rmSync from node:fs on the specifier", () => {
+void test("flags rmSync from node:fs on the specifier", () => {
   const bad = specifier("rmSync");
   const reports = run({
     filename: "packages/x/src/x.test.ts",
