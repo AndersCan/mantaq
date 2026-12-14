@@ -395,3 +395,88 @@ describe("ActorMap autoReap directed mutation tests", () => {
     expect(stats.disposeCalls()).toBe(1);
   });
 });
+
+describe("ActorMap listener directed mutation tests", () => {
+  function tinyChild(done = false) {
+    let disposed = 0;
+    return {
+      snapshot: () => ({ path: ["off"], context: {}, regions: {}, done }),
+      on: () => () => {},
+      send() {},
+      dispose() {
+        disposed += 1;
+      },
+      disposed: () => disposed,
+    };
+  }
+
+  test("a spawn listener hears each new key until it unsubscribes", () => {
+    const made: string[] = [];
+    const map = createActorMap((id) => {
+      made.push(id);
+      return tinyChild();
+    });
+    const heard: string[] = [];
+    const off = map.on("spawn", { fn: (key) => heard.push(key) });
+    map.spawn("a");
+    off();
+    map.spawn("b");
+    expect(heard).toEqual(["a"]);
+    expect(made).toEqual(["a", "b"]);
+  });
+
+  test("listeners hear a change in add order, and one that throws does not stop the rest", () => {
+    const map = createActorMap(() => tinyChild());
+    const order: string[] = [];
+    map.on("spawn", { fn: () => order.push("first") });
+    // malformed JSON raises inside the listener, as a buggy listener would
+    map.on("spawn", { fn: () => JSON.parse("{") });
+    map.on("spawn", { fn: () => order.push("third") });
+    map.spawn("a");
+    expect(order).toEqual(["first", "third"]);
+    expect(map.has("a")).toBe(true);
+  });
+
+  test("dispose tells remove listeners about each child, then forgets them", () => {
+    const map = createActorMap(() => tinyChild());
+    const removed: string[] = [];
+    const spawned: string[] = [];
+    map.on("remove", { fn: (key) => removed.push(key) });
+    map.on("spawn", { fn: (key) => spawned.push(key) });
+    map.spawn("a");
+    map.spawn("b");
+    map.dispose();
+    expect(removed).toEqual(["a", "b"]);
+    map.spawn("c");
+    expect(spawned).toEqual(["a", "b"]);
+    expect(removed).toEqual(["a", "b"]);
+    expect(map.keys()).toEqual(["c"]);
+  });
+
+  test("killing a key disposes its child once the remove listeners have heard it", () => {
+    const children: ReturnType<typeof tinyChild>[] = [];
+    const map = createActorMap(() => {
+      const child = tinyChild();
+      children.push(child);
+      return child;
+    });
+    let heardWhileAlive = -1;
+    map.on("remove", {
+      fn: () => {
+        heardWhileAlive = children[0]?.disposed() ?? -1;
+      },
+    });
+    map.spawn("a");
+    map.kill("a");
+    expect(heardWhileAlive).toBe(0);
+    expect(children[0]?.disposed()).toBe(1);
+  });
+
+  test("a missing key is not reported as removed", () => {
+    const map = createActorMap(() => tinyChild());
+    const removed: string[] = [];
+    map.on("remove", { fn: (key) => removed.push(key) });
+    map.kill("ghost");
+    expect(removed).toEqual([]);
+  });
+});

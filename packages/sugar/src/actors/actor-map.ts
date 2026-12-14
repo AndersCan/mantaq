@@ -93,7 +93,7 @@ function changeListeners() {
     }
   }
   function tell(change: Change): void {
-    for (const listener of [...listeners[change.name]]) {
+    for (const listener of Array.from(listeners[change.name])) {
       try {
         listener.fn(change.key);
       } catch (error: unknown) {
