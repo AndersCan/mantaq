@@ -190,13 +190,13 @@ function readState(reader: Reader, record: JsonObject): VizActorState | undefine
 function readRegions(reader: Reader, at: Field): Record<string, string> {
   const regionsValue = at.record[at.key];
   const regionsPath = `${at.path}.${at.key}`;
+  const entries: Array<[string, string]> = [];
   if (!isRecord(regionsValue)) {
     report(reader, { path: regionsPath, message: "expected object" });
-    return {};
-  }
-  const entries: Array<[string, string]> = [];
-  for (const key of Object.keys(regionsValue)) {
-    entries.push([key, readString(reader, { record: regionsValue, key, path: regionsPath })]);
+  } else {
+    for (const key of Object.keys(regionsValue)) {
+      entries.push([key, readString(reader, { record: regionsValue, key, path: regionsPath })]);
+    }
   }
   return Object.fromEntries(entries);
 }
