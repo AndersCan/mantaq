@@ -8,7 +8,7 @@
     "guard": "node scripts/vision-guard.mjs",
     "bump:check": "node --test scripts/bump-check.test.mjs && node scripts/bump-check.mjs",
     "peer:check": "node --test scripts/core-peer.test.mjs",
-    "workflows:check": "node --test scripts/workflows.test.mjs",
+    "workflows:check": "node --test scripts/workflows.e2e.test.mjs",
     "smoke:pack": "node scripts/pack-smoke.mjs",
     "docs:check": "node scripts/docs-check.mjs && node --test scripts/skill-frontmatter.test.mjs scripts/lib/docs-extract.test.mjs && node scripts/skill-check.mjs",
     "knip": "knip",
