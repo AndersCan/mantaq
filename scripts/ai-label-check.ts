@@ -1,5 +1,7 @@
-// Run after the docs build, from the repo root: node scripts/ai-label-check.mjs
-// Every built docs page: 🤖 before the h1 and on its own sidebar link iff its source is not `author: human`.
+/**
+ * Run after the docs build, from the repo root: node scripts/ai-label-check.ts
+ * Every built docs page: 🤖 before the h1 and on its own sidebar link iff its source is not `author: human`.
+ */
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
@@ -8,10 +10,11 @@ const dist = "apps/docs/dist";
 const failures = [];
 let checked = 0;
 
-const walk = (dir) =>
-  readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+function walk(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? walk(join(dir, e.name)) : /\.mdx?$/.test(e.name) ? [join(dir, e.name)] : [],
   );
+}
 
 for (const file of walk(docs)) {
   const src = readFileSync(file, "utf8");

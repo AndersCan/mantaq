@@ -8,17 +8,17 @@
  *
  * Run with `vp run bump:check`. Wired into the root `ready` script.
  */
-import { findMajorBumps, findUnknownNames } from "./lib/bump-files.mjs";
+import { findMajorBumps, findUnknownNames } from "./lib/bump-files.ts";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "..");
 
-function workspaceGroups() {
+function workspaceGroups(): string[] {
   const yaml = readFileSync(join(ROOT, "pnpm-workspace.yaml"), "utf8");
   const section = /^packages:\s*\n((?:[ \t]+-.*\n?)+)/m.exec(yaml);
   if (section === null) throw new Error("pnpm-workspace.yaml: no packages list found");
-  const groups = [];
+  const groups: string[] = [];
   for (const line of section[1].split("\n")) {
     if (line.trim() === "") continue;
     const glob = line
@@ -33,15 +33,19 @@ function workspaceGroups() {
   return groups;
 }
 
-function workspaceNames() {
-  const names = new Set();
+interface PackageJson {
+  name?: unknown;
+}
+
+function workspaceNames(): Set<string> {
+  const names = new Set<string>();
   for (const group of workspaceGroups()) {
     const dir = join(ROOT, group);
     if (!existsSync(dir)) continue;
     for (const entry of readdirSync(dir)) {
       const file = join(dir, entry, "package.json");
       if (!existsSync(file)) continue;
-      const pkg = JSON.parse(readFileSync(file, "utf8"));
+      const pkg: PackageJson = JSON.parse(readFileSync(file, "utf8"));
       if (typeof pkg.name === "string") names.add(pkg.name);
     }
   }
@@ -50,7 +54,7 @@ function workspaceNames() {
 
 const known = workspaceNames();
 const bumpDir = join(ROOT, ".bumpy");
-const failures = [];
+const failures: string[] = [];
 for (const file of readdirSync(bumpDir)) {
   if (!file.endsWith(".md") || file === "README.md") continue;
   const source = readFileSync(join(bumpDir, file), "utf8");
