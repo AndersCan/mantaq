@@ -29,7 +29,7 @@
       "ignoreDependencies": ["@mantaq/core"]
     },
     "packages/inspect": {
-      "entry": ["src/fixtures/**/*.ts"],
+      "entry": ["src/fixtures/**/*.ts", "src/fixtures/**/*.mjs"],
       "ignoreDependencies": ["vitest"]
     }
   }

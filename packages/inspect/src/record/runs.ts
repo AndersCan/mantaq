@@ -107,9 +107,22 @@ function isRecorded(value: unknown): value is RecordedRun {
   );
 }
 
-function readFile(file: string): { runs: RecordedRuns; warnings: string[] } {
+/** The disk reads `readRuns` makes; tests pass a fake. */
+export interface RunsIo {
+  /** File names in `path`; throws when the folder does not exist. */
+  readdir(path: string): string[];
+  /** The text of the file at `path`; throws when it cannot be read. */
+  readFile(path: string): string;
+}
+
+const unsafeRunsIo: RunsIo = {
+  readdir: (path) => readdirSync(path),
+  readFile: (path) => readFileSync(path, "utf8"),
+};
+
+function readFile(file: string, io: RunsIo): { runs: RecordedRuns; warnings: string[] } {
   const name = basename(file);
-  const text = Either.from(() => JSON.parse(readFileSync(file, "utf8")));
+  const text = Either.from(() => JSON.parse(io.readFile(file)));
   if (Either.isLeft(text) || !isRecord(text[1])) {
     return { runs: {}, warnings: [`${RUNS_DIR}/${name}: not a JSON object, ignored`] };
   }
@@ -132,13 +145,16 @@ function readFile(file: string): { runs: RecordedRuns; warnings: string[] } {
  * next to them, merged by machine id in file-name order, and a warning for
  * each file or run that could not be read.
  */
-export function readRuns(dir: string): { runs: RecordedRuns; warnings: string[] } {
-  const listing = Either.from(() => readdirSync(join(dir, RUNS_DIR)).sort());
+export function readRuns(
+  dir: string,
+  io: RunsIo = unsafeRunsIo,
+): { runs: RecordedRuns; warnings: string[] } {
+  const listing = Either.from(() => io.readdir(join(dir, RUNS_DIR)).sort());
   if (Either.isLeft(listing)) return { runs: {}, warnings: [] };
   const merged: RecordedRuns = {};
   const warnings: string[] = [];
   for (const name of listing[1].filter((each) => each.endsWith(".json"))) {
-    const read = readFile(join(dir, RUNS_DIR, name));
+    const read = readFile(join(dir, RUNS_DIR, name), io);
     warnings.push(...read.warnings);
     for (const [id, runs] of Object.entries(read.runs)) {
       merged[id] = [...(merged[id] ?? []), ...runs];

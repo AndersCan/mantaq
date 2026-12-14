@@ -64,6 +64,11 @@ export interface OpenVizOptions {
   viewport?: { width: number; height: number };
   /** Folder that holds the harness's temp directory. Default `os.tmpdir()`. */
   tempRoot?: string;
+  /**
+   * Makes the temp directory at the given prefix and returns its path. Default
+   * `fs.mkdtempSync`; tests pass a fake so nothing is written to disk.
+   */
+  makeTempDir?: (prefix: string) => string;
 }
 
 const PANEL = '[data-tab-panel="step"]';
@@ -297,9 +302,13 @@ function makeSend(
   };
 }
 
-function makeTempDir(root: string): Either<string, string> {
+interface MakeTempDirOptions {
+  make: (prefix: string) => string;
+}
+
+function makeTempDir(root: string, options: MakeTempDirOptions): Either<string, string> {
   try {
-    return Either.right(mkdtempSync(join(root, "mantaq-harness-")));
+    return Either.right(options.make(join(root, "mantaq-harness-")));
   } catch (error: unknown) {
     return Either.left(`could not make a temp folder in ${root}: ${firstLine(error)}`);
   }
@@ -391,7 +400,7 @@ function describe(
 
 export async function openViz(options: OpenVizOptions): Promise<Either<string, VizHarness>> {
   const root = options.tempRoot ?? tmpdir();
-  const made = makeTempDir(root);
+  const made = makeTempDir(root, { make: options.makeTempDir ?? mkdtempSync });
   if (Either.isLeft(made)) return made;
   const dir = made[1];
   const opened: { browser?: Browser; server?: Server } = {};
