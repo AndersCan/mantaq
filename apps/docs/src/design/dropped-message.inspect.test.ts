@@ -34,8 +34,8 @@ test("A dish cooked while the waiter is on a break is lost", () => {
     driver.step({ kind: "event", event, payload: {}, ...(actor === undefined ? {} : { actor }) });
   const taken = step("DISH_COOKED");
   expect(taken.after[0]?.message).toEqual({ sender: "", dropped: null });
-  expect(step("DISH_SERVED", { region: "waiter" }).last.to).toBe("waiter.serving");
-  expect(step("BREAK_STARTED", { region: "waiter" }).last.to).toBe("waiter.onBreak");
+  expect(step("DISH_SERVED", { region: "waiter" }).last?.to).toBe("waiter.serving");
+  expect(step("BREAK_STARTED", { region: "waiter" }).last?.to).toBe("waiter.onBreak");
   const live = step("DISH_COOKED");
   const dropped = live.after.filter((entry) => entry.message?.dropped === "noHandler");
   expect(dropped).toHaveLength(1);
