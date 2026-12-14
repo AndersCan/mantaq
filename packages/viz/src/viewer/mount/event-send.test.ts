@@ -14,7 +14,7 @@ const shop = machineOf({
   ],
 });
 
-const checkout: VizStep = { kind: "event", event: "checkout" };
+const checkout: VizStep = { kind: "event", event: "checkout", payload: null };
 
 describe("stepSender", () => {
   test("a watched driver takes no step from the page, and the view does not redraw", () => {

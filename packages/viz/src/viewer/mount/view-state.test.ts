@@ -30,17 +30,34 @@ describe("dropGonePick", () => {
   test("in a watch, a followed child the app removed is dropped and the Step tab says it is gone", () => {
     const view = followingRemovedLint(true);
     dropGonePick(view);
-    expect(view.picked).toBeNull();
-    expect(view.gone?.key).toBe("lint");
-    expect(view.gone?.text).toBe(
-      "lint, which you followed, is gone; it was last in running.",
-    );
+    expect({ picked: Boolean(view.picked), gone: view.gone }).toEqual({
+      picked: false,
+      gone: {
+        map: "jobs",
+        key: "lint",
+        text: "lint, which you followed, is gone; it was last in running.",
+      },
+    });
   });
 
   test("with no watch, a followed child the app removed is dropped and the Step tab says nothing", () => {
     const view = followingRemovedLint(false);
     dropGonePick(view);
-    expect(view.picked).toBeNull();
-    expect(view.gone).toBeUndefined();
+    expect({ picked: Boolean(view.picked), gone: view.gone }).toEqual({
+      picked: false,
+      gone: undefined,
+    });
+  });
+});
+
+describe("initialView watched flag", () => {
+  test("a view is watched only when its driver is a watched driver", () => {
+    const { driver } = walkDriver(shop, { guarded: new Set() });
+    const watching = { ...driver, watched: () => [] };
+    expect({
+      plain: initialView({ driver }, { events: [] }).watched,
+      watched: initialView({ driver: watching }, { events: [] }).watched,
+      none: initialView({}, { events: [] }).watched,
+    }).toEqual({ plain: false, watched: true, none: false });
   });
 });
