@@ -7,6 +7,6 @@ export default defineConfig({
     include: ["src/**/*.test.ts", "../examples/*.test.ts"],
     exclude: ["src/showcase/**"],
     cache: false,
-    globalSetup: [fileURLToPath(new URL("../../scripts/test-home.setup.mjs", import.meta.url))],
+    globalSetup: [fileURLToPath(new URL("../../scripts/test-home.setup.ts", import.meta.url))],
   },
 });

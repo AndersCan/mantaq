@@ -8,7 +8,7 @@
     "start": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "test": "tsc -p tsconfig.json && tsc -p tsconfig.examples.json && NODE_OPTIONS=\"--import ../../scripts/test-home.import.mjs\" vp test run --passWithNoTests --exclude \"**/*.spec.ts\" && NODE_OPTIONS=\"--import ../../scripts/test-home.import.mjs\" playwright test",
+    "test": "tsc -p tsconfig.json && tsc -p tsconfig.examples.json && NODE_OPTIONS=\"--import ../../scripts/test-home.import.ts\" vp test run --passWithNoTests --exclude \"**/*.spec.ts\" && NODE_OPTIONS=\"--import ../../scripts/test-home.import.ts\" playwright test",
     "astro": "astro"
   },
   "dependencies": {

@@ -1,10 +1,10 @@
-import { processEnv } from "./lib/env.mjs";
-import { isolateTestHome } from "./lib/test-home.mjs";
+import { processEnv } from "./lib/env.ts";
+import { isolateTestHome } from "./lib/test-home.ts";
 
 /**
  * Vitest globalSetup: isolates the environment before workers start. The
  * returned function is vitest's teardown.
  */
-export function setup() {
+export function setup(): () => void {
   return isolateTestHome(processEnv);
 }
