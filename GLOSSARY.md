@@ -46,6 +46,7 @@ carry data alongside "where it is". Everything below describes that model.
 | **Active state configuration** | The full picture of where the machine is, including nested and parallel states. | `actor.snapshot()`. The live state tree. |
 | **Compound state** | A state that contains other states. A machine inside a machine. | A child `Actor` attached to a parent. |
 | **Group** | A name for some states of one machine, so a diagram can draw them as one node. Only the drawing changes: the machine still has one walk. | `@group payment` in the JSDoc of a state declaration. The viewer folds the group into one node, and `enter` on it draws its states. |
+| **Watch** | A read-only view of actors that are already running: where each one is now, and each step it takes. You look; you cannot send. | `watch({ viz, machines })` in `@mantaq/watch` turns running actors into messages; `mountWatch` in `@mantaq/viz/watch` shows them. |
 | **Orthogonal regions** | Parallel parts of a machine, all running at the same time. | Peer child actors in `regions`. They are always active, not tied to a parent state. |
 | **History state** | A mark that remembers the last active substate, so a return picks up where the machine left off. | Not supported. |
 | **Choice** | A branch point decided by conditions at the moment the event arrives. | Branching in a handler (`if` on the current state or data). |
