@@ -34,7 +34,7 @@ import {
   read,
   snippetChains,
   walkFiles,
-} from "./lib/docs-extract.mjs";
+} from "./lib/docs-extract.ts";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const DOCS_DIR = join(ROOT, "apps/docs/src/content/docs");
@@ -61,12 +61,12 @@ const PACKAGE_INDEX = new Map([
 
 let failures = 0;
 
-function fail(message) {
+function fail(message: string) {
   failures++;
   console.error(`  ✗ ${message}`);
 }
 
-function pass(message) {
+function pass(message: string) {
   console.log(`  ✓ ${message}`);
 }
 
@@ -80,8 +80,8 @@ const registry = new Set(BUILTIN_ALLOW);
 for (const entityId of extractIds(read(EXAMPLE_TEST))) registry.add(entityId);
 for (const entityId of extractIds(read(EXAMPLE_MDX))) registry.add(entityId);
 
-function extractRegionKeys(source) {
-  const keys = new Set();
+function extractRegionKeys(source: string) {
+  const keys = new Set<string>();
   for (const match of source.matchAll(/regions\s*:\s*\{([^}]*)\}/g)) {
     for (const arg of match[1].matchAll(/(\w+)\s*:/g)) keys.add(arg[1]);
   }
@@ -185,8 +185,13 @@ for (const [module, owner] of [
   symlinkSync(target, join(SNIPPET_DIR, "node_modules", module), "dir");
 }
 
+interface SnippetOrigin {
+  doc: string;
+  segments: { start: number; blockLine: number }[];
+}
+
 /** Each generated file: the doc it came from, and where each of its blocks starts. */
-const snippetOrigin = new Map();
+const snippetOrigin = new Map<string, SnippetOrigin>();
 let skipped = 0;
 for (const readme of readmes) {
   const slug = relative(ROOT, readme).replace(/[^\w]+/g, "_");
@@ -210,7 +215,7 @@ for (const readme of readmes) {
   }
 }
 /** A docs page block's import specifier: `./checkout` and `../checkout` are apps/docs/src/content/docs/checkout.ts. */
-function resolve(from) {
+function resolve(from: string) {
   return /^\.\.?\/checkout$/.test(from) ? "./checkout.ts" : from;
 }
 
@@ -257,17 +262,15 @@ const snippetTsc = spawnSync(
   ["-p", SNIPPET_DIR, "--pretty", "false"],
   { encoding: "utf8" },
 );
-/**
- * @typedef {object} DocPositionOptions
- * @property {number} line the line in the generated file
- * @property {string} col the column
- */
+interface DocPositionOptions {
+  line: number;
+  col: string;
+}
 
 /**
  * `doc:line:col` for a line of a generated file; an import line of a chain names the chain's first block.
- * @param {DocPositionOptions} position
  */
-function docPosition(file, position) {
+function docPosition(file: string, position: DocPositionOptions) {
   const origin = snippetOrigin.get(file);
   if (!origin) return `${file}(${position.line},${position.col})`;
   const segment =

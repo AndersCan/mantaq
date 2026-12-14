@@ -1,26 +1,26 @@
-import { extractTsBlocks, joinChain, nodeOnlyName, snippetChains } from "./docs-extract.mjs";
+import { extractTsBlocks, joinChain, nodeOnlyName, snippetChains } from "./docs-extract.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-test("a double-quoted node: import is reported with its quotes", () => {
+void test("a double-quoted node: import is reported with its quotes", () => {
   assert.equal(nodeOnlyName('import { join } from "node:path";'), '"node:path"');
 });
 
-test("a single-quoted node: import is reported with its quotes", () => {
+void test("a single-quoted node: import is reported with its quotes", () => {
   assert.equal(nodeOnlyName("import { join } from 'node:path';"), "'node:path'");
 });
 
-test("a bare built-in import is reported", () => {
+void test("a bare built-in import is reported", () => {
   assert.equal(nodeOnlyName('import { join } from "path";'), '"path"');
   assert.equal(nodeOnlyName("import { readFileSync } from 'fs';"), "'fs'");
 });
 
-test("a bare package import is not reported", () => {
+void test("a bare package import is not reported", () => {
   assert.equal(nodeOnlyName('import { cfg } from "@mantaq/core";'), undefined);
   assert.equal(nodeOnlyName("import { describe } from 'vitest';"), undefined);
 });
 
-test("an MDX skip marker flags the next block skip; a separate marker flags it separate", () => {
+void test("an MDX skip marker flags the next block skip; a separate marker flags it separate", () => {
   const source = [
     "{/* docs-check: skip */}",
     "",
@@ -41,7 +41,7 @@ test("an MDX skip marker flags the next block skip; a separate marker flags it s
   );
 });
 
-test("chains drop skipped blocks and start anew at a separate block", () => {
+void test("chains drop skipped blocks and start anew at a separate block", () => {
   const blocks = [
     { line: 1, code: "a", skip: false, separate: false },
     { line: 5, code: "b", skip: true, separate: false },
@@ -54,7 +54,7 @@ test("chains drop skipped blocks and start anew at a separate block", () => {
   );
 });
 
-test("a joined chain merges its imports and keeps each block's lines in place", () => {
+void test("a joined chain merges its imports and keeps each block's lines in place", () => {
   const chain = [
     { line: 10, code: 'import { Actor, state } from "@mantaq/core";\nconst a = state("a")();' },
     {
@@ -78,7 +78,7 @@ test("a joined chain merges its imports and keeps each block's lines in place", 
   assert.equal(lines[9], "Actor;");
 });
 
-test("a side-effect import stays in its block and does not swallow the lines after it", () => {
+void test("a side-effect import stays in its block and does not swallow the lines after it", () => {
   const chain = [
     { line: 1, code: 'import "./setup";\nconst a = 1;\nexport { a } from "./other";' },
   ];
