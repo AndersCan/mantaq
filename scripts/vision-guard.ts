@@ -76,12 +76,12 @@ const NONDETERMINISTIC = [
 ];
 
 let failures = 0;
-function fail(message) {
+function fail(message: string) {
   console.error(`guard: ${message}`);
   failures++;
 }
 
-function* walk(dir) {
+function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {
     const path = join(dir, entry);
     const isTestFile = path.endsWith(".test.ts");
@@ -91,8 +91,12 @@ function* walk(dir) {
   }
 }
 
-function lineOf(text, { position }) {
-  return text.slice(0, position).split("\n").length;
+interface LineOfOptions {
+  position: number;
+}
+
+function lineOf(text: string, options: LineOfOptions) {
+  return text.slice(0, options.position).split("\n").length;
 }
 const files = [...walk(CORE_SRC)];
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Perf regression gate for CI: benchmark this checkout against its merge base on the
 # SAME machine. Runs alternate base, PR, base, PR, ... in separate processes (so JIT
-# state never leaks between them) and bench-compare.mjs compares the BEST run of each
+# state never leaks between them) and bench-compare.ts compares the BEST run of each
 # side. Best-of-N discards scheduler/neighbour noise, which only ever slows a run down,
-# so the limit can be tight (25% time, 50% + 256B allocation; see bench-compare.mjs).
+# so the limit can be tight (25% time, 50% + 256B allocation; see bench-compare.ts).
 #
 # BASE_REF may predate packages/bench, so the base gets a copy of this checkout's
 # packages/bench, lockfile and toolchain pins; only its packages/*/src is exercised.
@@ -46,4 +46,4 @@ for round in $(seq "$ROUNDS"); do
   done
 done
 
-node "$ROOT/scripts/bench-compare.mjs" "$RESULTS" "$BASE_REF"
+node "$ROOT/scripts/bench-compare.ts" "$RESULTS" "$BASE_REF"
