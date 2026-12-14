@@ -101,6 +101,7 @@ export default defineConfig({
           "packages/core/src/unit.test.ts",
           "packages/sugar/src/actors/actor-map.test.ts",
           "packages/sugar/src/effects/promise.test.ts",
+          "packages/sugar/src/actors/actor-map.mutation.test.ts",
           "packages/traversal/src/graph.test.ts",
         ],
         rules: {
