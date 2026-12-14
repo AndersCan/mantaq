@@ -1,4 +1,5 @@
 import { defineConfig } from "vite-plus";
+import { fileURLToPath } from "node:url";
 
 // oxlint-disable-next-line oxlinter/named-exports-only -- framework-mandated default export for vite config
 export default defineConfig({
@@ -37,6 +38,7 @@ export default defineConfig({
   },
   fmt: {},
   test: {
+    globalSetup: [fileURLToPath(new URL("../../scripts/test-home.setup.mjs", import.meta.url))],
     testTimeout: 30_000,
     alias: {
       "virtual:mantaq/targets": new URL("src/astro/virtual-targets.stub.ts", import.meta.url)
