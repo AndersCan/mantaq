@@ -15,22 +15,27 @@ test("Four items, three workers", async () => {
   expect(pool.actor.state.name).toBe("workWaiting");
   const working = pool.workers
     .keys()
-    .filter((id) => pool.workers.get(id)?.state.name === "working");
+    .filter((id) => pool.workers.snapshot(id)?.path.at(-1) === "working");
   expect(working).toEqual(["w1", "w2", "w3"]);
 });
 
 test("A worker runs an item for one second on the pool's clock", async () => {
   const clock = VirtualClock();
   const pool = teamInboxMachine.create({ clock });
+  const states: (string | undefined)[] = [];
+  function read(): void {
+    states.push(pool.workers.snapshot("w1")?.path.at(-1));
+  }
   pool.actor.send(pool.events.ITEM_ARRIVED.create({ item: "a" }));
   await pool.actor.settled();
-  expect(pool.workers.get("w1")?.state.name).toBe("working");
+  read();
   clock.advance(999);
   await pool.actor.settled();
-  expect(pool.workers.get("w1")?.state.name).toBe("working");
+  read();
   clock.advance(1);
   await pool.actor.settled();
-  expect(pool.workers.get("w1")?.state.name).toBe("free");
+  read();
+  expect(states).toEqual(["working", "working", "free"]);
 });
 
 test("Disposing the workers mid-run stops the one-second wait", async () => {
@@ -38,7 +43,7 @@ test("Disposing the workers mid-run stops the one-second wait", async () => {
   const pool = teamInboxMachine.create({ clock });
   pool.actor.send(pool.events.ITEM_ARRIVED.create({ item: "a" }));
   await pool.actor.settled();
-  expect(pool.workers.get("w1")?.state.name).toBe("working");
+  expect(pool.workers.snapshot("w1")?.path.at(-1)).toBe("working");
   pool.workers.dispose();
   expect(clock.pendingTimers()).toEqual([]);
   clock.advance(1000);
