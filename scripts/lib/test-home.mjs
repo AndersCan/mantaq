@@ -1,10 +1,12 @@
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
 /**
  * @typedef {{
  *   tmpdir: () => string,
+ *   homedir: () => string,
+ *   platform: () => string,
  *   mkdtemp: (prefix: string) => string,
  *   mkdir: (path: string) => void,
  *   rm: (path: string) => void,
@@ -18,6 +20,8 @@ import { join } from "node:path";
  */
 export const unsafeTestHomeIo = {
   tmpdir,
+  homedir,
+  platform: () => process.platform,
   mkdtemp: (prefix) => mkdtempSync(prefix),
   mkdir: (path) => {
     mkdirSync(path, { recursive: true });
@@ -38,6 +42,11 @@ export const unsafeTestHomeIo = {
 export function isolateTestHome(env, io = unsafeTestHomeIo) {
   if (env.MANTAQ_TEST_HOME) {
     return noop;
+  }
+  if (!env.PLAYWRIGHT_BROWSERS_PATH && io.platform() === "linux") {
+    /* Playwright reads its installed browsers from the cache folder, so keep pointing it at the real one. */
+    const realCache = env.XDG_CACHE_HOME || join(io.homedir(), ".cache");
+    env.PLAYWRIGHT_BROWSERS_PATH = join(realCache, "ms-playwright");
   }
   const root = io.mkdtemp(join(io.tmpdir(), "mantaq-test-home-"));
   for (const folder of ["config", "cache", "claude"]) {
