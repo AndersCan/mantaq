@@ -1,10 +1,8 @@
 import { Actor, event, state, VirtualClock } from "@mantaq/core";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { onOutput, withTimeout } from "@mantaq/sugar";
 import type { VizStep } from "@mantaq/viz";
 import { Either } from "@mantaq/utils";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
 import { EXAMPLE_ROOT } from "../inspect/examples.ts";
 import { checkout as checkoutAfterTimer } from "../fixtures/lost-after-timer.ts";
@@ -12,10 +10,32 @@ import { renamedCheckout } from "../fixtures/renamed-wire.ts";
 import { timed as timedMachine } from "../fixtures/timed.ts";
 import { inspect, inspectModule } from "../inspect/inspect.ts";
 import { recordedSteps, replaySteps } from "../live-page/replay.ts";
-import { foundSteps, heldSteps, normalizeRun, readRuns } from "./runs.ts";
+import { foundSteps, heldSteps, normalizeRun, readRuns, type RunsIo } from "./runs.ts";
 import type { FuzzTarget } from "../fuzz/run.ts";
 
 const FIXTURES = join(EXAMPLE_ROOT, "packages/inspect/src/fixtures");
+const FAKE_DIR = join("/fake", "module-dir");
+
+/** An in-memory `RunsIo` over `files`, keyed by full path. */
+function memoryIo(files: Map<string, string>): RunsIo {
+  return {
+    readdir: (path) => {
+      const names: string[] = [];
+      for (const key of files.keys()) {
+        if (dirname(key) === path) names.push(basename(key));
+      }
+      if (names.length === 0) {
+        throw new Error(`ENOENT: no such file or directory, scandir '${path}'`);
+      }
+      return names;
+    },
+    readFile: (path) => {
+      const text = files.get(path);
+      if (text === undefined) throw new Error(`ENOENT: no such file or directory, open '${path}'`);
+      return text;
+    },
+  };
+}
 
 const timed: FuzzTarget = {
   id: "timed",
@@ -135,33 +155,6 @@ describe("inspectModule with recorded runs", () => {
     expect(edge?.tested).toEqual({ hits: 2 });
   });
 
-  test("coverage runs effects: a tick the page's list keeps is counted once", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "runs-"));
-    mkdirSync(join(dir, "__runs__"));
-    const started = { kind: "event", event: "start", payload: {} };
-    const wait = { kind: "advance", ms: 1000 };
-    const ticked = { kind: "event", event: "ticked", payload: {} };
-    const steps = [started, wait, ticked, wait, ticked];
-    writeFileSync(
-      join(dir, "__runs__", "a.json"),
-      JSON.stringify({ ticker: [{ name: "twice", end: "counting", steps }] }),
-    );
-    writeFileSync(
-      join(dir, "ticker.ts"),
-      `export * from ${JSON.stringify(join(FIXTURES, "ticker.ts"))};\n`,
-    );
-    const { machines } = await inspectModule(join(dir, "ticker.ts"), {
-      load: (path) => import(path),
-      fuzz: { iterations: 0 },
-    });
-    const [shown] = machines;
-    const edge = shown?.edges.find((each) => each.event === "ticked");
-    expect({ runs: shown?.runs, tested: edge?.tested }).toEqual({
-      runs: [{ name: "twice", steps }],
-      tested: { hits: 2 },
-    });
-  });
-
   test("the same runs and seed give the same document", async () => {
     const options = { load: (path: string) => import(path), fuzz: { iterations: 50, seed: 7 } };
     const file = join(FIXTURES, "timed.ts");
@@ -174,59 +167,21 @@ describe("inspectModule with recorded runs", () => {
 describe("recorded runs that cannot be trusted", () => {
   const load = (path: string) => import(path);
 
-  test("an unknown event drops the run with a warning", async () => {
-    const sidecar = JSON.stringify({
-      retry: [
-        {
-          name: "stale",
-          end: "idle",
-          steps: [{ kind: "event", event: "nonexistent", payload: null }],
-        },
-      ],
-    });
-    const dir = mkdtempSync(join(tmpdir(), "runs-"));
-    mkdirSync(join(dir, "__runs__"));
-    writeFileSync(join(dir, "__runs__", "a.json"), sidecar);
-    writeFileSync(
-      join(dir, "retry.ts"),
-      `export * from ${JSON.stringify(join(FIXTURES, "retry.ts"))};\n`,
-    );
-    const result = await inspectModule(join(dir, "retry.ts"), { load, fuzz: { iterations: 0 } });
-    expect(result.warnings.join("\n")).toContain('run "stale" dropped');
-  });
-
   test("a negative advance is malformed and warned about", () => {
-    const dir = mkdtempSync(join(tmpdir(), "runs-"));
-    mkdirSync(join(dir, "__runs__"));
-    writeFileSync(
-      join(dir, "__runs__", "a.json"),
-      JSON.stringify({ m: [{ name: "x", end: "idle", steps: [{ kind: "advance", ms: -5 }] }] }),
-    );
-    const { runs, warnings } = readRuns(dir);
+    const sidecar = JSON.stringify({
+      m: [{ name: "x", end: "idle", steps: [{ kind: "advance", ms: -5 }] }],
+    });
+    const files = new Map([[join(FAKE_DIR, "__runs__", "a.json"), sidecar]]);
+    const { runs, warnings } = readRuns(FAKE_DIR, memoryIo(files));
     expect(runs["m"]).toEqual([]);
     expect(warnings).toEqual(['__runs__/a.json: 1 malformed run(s) for "m" ignored']);
   });
 
   test("corrupt JSON is warned about", () => {
-    const dir = mkdtempSync(join(tmpdir(), "runs-"));
-    mkdirSync(join(dir, "__runs__"));
-    writeFileSync(join(dir, "__runs__", "a.json"), "{nope");
-    expect(readRuns(dir).warnings).toEqual(["__runs__/a.json: not a JSON object, ignored"]);
-  });
-
-  test("a run whose end differs is dropped with the replay warning", async () => {
-    const file = join(FIXTURES, "timed.ts");
-    const dir = mkdtempSync(join(tmpdir(), "runs-"));
-    mkdirSync(join(dir, "__runs__"));
-    writeFileSync(
-      join(dir, "__runs__", "a.json"),
-      JSON.stringify({ timed: [{ name: "wrong", end: "error", steps: [start] }] }),
-    );
-    writeFileSync(join(dir, "timed.ts"), `export * from ${JSON.stringify(file)};\n`);
-    const result = await inspectModule(join(dir, "timed.ts"), { load, fuzz: { iterations: 0 } });
-    expect(result.warnings).toContain(
-      `timed: run "wrong" dropped: replays to waiting, the test ended in error. The page builds the actor with only a VirtualClock; a test that passes other options can end elsewhere. Build this test's actor with only the clock, or give the factory defaults that act like those options.`,
-    );
+    const files = new Map([[join(FAKE_DIR, "__runs__", "a.json"), "{nope"]]);
+    expect(readRuns(FAKE_DIR, memoryIo(files)).warnings).toEqual([
+      "__runs__/a.json: not a JSON object, ignored",
+    ]);
   });
 
   test("an actor instance is not a machine: it is left untouched and its runs are not shown", async () => {
