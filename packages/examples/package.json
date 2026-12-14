@@ -6,15 +6,19 @@
   "type": "module",
   "scripts": {
     "test": "vp test",
-    "check": "vp check"
+    "check": "vp check",
+    "pr-tracker": "mantaq-viz pr-tracker/pr-tracker.ts > pr-tracker/viz.json && node pr-tracker/main.ts"
   },
   "dependencies": {
     "@mantaq/core": "workspace:*",
     "@mantaq/sugar": "workspace:*",
     "@mantaq/test": "workspace:*",
-    "@mantaq/utils": "workspace:*"
+    "@mantaq/utils": "workspace:*",
+    "@mantaq/viz": "workspace:*",
+    "@mantaq/watch": "workspace:*"
   },
   "devDependencies": {
+    "@mantaq/inspect": "workspace:*",
     "@types/node": "^26.2.0",
     "@typescript/native-preview": "catalog:",
     "typescript": "catalog:",

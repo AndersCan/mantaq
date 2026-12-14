@@ -49,3 +49,6 @@ packages/inspect/src/site-check/check-site-*/
 packages/viz/src/**/*.d.ts
 packages/examples/**/*.d.ts
 apps/docs/src/**/*.d.ts
+
+# Written by mantaq-viz when the PR tracker example starts
+packages/examples/pr-tracker/viz.json

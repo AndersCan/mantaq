@@ -102,6 +102,7 @@ export default defineConfig({
             { label: "Machines in an app", slug: "guides/machines-in-an-app" },
             { label: "Test Harness", slug: "guides/testing-guide" },
             { label: "Visualizer", slug: "guides/visualizer" },
+            { label: "Watch a running app", slug: "guides/watch-a-running-app" },
             { label: "Group states", slug: "guides/group-states" },
             { label: "Design gate", slug: "guides/design-gate" },
             { label: "Test an app without mantaq", slug: "guides/app-without-mantaq" },
