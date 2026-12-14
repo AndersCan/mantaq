@@ -78,8 +78,16 @@ export function watchDriver(view: ViewState, context: WatchDriverOptions): void 
   driver?.listen?.((state) => {
     if (driver.watched !== undefined) {
       const arrived = arrival(view, { state });
-      if (arrived.kind === "replay") replayInto(view, { driver, steps: driver.watched() });
-      context.redraw(arrived.kind === "taken" ? arrived.dropped : 0);
+      if (arrived.kind === "taken") {
+        context.redraw(arrived.dropped);
+        return;
+      }
+      // The reader keeps its count of steps, counted from the same step the view numbers from; a newer step waits behind Now.
+      const watched = driver.watched();
+      const dropped = droppedSince(view, { watched });
+      const kept = view.live === null ? watched.length : view.live.steps.length - dropped;
+      replayInto(view, { driver, steps: watched.slice(0, kept) });
+      context.redraw(dropped);
       return;
     }
     view.live = state;

@@ -4,6 +4,13 @@ import type { WatchFailure } from "../watch/watch-screen.ts";
 export const WATCH_NO_STEPS =
   "No steps since this page connected. Each step the app takes appears here.";
 
+/** Why a click on a drawn arrow sends nothing in a watch: the reader takes no steps from the page. */
+export const WATCH_NO_SEND = "A watch takes no steps from this page.";
+
+/** Under the flow board in a watch: its routes are not shown here, so the order of the machines is unknown. */
+export const WATCH_NO_ORDER =
+  "This page does not show which machine hands its output to which, so the order of these machines is unknown.";
+
 /** What Details say in a watch while nothing is selected: a click on an arrow sends nothing there. */
 export const WATCH_DETAILS_HINT = "Click a state, or an arrow's ?, to see it here.";
 

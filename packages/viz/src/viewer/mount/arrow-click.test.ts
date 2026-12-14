@@ -149,12 +149,14 @@ test("a walk that sends none of a shared arrow's members says why under the boar
   );
 });
 
-test("a watched app's walk sends nothing, so a shared arrow gives no why under the board", () => {
+test("a watched app's walk sends nothing, so a shared arrow says a watch takes no steps under the board", () => {
   const { driver } = walkDriver(sharing, { guarded: new Set() });
   const watching: VizDriver = { ...driver, watched: () => [] };
   const root = mountShared({ driver: watching });
   pressSharedHelp(root);
-  expect(root.querySelector(".viz-main > .blocked-note")?.textContent).toBe("");
+  expect(root.querySelector(".viz-main > .blocked-note")?.textContent).toBe(
+    "A watch takes no steps from this page.",
+  );
 });
 
 test("with no walk, a shared arrow gives no why under the board", () => {

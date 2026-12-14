@@ -9,6 +9,7 @@ import type { EventClick } from "./event-send.ts";
 import { outcomeText } from "../explore.ts";
 import { sharedArrowsOf } from "../shared.ts";
 import { whyNoneHere } from "../blocked.ts";
+import { WATCH_NO_SEND } from "../watch-texts/texts.ts";
 
 export interface SayWhyOptions {
   from: ArrowSendContext;
@@ -156,10 +157,11 @@ interface MembersWhyOptions {
   members: ReadonlyArray<VizEdge>;
 }
 
-/** Why a click on a drawn arrow sends none of its real edges: the walk is elsewhere; undefined with no walk or in a watch, which sends nothing. */
+/** Why a click on a drawn arrow sends none of its real edges: the walk is elsewhere, or a watch takes no steps; undefined with no walk. */
 function membersWhy(from: ArrowSendContext, options: MembersWhyOptions): string | undefined {
   const { machine, view } = from;
-  if (view.live === null || from.driver?.watched !== undefined) return undefined;
+  if (from.driver?.watched !== undefined) return WATCH_NO_SEND;
+  if (view.live === null) return undefined;
   return whyNoneHere(machine, { edges: options.members, live: view.live, picked: view.picked });
 }
 

@@ -2,6 +2,7 @@ import { BOARD_PX_PER_UNIT, renderBoard } from "../graph.ts";
 import type { VizDocument, VizOutputRoutes } from "../../schema.ts";
 import { flowOfDocument } from "./flow.ts";
 import { html } from "../dom.ts";
+import { WATCH_NO_ORDER } from "../watch-texts/texts.ts";
 
 /** Board width in units where the board has no size yet (not laid out). */
 const BOARD_UNITS_UNMEASURED = 800;
@@ -33,10 +34,12 @@ export function mountFlowBoard(root: HTMLElement, options: FlowBoardOptions): ()
   const flow = flowOfDocument(options.viz.machines, options.routes ?? {});
   const canvas = html(doc, "div", { class: "canvas" });
   const noOrder =
-    flow.handoffs.length === 0 && options.noRoutes !== true
+    flow.handoffs.length === 0
       ? [
           html(doc, "p", { class: "muted", role: "status" }, [
-            "No app code hands one machine's output to another, so these machines have no order yet.",
+            options.noRoutes === true
+              ? WATCH_NO_ORDER
+              : "No app code hands one machine's output to another, so these machines have no order yet.",
           ]),
         ]
       : [];
