@@ -17,12 +17,12 @@
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { checkFrontmatter } from "./lib/skill-frontmatter.mjs";
+import { checkFrontmatter } from "./lib/skill-frontmatter.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const SKILL_DIR = join(ROOT, "skills", "mantaq");
 
-const versions = new Map();
+const versions = new Map<string, string>();
 for (const entry of readdirSync(join(ROOT, "packages"))) {
   const file = join(ROOT, "packages", entry, "package.json");
   if (!existsSync(file)) continue;
@@ -30,7 +30,7 @@ for (const entry of readdirSync(join(ROOT, "packages"))) {
   if (pkg.private !== true) versions.set(pkg.name, pkg.version);
 }
 
-const failures = [];
+const failures: string[] = [];
 for (const dir of readdirSync(join(ROOT, "skills"))) {
   const file = join(ROOT, "skills", dir, "SKILL.md");
   if (!existsSync(file)) continue;
