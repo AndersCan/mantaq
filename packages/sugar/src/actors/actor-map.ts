@@ -138,6 +138,24 @@ function refilledBy(change: Change | undefined, options: RefilledOptions): boole
   return change.successor !== undefined && options.live === change.successor;
 }
 
+interface KillEachOptions {
+  keys: string[];
+  kill: (key: string) => void;
+}
+
+/** Runs `kill` on every key and keeps going past a throw; returns the first error, if any. */
+function killEach(options: KillEachOptions): { error: unknown } | undefined {
+  let failure: { error: unknown } | undefined;
+  for (const key of options.keys) {
+    try {
+      options.kill(key);
+    } catch (error: unknown) {
+      failure ??= { error };
+    }
+  }
+  return failure;
+}
+
 /** How a map treats children that finish. */
 export interface ActorMapOptions {
   /** Remove a child when it reaches a final state or dies into `__error`. */
@@ -206,9 +224,8 @@ export function createActorMap(
     disposing = true;
     generation += 1;
     try {
-      for (const key of [...actors.keys()]) {
-        kill(key);
-      }
+      const failure = killEach({ keys: [...actors.keys()], kill });
+      if (failure !== undefined) throw failure.error;
     } finally {
       settle(() => {
         disposing = false;

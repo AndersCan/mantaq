@@ -78,6 +78,7 @@ export default defineConfig({
         files: ["packages/sugar/src/actors/actor-map.ts"],
         rules: {
           "mantaq/no-try-catch": "off",
+          "mantaq/no-throw": "off",
         },
       },
       {
@@ -98,6 +99,7 @@ export default defineConfig({
           "packages/core/src/recover.test.ts",
           "packages/core/src/snapshot.property.test.ts",
           "packages/core/src/unit.test.ts",
+          "packages/sugar/src/actors/actor-map.test.ts",
           "packages/sugar/src/effects/promise.test.ts",
           "packages/traversal/src/graph.test.ts",
         ],

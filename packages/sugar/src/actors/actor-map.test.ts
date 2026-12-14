@@ -179,6 +179,30 @@ describe("ActorMap", () => {
     }
   });
 
+  test("disposes every live child even when one child's dispose throws, then rethrows", () => {
+    const disposed: string[] = [];
+    const map = createActorMap((id) => {
+      const actor = makeActor(id).actor;
+      const originalDispose = actor.dispose.bind(actor);
+      actor.dispose = () => {
+        disposed.push(id);
+        originalDispose();
+        if (id === "a") throw new Error("a failed to dispose");
+      };
+      return actor;
+    });
+    map.spawn("a");
+    map.spawn("b");
+
+    expect(() => map.dispose()).toThrow("a failed to dispose");
+
+    expect({ size: map.size, keys: map.keys(), disposed: disposed.sort() }).toEqual({
+      size: 0,
+      keys: [],
+      disposed: ["a", "b"],
+    });
+  });
+
   test("sets the done subscription count back to zero when disposing an autoReap map", () => {
     const stats: ChildStats = { disposeCalls: () => 0, doneSubs: () => 0 };
     const child = fakeChild(stats);
