@@ -3,7 +3,7 @@
  *
  * This file is the single source of truth for the running example used
  * throughout the Mantaq docs (apps/docs). The docs must use ONLY the entity
- * IDs declared here. `scripts/docs-check.mjs` parses this file and verifies
+ * IDs declared here. `scripts/docs-check.ts` parses this file and verifies
  * every ID used in the narrative docs exists in this registry.
  *
  * Story: a multi-step checkout form.

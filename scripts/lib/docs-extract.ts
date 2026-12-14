@@ -4,8 +4,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { builtinModules } from "node:module";
 import { join } from "node:path";
 
-export function walkFiles(dir) {
-  const out = [];
+export function walkFiles(dir: string): string[] {
+  const out: string[] = [];
   for (const entry of readdirSync(dir)) {
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) out.push(...walkFiles(full));
@@ -14,12 +14,12 @@ export function walkFiles(dir) {
   return out;
 }
 
-export function read(file) {
+export function read(file: string): string {
   return readFileSync(file, "utf8");
 }
 
-export function extractIds(source) {
-  const ids = new Set();
+export function extractIds(source: string): Set<string> {
+  const ids = new Set<string>();
   for (const match of source.matchAll(/state\("([^"]+)"\)/g)) ids.add(match[1]);
   for (const match of source.matchAll(/event\("([^"]+)"\)/g)) ids.add(match[1]);
   for (const match of source.matchAll(/(?:states|events)\("([^"]+)"\)/g)) ids.add(match[1]);
@@ -32,9 +32,9 @@ export function extractIds(source) {
   return ids;
 }
 
-export function extractExports(file) {
+export function extractExports(file: string): Set<string> {
   const source = read(file);
-  const exports = new Set();
+  const exports = new Set<string>();
   for (const match of source.matchAll(/export\s+(?:type\s+)?\{([^}]+)\}/g)) {
     for (const raw of match[1].split(",")) {
       let name = raw.trim().replace(/^type\s+/, "");
@@ -50,24 +50,26 @@ export function extractExports(file) {
   return exports;
 }
 
-export function extractImports(source) {
-  const imports = new Map();
+export function extractImports(source: string): Map<string, Set<string>> {
+  const imports = new Map<string, Set<string>>();
   for (const match of source.matchAll(/import\s+type\s*\{([^}]+)\}\s*from\s*"(@mantaq\/[^"]+)"/g)) {
     for (const name of splitImportNames(match[1])) {
-      if (!imports.has(match[2])) imports.set(match[2], new Set());
-      imports.get(match[2]).add(name);
+      const names = imports.get(match[2]) ?? new Set<string>();
+      imports.set(match[2], names);
+      names.add(name);
     }
   }
   for (const match of source.matchAll(/import\s*\{([^}]+)\}\s*from\s*"(@mantaq\/[^"]+)"/g)) {
     for (const name of splitImportNames(match[1])) {
-      if (!imports.has(match[2])) imports.set(match[2], new Set());
-      imports.get(match[2]).add(name);
+      const names = imports.get(match[2]) ?? new Set<string>();
+      imports.set(match[2], names);
+      names.add(name);
     }
   }
   return imports;
 }
 
-function splitImportNames(list) {
+function splitImportNames(list: string): string[] {
   return list
     .split(",")
     .map((s) => s.trim().replace(/^type\s+/, ""))
@@ -79,19 +81,26 @@ function splitImportNames(list) {
 const SNIPPET_MARKER =
   /^(?:<!--\s*docs-check:\s*(\w+)\s*-->|\{\/\*\s*docs-check:\s*(\w+)\s*\*\/\})$/;
 
+interface TsBlock {
+  line: number;
+  code: string;
+  skip: boolean;
+  separate: boolean;
+}
+
 /**
  * ```ts fenced blocks in a markdown file, with their 1-based start line.
  * The previous non-blank line may hold a marker: `skip` flags the block `skip`;
  * `separate` flags it `separate` (it starts a new chain, see snippetChains).
  */
-export function extractTsBlocks(source) {
+export function extractTsBlocks(source: string): TsBlock[] {
   const lines = source.split("\n");
-  const blocks = [];
+  const blocks: TsBlock[] = [];
   for (let index = 0; index < lines.length; index++) {
     const open = lines[index].match(/^(\s*)```(?:ts|typescript)\s*$/);
     if (!open) continue;
     const indent = open[1].length;
-    const body = [];
+    const body: string[] = [];
     let close = index + 1;
     while (close < lines.length && !/^\s*```\s*$/.test(lines[close])) {
       body.push(lines[close].slice(Math.min(indent, lines[close].search(/\S|$/))));
@@ -116,53 +125,68 @@ export function extractTsBlocks(source) {
  * A docs page's checked blocks as chains: a page's blocks build on the ones before them,
  * so each chain is compiled as one file. A `separate` block starts a new chain.
  */
-export function snippetChains(blocks) {
-  const chains = [];
+export function snippetChains(blocks: TsBlock[]): TsBlock[][] {
+  const chains: TsBlock[][] = [];
   for (const block of blocks) {
     if (block.skip) continue;
     if (block.separate || chains.length === 0) chains.push([]);
-    chains.at(-1).push(block);
+    chains[chains.length - 1].push(block);
   }
   return chains;
 }
 
 const IMPORT_STATEMENT = /^import\s+(type\s+)?([^;=]*?)\s+from\s*["']([^"']+)["'];?[ \t]*$/gm;
 
+interface ImportNameOptions {
+  typeOnly: string | undefined;
+}
+
 /** A named import as a `type` one when its statement is `import type` (`statement.typeOnly`). */
-function importName(name, statement) {
-  if (!statement.typeOnly || name.startsWith("type ")) return name;
+function importName(name: string, options: ImportNameOptions): string {
+  if (!options.typeOnly || name.startsWith("type ")) return name;
   return `type ${name}`;
 }
 
 /** The merged `import { ... }` line for one module; a name imported both ways keeps the value import. */
-function namedImportLine([module, names]) {
+function namedImportLine([module, names]: [string, Set<string>]): string {
   const kept = [...names].filter((name) => !(name.startsWith("type ") && names.has(name.slice(5))));
   const list = kept.join(", ");
   return `import { ${list} } from "${module}";`;
 }
 
-/**
- * @typedef {object} JoinChainOptions
- * @property {(from: string) => string} resolve the module a block's import specifier compiles against
- */
+interface ChainBlock {
+  line: number;
+  code: string;
+}
+
+interface JoinChainOptions {
+  /** the module a block's import specifier compiles against */
+  resolve: (from: string) => string;
+}
+
+interface JoinedChain {
+  code: string;
+  headerLines: number;
+  segments: { start: number; blockLine: number }[];
+}
 
 /**
  * One file for a chain of blocks. Every block's imports move into one merged header, so two
  * blocks may import the same name; their lines are blanked, so each block keeps its line count.
  * `segments` maps the file back: the block at `blockLine` starts at file line `start`.
- * @param {JoinChainOptions} options
  */
-export function joinChain(chain, options) {
-  const named = new Map();
-  const whole = new Set();
+export function joinChain(chain: ChainBlock[], options: JoinChainOptions): JoinedChain {
+  const named = new Map<string, Set<string>>();
+  const whole = new Set<string>();
   const bodies = chain.map((block) =>
     block.code.replace(IMPORT_STATEMENT, (statement, typeOnly, clause, from) => {
       const module = options.resolve(from);
       const typeWord = typeOnly ?? "";
-      const [, defaultName, list] = clause.match(/^(?:([\w$]+)\s*,\s*)?\{([^}]*)\}$/) ?? [];
+      const [, defaultName, list]: (string | undefined)[] =
+        clause.match(/^(?:([\w$]+)\s*,\s*)?\{([^}]*)\}$/) ?? [];
       if (list === undefined) whole.add(`import ${typeWord}${clause} from "${module}";`);
       if (defaultName) whole.add(`import ${defaultName} from "${module}";`);
-      const names = named.get(module) ?? new Set();
+      const names = named.get(module) ?? new Set<string>();
       named.set(module, names);
       const parts = (list ?? "").split(",").map((part) => part.trim());
       for (const name of parts.filter(Boolean)) names.add(importName(name, { typeOnly }));
@@ -171,7 +195,7 @@ export function joinChain(chain, options) {
   );
   const used = [...named].filter(([, names]) => names.size > 0);
   const header = [...whole, ...used.map(namedImportLine)];
-  const segments = [];
+  const segments: { start: number; blockLine: number }[] = [];
   let start = header.length + 1;
   for (const [index, block] of chain.entries()) {
     segments.push({ start, blockLine: block.line });
@@ -184,7 +208,7 @@ export function joinChain(chain, options) {
  * The first Node-only name in code (a `node:` import, `import.meta.dirname`/`filename`,
  * `process.`, `__dirname`, `__filename`), else undefined. A fresh Vite project has no Node types.
  */
-export function nodeOnlyName(code) {
+export function nodeOnlyName(code: string): string | undefined {
   const match = code.match(
     /"node:[^"]*"|'node:[^']*'|import\.meta\.(?:dirname|filename)|\bprocess\.|\b__dirname\b|\b__filename\b/,
   );

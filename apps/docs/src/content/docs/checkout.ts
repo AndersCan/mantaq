@@ -3,7 +3,7 @@
  *
  * This module is the single source of truth for the running checkout machine
  * used across the narrative docs (apps/docs). It mirrors the canonical example
- * in `packages/examples/checkout.test.ts` (which `scripts/docs-check.mjs` Gate C
+ * in `packages/examples/checkout.test.ts` (which `scripts/docs-check.ts` Gate C
  * typechecks and Gate A uses as the ID registry). Import the pieces you need
  * instead of re-declaring the machine inline, so the example stays in one place.
  *
