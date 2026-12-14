@@ -5,7 +5,8 @@
  * what the guide says, adds no history entry, and a reload opens the walk's start.
  * Half on screen, the panel does not cover the canvas.
  */
-import { unseenLabels } from "./next-labels.mjs";
+import type { Tab, WalkOptions } from "./next-labels.ts";
+import { unseenLabels } from "./next-labels.ts";
 
 /** The page of the guide, under the site's base. */
 export const GROUP_GUIDE = "guides/group-states/";
@@ -32,7 +33,7 @@ const TOP = { current: ["@delivery"], path: [], row: "now in packingParcel", lin
 const START = { current: ["reviewingOrder"], path: [], row: "", line: "" };
 
 /** The steps of "Walk into a group and out of it", then a reload: what each does and what the viewer shows after it. */
-const STEPS = [
+const STEPS: Step[] = [
   {
     click: "reviewingOrder on placeOrder to group payment",
     shows: { current: ["@payment"], path: [], row: "now in chargingCard", line: "" },
@@ -61,10 +62,14 @@ const STEP_MS = 3_000;
 const MOUNT_MS = 10_000;
 
 /** Runs in the page: whether `element` looks clickable to a reader, a pointer cursor and nothing on its way up fully transparent. */
-function looksClickable(element) {
+function looksClickable(element: Element): boolean {
   const pointer = getComputedStyle(element).cursor === "pointer";
   let shown = true;
-  for (let node = element; node !== null; node = node.parentElement) {
+  for (
+    let node: Element | Element["parentElement"] = element;
+    node !== null;
+    node = node.parentElement
+  ) {
     if (getComputedStyle(node).opacity === "0") shown = false;
   }
   return pointer && shown;
@@ -78,7 +83,7 @@ function shownNow() {
   }
   const path = [];
   for (const crumb of document.querySelectorAll('.viz nav[aria-label="Path"] li')) {
-    path.push(crumb.textContent.trim());
+    path.push(crumb.textContent?.trim() ?? "");
   }
   const row = document.querySelector(".viz .graph g.current .machine-name")?.textContent ?? "";
   const bar = document.querySelector(".viz .viz-bar")?.textContent ?? "";
@@ -89,9 +94,14 @@ function shownNow() {
 /** Runs in the page: with the top of the viewer in the middle of the window, whether the panel covers the canvas, and how many lines Full screen takes. */
 function framing() {
   const viz = document.querySelector(".viz");
+  if (viz === null) throw new TypeError("no .viz element");
   scrollBy({ top: viz.getBoundingClientRect().top - innerHeight / 2, behavior: "instant" });
-  const canvas = viz.querySelector(".canvas").getBoundingClientRect();
-  const panel = viz.querySelector(".panel").getBoundingClientRect();
+  const canvasElement = viz.querySelector(".canvas");
+  if (canvasElement === null) throw new TypeError("no .canvas element");
+  const canvas = canvasElement.getBoundingClientRect();
+  const panelElement = viz.querySelector(".panel");
+  if (panelElement === null) throw new TypeError("no .panel element");
+  const panel = panelElement.getBoundingClientRect();
   const covers = panel.top < canvas.bottom - 1 && panel.bottom > canvas.top;
   const toggle = viz.querySelector(".fullscreen-toggle");
   const range = document.createRange();
@@ -104,7 +114,7 @@ function framing() {
 const FRAMED = JSON.stringify({ panel: "below the canvas", fullScreen: 1 });
 
 /** Runs in the page: whether the reader sees `element` without scrolling the canvas it is drawn in, and not under the page's sticky header (its `scroll-padding-top`). */
-function inCanvasView(element) {
+function inCanvasView(element: Element): boolean {
   const canvas = element.closest(".canvas");
   if (canvas === null) return true;
   const box = canvas.getBoundingClientRect();
@@ -118,23 +128,88 @@ function inCanvasView(element) {
 
 /** Runs in the page: whether the drawing is taller than the window. */
 function tallerThanWindow() {
-  return document.querySelector(".viz .graph").getBoundingClientRect().height > innerHeight;
+  const graph = document.querySelector(".viz .graph");
+  if (graph === null) throw new TypeError("no .graph element");
+  return graph.getBoundingClientRect().height > innerHeight;
 }
 
 /** Runs in the page: whether the canvas scrolls sideways. */
 function scrollsSideways() {
   const canvas = document.querySelector(".viz .canvas");
+  if (canvas === null) throw new TypeError("no .canvas element");
   return canvas.scrollWidth > canvas.clientWidth;
 }
 
+/** What one step shows: the marked nodes, the path, the row of the current group node and the line about the walk outside the group. */
+interface Shows {
+  current: string[];
+  path: string[];
+  row: string;
+  line: string;
+}
+
+/** One move of the walk: a click on a button's label, or a browser reload. */
+type Step = ClickStep | GoStep;
+
+/** A click on a button's label, then what the viewer shows. */
+interface ClickStep {
+  click: string;
+  go?: undefined;
+  shows: Shows;
+}
+
+/** A browser move (a reload), then what the viewer shows. */
+interface GoStep {
+  go: string;
+  click?: undefined;
+  shows: Shows;
+}
+
+/** A width the walk runs at. */
+interface Screen {
+  name: string;
+  viewport: { width: number; height: number };
+  groupFits: "fits" | "scrolls";
+}
+
+/** What `screenWalk` needs: the walk's options and the width. */
+interface ScreenOptions extends WalkOptions {
+  screen: Screen;
+}
+
+/** What `viewFailures` looks at after a step. */
+interface ViewOptions {
+  tab: Tab;
+  step: Step;
+  screen: Screen;
+}
+
+/** What `shownAfter` waits for. */
+interface ShownOptions {
+  tab: Tab;
+  wanted: string;
+}
+
+/** What `takeStep` does in a tab. */
+interface StepOptions {
+  tab: Tab;
+  step: Step;
+}
+
+/** The button `clickButton` clicks in a tab. */
+interface ButtonOptions {
+  tab: Tab;
+  name: string;
+}
+
 /** The widths the walk runs at: a docs column, where an entered group fits the canvas, and a phone, where the viewer scrolls the canvas to the next arrow. */
-const SCREENS = [
+const SCREENS: Screen[] = [
   { name: "docs column", viewport: { width: 1280, height: 900 }, groupFits: "fits" },
   { name: "phone", viewport: { width: 390, height: 844 }, groupFits: "scrolls" },
 ];
 
 /** The first line of a Playwright failure. */
-function firstLine(error) {
+function firstLine(error: Error): string {
   return error.message.split("\n")[0];
 }
 
@@ -142,7 +217,7 @@ function firstLine(error) {
  * Clicks the button named `options.name` in `options.tab` where a reader would: on its
  * label when it has one. Returns `"clicked"`, or why the reader could not click it.
  */
-async function clickButton(options) {
+async function clickButton(options: ButtonOptions): Promise<string> {
   const button = options.tab.getByRole("button", { name: options.name, exact: true }).first();
   const found = await button.waitFor({ timeout: STEP_MS }).then(() => "found", firstLine);
   if (found !== "found") return `no button: ${found}`;
@@ -156,7 +231,7 @@ async function clickButton(options) {
 }
 
 /** Clicks the step's button, or reloads as the browser does. Returns `"done"`, or why it could not. */
-async function takeStep(options) {
+async function takeStep(options: StepOptions): Promise<string> {
   const { tab, step } = options;
   switch (step.go) {
     case undefined: {
@@ -175,7 +250,7 @@ async function takeStep(options) {
 }
 
 /** What `options.tab` shows once it shows `options.wanted`, or what it shows when the step's time is up. */
-async function shownAfter(options) {
+async function shownAfter(options: ShownOptions): Promise<string> {
   const started = performance.now();
   let shown = JSON.stringify(await options.tab.evaluate(shownNow));
   while (shown !== options.wanted && performance.now() - started < STEP_MS) {
@@ -190,13 +265,13 @@ async function shownAfter(options) {
  * of `options.browser` for each screen width, and replays its walk. Returns one failure
  * line per step that could not be clicked or showed something else than the guide says.
  */
-export async function groupWalkFailures(options) {
+export async function groupWalkFailures(options: WalkOptions) {
   const walks = await Promise.all(SCREENS.map((screen) => screenWalk({ ...options, screen })));
   return walks.flat();
 }
 
 /** What the reader would have to scroll for after `options.step`: the current state or a next arrow's label out of the canvas's view, a machine at the top taller than the window, or an entered group wider than the canvas at a docs-column width. */
-async function viewFailures(options) {
+async function viewFailures(options: ViewOptions) {
   const { tab, step, screen } = options;
   const failures = await unseenLabels(tab);
   const current = tab.locator(".viz .graph g.current").first();
@@ -215,10 +290,10 @@ async function viewFailures(options) {
 }
 
 /** The walk in one tab sized as `options.screen`. */
-async function screenWalk(options) {
+async function screenWalk(options: ScreenOptions) {
   const { screen } = options;
   const tab = await options.browser.newPage({ viewport: screen.viewport });
-  const errors = [];
+  const errors: string[] = [];
   tab.on("pageerror", (error) => errors.push(error.message));
   await tab.goto(`${options.origin}${options.base}${GROUP_GUIDE}`);
   await tab.locator(".viz .graph g.current").first().waitFor({ timeout: MOUNT_MS });

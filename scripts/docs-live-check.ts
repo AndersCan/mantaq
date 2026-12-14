@@ -13,11 +13,12 @@
 // visualizer guide is walked the same way, at both widths, the back arrows included.
 // The click sweep also opens the guide with a group entered, by a link, and must click the
 // Move, Zoom in and Zoom out tools. On events, Zoom in and then Fit each change the percent.
-// Run after the docs build: node scripts/docs-live-check.mjs
-import { GROUP_GUIDE, GROUP_GUIDE_ENTERED, groupWalkFailures } from "./lib/group-walk.mjs";
-import { VISUALIZER_GUIDE, visualizerWalkFailures } from "./lib/next-labels.mjs";
-import { clickFailures } from "./lib/viewer-sweep.mjs";
-import { toolbarFailures } from "./lib/toolbar-check.mjs";
+// Run after the docs build: node scripts/docs-live-check.ts
+import { GROUP_GUIDE, GROUP_GUIDE_ENTERED, groupWalkFailures } from "./lib/group-walk.ts";
+import { VISUALIZER_GUIDE, visualizerWalkFailures } from "./lib/next-labels.ts";
+import type { Browser } from "./lib/next-labels.ts";
+import { clickFailures } from "./lib/viewer-sweep.ts";
+import { toolbarFailures } from "./lib/toolbar-check.ts";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -45,14 +46,17 @@ if (!existsSync(join(dist, "index.html"))) {
 const { serve } = await import("../packages/inspect/src/site-check/check-site.ts");
 const { server, origin } = await serve(dist, base);
 
+interface Playwright {
+  chromium: { launch(options: { executablePath: string | undefined }): Promise<Browser> };
+}
 const require = createRequire(join(root, "packages/inspect/package.json"));
-const { chromium } = require("playwright");
+const { chromium }: Playwright = require("playwright");
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
-const failures = [];
+const failures: string[] = [];
 
 for (const page of pages) {
   const tab = await browser.newPage();
-  const errors = [];
+  const errors: string[] = [];
   tab.on("pageerror", (error) => errors.push(error.message));
   await tab.goto(`${origin}${base}${page}`);
   const graph = tab.locator(".mantaq-tutorial .graph");
@@ -73,7 +77,8 @@ for (const page of pages) {
     const after = await tab
       .locator(".mantaq-tutorial g.state.current")
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-node-id")));
-    if (after.join() !== "full") failures.push(`${page}: clicking eat leaves the walk in ${after}`);
+    if (after.join() !== "full")
+      failures.push(`${page}: clicking eat leaves the walk in ${String(after)}`);
   }
   if (page === "getting-started/guards/") {
     const eat = tab.locator('.mantaq-tutorial g.edge[data-edge-id="hungry-eat-full"]');
@@ -91,7 +96,9 @@ for (const page of pages) {
     }
   }
   if (page === "getting-started/timers/") {
-    const edge = (id) => tab.locator(`.mantaq-tutorial g.edge.next[data-edge-id="${id}"]`);
+    function edge(id: string) {
+      return tab.locator(`.mantaq-tutorial g.edge.next[data-edge-id="${id}"]`);
+    }
     const current = () =>
       tab
         .locator(".mantaq-tutorial g.state.current")
@@ -103,7 +110,7 @@ for (const page of pages) {
     const after = await current();
     if (after.join() !== "hungry") {
       failures.push(
-        `timers: clicking overcooked after cook does not return the walk to hungry (current: ${after})`,
+        `timers: clicking overcooked after cook does not return the walk to hungry (current: ${String(after)})`,
       );
     }
   }
@@ -121,8 +128,11 @@ try {
     .locator(".viz")
     .first()
     .evaluate((viz) => {
-      const canvas = viz.querySelector(".canvas").getBoundingClientRect();
-      const box = viz.querySelector('g[data-node-id="workWaiting"]').getBoundingClientRect();
+      const canvasEl = viz.querySelector(".canvas");
+      const boxEl = viz.querySelector('g[data-node-id="workWaiting"]');
+      if (canvasEl === null || boxEl === null) throw new TypeError("missing canvas or waiting box");
+      const canvas = canvasEl.getBoundingClientRect();
+      const box = boxEl.getBoundingClientRect();
       return box.left >= canvas.left && box.right <= canvas.right;
     });
   if (!inside) failures.push("pool: the run opens with the waiting box off the canvas");
