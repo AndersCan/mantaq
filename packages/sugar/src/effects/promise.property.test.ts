@@ -1,6 +1,6 @@
 import { withPromise } from "./promise.ts";
 import { fc, anyPayload } from "@mantaq/pbt";
-import { describe, test } from "vite-plus/test";
+import { describe, expect, test } from "vite-plus/test";
 
 function successEvent(data: unknown) {
   return { type: "success", data };
@@ -47,6 +47,24 @@ describe("withPromise property tests", () => {
         if (emitted.length !== 1) return false;
         if (emitted[0].type !== "error") return false;
         return true;
+      }),
+    );
+  });
+
+  test("skips the error emission when the signal already aborted and the promise rejects", async () => {
+    await fc.assert(
+      fc.asyncProperty(anyPayload, async (reason) => {
+        const controller = new AbortController();
+        controller.abort();
+        const emitted: Array<{ type: string }> = [];
+        void withPromise({
+          promise: Promise.reject(reason),
+          signal: controller.signal,
+          emit: (event) => emitted.push(event),
+          events: { success: successEvent, error: errorEvent },
+        });
+        await flush();
+        expect(emitted).toEqual([]);
       }),
     );
   });
