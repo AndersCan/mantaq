@@ -532,6 +532,29 @@ describe("ActorMap dispose when a child's dispose throws during a remove deliver
     expect(() => map.dispose()).toThrow("k1 failed to dispose");
     expect(log).toEqual(["dispose:k1", "dispose:k2"]);
   });
+
+  test("a delivery whose two disposes both throw rethrows the first error, not the last", () => {
+    const log: string[] = [];
+    const map = createActorMap((id): ActorMapChild => ({
+      snapshot: () => ({ path: ["off"], context: {}, regions: {}, done: false }),
+      on: () => () => {},
+      send() {},
+      dispose() {
+        log.push(`dispose:${id}`);
+        JSON.parse(`${id} failed to dispose`);
+      },
+    }));
+    map.on("remove", {
+      fn: (key) => {
+        if (key === "k1") map.kill("k2");
+      },
+    });
+    map.spawn("k1");
+    map.spawn("k2");
+
+    expect(() => map.kill("k1")).toThrow("k1 failed to dispose");
+    expect(log).toEqual(["dispose:k1", "dispose:k2"]);
+  });
 });
 
 describe("ActorMap listener events", () => {
