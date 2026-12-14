@@ -6,6 +6,7 @@
 import { join, relative, sep } from "node:path";
 import { OUTLINE_ONLY, SHOWN_ATTRIBUTES } from "../../packages/inspect/src/affordance/shown.ts";
 import { readdirSync, readFileSync } from "node:fs";
+import type { Browser, Tab } from "./next-labels.ts";
 
 /** How long a click may take to show, for an effect or a redraw on the next frame. */
 const SETTLE_MS = 100;
@@ -14,20 +15,31 @@ const SETTLE_MS = 100;
 const VIEWER = ".viz:has(.canvas)";
 
 /** What `inPage` needs to read the page as the reader sees it. */
-const SIGHT = { action: "sight", shown: SHOWN_ATTRIBUTES, outlineOnly: OUTLINE_ONLY };
+const SIGHT = {
+  action: "sight",
+  viewer: VIEWER,
+  shown: SHOWN_ATTRIBUTES,
+  outlineOnly: OUTLINE_ONLY,
+};
 
 /** Tabs open at the same time. */
 const TABS = 6;
 
+/** Where the built pages are, and which one to count. */
+interface HostsOptions {
+  dist: string;
+  page: string;
+}
+
 /** How many viewers the built HTML of `options.page` holds: one `data-mantaq-viz` host each. */
-function viewerHosts(options) {
+function viewerHosts(options: HostsOptions): number {
   const html = readFileSync(join(options.dist, options.page, "index.html"), "utf8");
   return html.split("data-mantaq-viz").length - 1;
 }
 
 /** Every built page, as a path under the site's base: `getting-started/events/`. */
-function builtPages(dist) {
-  const pages = [];
+function builtPages(dist: string): string[] {
+  const pages: string[] = [];
   for (const entry of readdirSync(dist, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile() || entry.name !== "index.html") continue;
     const folder = relative(dist, entry.parentPath).split(sep).join("/");
@@ -36,14 +48,36 @@ function builtPages(dist) {
   return pages.sort();
 }
 
+/** What `inPage` is asked: `action` and the fields that action reads. */
+interface InPageOptions {
+  action: string;
+  viewer: string;
+  index?: number;
+  shown?: string[];
+  outlineOnly?: string;
+}
+
+/** One attribute of one element, as `inPage` reads it for the sight. */
+interface ShownValueOptions {
+  element: Element;
+  name: string;
+}
+
+/** What `inPage` answers: the field of the action that was asked. */
+interface InPageResult {
+  count?: number;
+  sight?: string;
+  name?: string;
+}
+
 /**
  * Runs in the page, so it uses nothing from this module. `count` counts what looks
  * clickable inside the viewers, `click` clicks the one at `index` and names it, and
  * `sight` is the page as the reader sees it, with the URL.
  */
-function inPage(options) {
+function inPage(options: InPageOptions): InPageResult {
   const shown = options.shown ?? [];
-  function looksClickable(element) {
+  function looksClickable(element: Element): boolean {
     const off = element.closest('[disabled], [aria-disabled="true"]') !== null;
     const unseen = off || element.getClientRects().length === 0;
     if (unseen) return false;
@@ -53,8 +87,8 @@ function inPage(options) {
     const inherited = parent !== null && getComputedStyle(parent).cursor === "pointer";
     return pointer && !inherited;
   }
-  function targets() {
-    const found = [];
+  function targets(): Element[] {
+    const found: Element[] = [];
     for (const viewer of document.querySelectorAll(options.viewer)) {
       for (const element of viewer.querySelectorAll("*")) {
         if (looksClickable(element)) found.push(element);
@@ -62,7 +96,7 @@ function inPage(options) {
     }
     return found;
   }
-  function nameOf(element) {
+  function nameOf(element: Element): string {
     const viewers = [...document.querySelectorAll(options.viewer)];
     const viewer = viewers.findIndex((each) => each.contains(element)) + 1;
     const id =
@@ -71,21 +105,22 @@ function inPage(options) {
       element.getAttribute("data-tab") ??
       element.getAttribute("data-part") ??
       element.getAttribute("data-viz-tool") ??
-      element.textContent.trim().slice(0, 40);
+      (element.textContent ?? "").trim().slice(0, 40);
     const tag = element.tagName.toLowerCase();
     const classes = (element.getAttribute("class") ?? "").trim().split(/\s+/).join(".");
     const selector = classes === "" ? tag : `${tag}.${classes}`;
     return `viewer ${viewer}: ${selector} "${id}"`;
   }
-  function shownValue(attribute) {
+  function shownValue(attribute: ShownValueOptions): ReturnType<Element["getAttribute"]> {
     const { element, name } = attribute;
     const shownNow = element.getAttribute(name);
-    const outlineOnly = name === "class" && element.matches(options.outlineOnly);
+    const outlineOnly =
+      name === "class" && options.outlineOnly !== undefined && element.matches(options.outlineOnly);
     if (shownNow === null || !outlineOnly) return shownNow;
     return shownNow.replace(/\bselected\b/u, "").trim();
   }
-  function sight() {
-    const parts = [location.href];
+  function sight(): string {
+    const parts: string[] = [location.href];
     for (const element of document.body.querySelectorAll("*")) {
       parts.push(`<${element.tagName}`);
       for (const name of shown) {
@@ -93,7 +128,7 @@ function inPage(options) {
         if (attribute !== null) parts.push(` ${name}="${attribute}"`);
       }
       for (const node of element.childNodes) {
-        if (node.nodeType === Node.TEXT_NODE) parts.push(node.textContent);
+        if (node.nodeType === Node.TEXT_NODE) parts.push(node.textContent ?? "");
       }
     }
     return parts.join("");
@@ -104,7 +139,7 @@ function inPage(options) {
     case "sight":
       return { sight: sight() };
     case "click": {
-      const element = targets()[options.index];
+      const element = options.index === undefined ? undefined : targets()[options.index];
       if (element === undefined) return { name: undefined };
       const name = nameOf(element);
       element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
@@ -115,15 +150,44 @@ function inPage(options) {
   }
 }
 
+/** What one page check needs: the browser, the site, the page, and the viewers to wait for. */
+interface PageOptions {
+  browser: Browser;
+  origin: string;
+  base: string;
+  page: string;
+  viewers?: number;
+  plant?: (tab: Tab) => Promise<void>;
+}
+
+/** What a click on one element needs: the page check's options and the element's index. */
+interface ClickOptions extends PageOptions {
+  index: number;
+}
+
+/** A page's viewer count, and how many elements in them look clickable. */
+interface CountResult {
+  page: string;
+  viewers: number;
+  count: number | undefined;
+}
+
+/** A click: whether it happened, what was clicked, and the problems it showed. */
+interface ClickResult {
+  clicked: boolean;
+  name?: string;
+  problems: string[];
+}
+
 /** Opens `page` in a fresh tab, waits for its `viewers` (all of them, or none when unknown), and plants the dead elements. The tab collects its page errors in `errors`. */
-async function openPage(options) {
+async function openPage(options: PageOptions): Promise<{ tab: Tab; errors: string[] }> {
   const tab = await options.browser.newPage();
-  const errors = [];
+  const errors: string[] = [];
   tab.on("pageerror", (error) => errors.push(error.message));
   const url = `${options.origin}${options.base}${options.page}`;
   const known = options.viewers !== undefined;
   await tab.goto(url, { waitUntil: known ? "load" : "networkidle" });
-  if (known) {
+  if (options.viewers !== undefined) {
     await tab.waitForFunction(
       (wanted) => document.querySelectorAll(wanted.viewer).length >= wanted.viewers,
       { viewer: VIEWER, viewers: options.viewers },
@@ -135,7 +199,7 @@ async function openPage(options) {
 }
 
 /** How many viewers `page` has and how many elements in them look clickable. */
-async function countOn(options) {
+async function countOn(options: PageOptions): Promise<CountResult> {
   const { tab } = await openPage(options);
   const viewers = await tab.locator(VIEWER).count();
   const counted = { action: "count", viewer: VIEWER };
@@ -145,7 +209,7 @@ async function countOn(options) {
 }
 
 /** Clicks the element at `index` on a fresh load of `page`: a problem when the page did not change, or when the click threw. */
-async function clickOn(options) {
+async function clickOn(options: ClickOptions): Promise<ClickResult> {
   const { tab, errors } = await openPage(options);
   const loaded = errors.length;
   const before = await tab.evaluate(inPage, SIGHT);
@@ -161,16 +225,51 @@ async function clickOn(options) {
       problems: [`/${options.page} element ${options.index} is gone on a fresh load`],
     };
   }
-  const problems = [];
+  const problems: string[] = [];
   for (const error of errors.slice(loaded)) problems.push(`${where} throws: ${error}`);
   if (before.sight === after.sight) problems.push(`${where} changes nothing`);
   return { clicked: true, name, problems };
 }
 
+/** What a sweep of `pages` needs: the browser, the site, and the pages to click in. */
+interface SweepOptions {
+  browser: Browser;
+  origin: string;
+  base: string;
+  pages: string[];
+  plant?: (tab: Tab) => Promise<void>;
+}
+
+/** What a sweep found: the pages and viewers it swept, the clicks, the problems, and the element names. */
+interface SweepReport {
+  pages: string[];
+  viewers: number;
+  viewersOn: Record<string, number>;
+  clicks: number;
+  problems: string[];
+  names: Set<string>;
+}
+
+/** What the checks are given: the browser, the built site and the pages that must be swept. */
+interface ClickFailuresOptions {
+  browser: Browser;
+  origin: string;
+  base: string;
+  dist: string;
+  mustSweep: string[];
+  mustClick?: string[];
+}
+
+/** The failures of the sweep, and a one-line summary of what it covered. */
+interface ClickFailuresResult {
+  failures: string[];
+  summary: string;
+}
+
 /** Runs `tasks` (functions that return a promise), `TABS` at a time. */
-async function inBatches(tasks) {
-  const results = [];
-  const batches = [];
+async function inBatches<Item>(tasks: Array<() => Promise<Item>>): Promise<Item[]> {
+  const results: Item[] = [];
+  const batches: Array<Array<() => Promise<Item>>> = [];
   for (let start = 0; start < tasks.length; start += TABS) {
     batches.push(tasks.slice(start, start + TABS));
   }
@@ -184,18 +283,25 @@ async function inBatches(tasks) {
  * `options.plant` runs on each fresh load before the click, so a check can prove
  * that a dead element is caught.
  */
-async function sweepViewers(options) {
+async function sweepViewers(options: SweepOptions): Promise<SweepReport> {
   const counted = await inBatches(options.pages.map((page) => () => countOn({ ...options, page })));
-  const problems = [];
-  const swept = [];
-  const report = { pages: swept, viewers: 0, viewersOn: {}, clicks: 0, problems, names: new Set() };
-  const clicks = [];
+  const problems: string[] = [];
+  const swept: string[] = [];
+  const report: SweepReport = {
+    pages: swept,
+    viewers: 0,
+    viewersOn: {},
+    clicks: 0,
+    problems,
+    names: new Set(),
+  };
+  const clicks: Array<() => Promise<ClickResult>> = [];
   for (const { page, viewers, count } of counted) {
     if (viewers === 0) continue;
     swept.push(`/${page}`);
     report.viewersOn[page] = viewers;
     report.viewers += viewers;
-    for (let index = 0; index < count; index += 1) {
+    for (let index = 0; index < (count ?? 0); index += 1) {
       clicks.push(() => clickOn({ ...options, page, index, viewers }));
     }
   }
@@ -209,7 +315,7 @@ async function sweepViewers(options) {
 }
 
 /** Dead elements in the first viewer of a page, one per way to look clickable, and one whose click throws: the sweep must report each. */
-async function plantDeadElements(tab) {
+async function plantDeadElements(tab: Tab): Promise<void> {
   await tab.evaluate(() => {
     const canvas = document.querySelector(".viz .canvas");
     const button = document.createElement("span");
@@ -237,7 +343,7 @@ const FIX = "make it plain, or make the click do something (AGENTS.md, Docs and 
  * too weak. Each page of `options.mustSweep` (a query makes its own page) needs a clicked
  * viewer; each name in `options.mustClick` needs a click. Returns failures and a summary.
  */
-export async function clickFailures(options) {
+export async function clickFailures(options: ClickFailuresOptions): Promise<ClickFailuresResult> {
   const site = { browser: options.browser, origin: options.origin, base: options.base };
   const links = options.mustSweep.filter((page) => page.includes("?"));
   const swept = await sweepViewers({ ...site, pages: [...builtPages(options.dist), ...links] });

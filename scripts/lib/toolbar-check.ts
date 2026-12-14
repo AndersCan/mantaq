@@ -1,5 +1,7 @@
+import type { WalkOptions } from "./next-labels.ts";
+
 /** On events, Zoom in and then Fit each change the percent the toolbar shows, and Fit then has nothing left to do. */
-export async function toolbarFailures(options) {
+export async function toolbarFailures(options: WalkOptions) {
   const tab = await options.browser.newPage();
   await tab.goto(`${options.origin}${options.base}getting-started/events/`);
   const viewer = tab.locator(".mantaq-tutorial").first();

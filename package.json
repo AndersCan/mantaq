@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "scripts:test": "node --import ./scripts/test-home.import.ts --test scripts/lib/test-home.test.ts scripts/oxlint-plugin.test.ts",
-    "ready": "vp check && vp run guard && vp run bump:check && vp run workflows:check && vp run peer:check && vp run knip && vp run docs:check && vp run scripts:test && vp run -r test && vp run -r build && node scripts/docs-live-check.mjs && node scripts/ai-label-check.ts",
+    "ready": "vp check && vp run guard && vp run bump:check && vp run workflows:check && vp run peer:check && vp run knip && vp run docs:check && vp run scripts:test && vp run -r test && vp run -r build && node scripts/docs-live-check.ts && node scripts/ai-label-check.ts",
     "guard": "node scripts/vision-guard.ts",
     "bump:check": "node --import ./scripts/test-home.import.ts --test scripts/bump-check.test.ts && node scripts/bump-check.ts",
     "peer:check": "node --import ./scripts/test-home.import.ts --test scripts/core-peer.test.ts",
