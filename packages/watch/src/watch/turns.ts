@@ -24,7 +24,7 @@ export interface MachineTurns {
 /** A turn in progress: the entries it kept, and the function its message goes to. */
 interface Turn {
   entries: VizLiveStep[];
-  send: (message: StepMessage) => void;
+  send?: (message: StepMessage) => void;
 }
 
 function nullJson(): VizJson {
@@ -34,8 +34,6 @@ function nullJson(): VizJson {
 function nullLast(): StepMessage["last"] {
   return JSON.parse("null");
 }
-
-function ignoreMessage(): void {}
 
 /**
  * Watches one machine and sends one step message per synchronous turn that changes it, deferred to the turn's end.
@@ -57,11 +55,11 @@ export function machineTurns(made: Made, options: TurnOptions): MachineTurns {
     }
   }
 
-  function startedSend(): (message: StepMessage) => void {
+  function startedSend(): ((message: StepMessage) => void) | undefined {
     try {
       return options.turnStarted();
     } catch {
-      return ignoreMessage;
+      return undefined;
     }
   }
 
@@ -100,10 +98,11 @@ export function machineTurns(made: Made, options: TurnOptions): MachineTurns {
 
   function endTurn(ended: Turn): void {
     turn = undefined;
-    if (stopped) return;
+    const send = ended.send;
+    if (stopped || send === undefined) return;
     quietly(() => {
       try {
-        ended.send(buildStep(ended.entries));
+        send(buildStep(ended.entries));
       } catch {
         return;
       }

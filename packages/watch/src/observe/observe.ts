@@ -11,8 +11,8 @@ import { whereOf } from "./where.ts";
 interface Watched {
   actor: AnyActor<unknown>;
   part: ObservedPart;
-  prefix: string;
-  lastState: string;
+  /** Set for a map child only: `<map>.<state>`, the state `leave` compares against. */
+  lastState?: string;
   leaving: boolean;
   stopPart: () => void;
 }
@@ -74,15 +74,9 @@ export function observe(made: Made, options: ObserveOptions): Observed {
   let stopped = false;
 
   function watch(actor: AnyActor<unknown>, part: ObservedPart): void {
-    const prefix = prefixOf(part);
-    const record: Watched = {
-      actor,
-      part,
-      prefix,
-      lastState: prefix + actor.state.name,
-      leaving: false,
-      stopPart: noop,
-    };
+    const record: Watched = { actor, part, leaving: false, stopPart: noop };
+    const ref = part.ref;
+    if (ref !== undefined && "map" in ref) record.lastState = `${ref.map}.${actor.state.name}`;
     watched.push(record);
     record.stopPart = watchPart(actor, {
       root,
@@ -122,7 +116,7 @@ export function observe(made: Made, options: ObserveOptions): Observed {
     } finally {
       if (record !== undefined) {
         record.leaving = true;
-        if (record.lastState === record.prefix + record.actor.state.name) drop(record);
+        if (record.lastState === `${child.map}.${record.actor.state.name}`) drop(record);
       }
     }
   }
@@ -180,12 +174,6 @@ function tell(report: () => void): void {
   } catch (error: unknown) {
     void error;
   }
-}
-
-/** "" for the root; `<name>.` for a region, another actor, or a child map. */
-function prefixOf(part: ObservedPart): string {
-  if (part.ref === undefined) return "";
-  return "region" in part.ref ? `${part.ref.region}.` : `${part.ref.map}.`;
 }
 
 /** Whether a watched part is the map child `child` names. */
