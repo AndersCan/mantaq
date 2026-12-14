@@ -599,7 +599,7 @@ type CreatedOf<E extends AnyEventRef> =
 
 ## Surface rules
 
-The goal, restated for the public surface. `scripts/vision-guard.mjs`
+The goal, restated for the public surface. `scripts/vision-guard.ts`
 enforces these mechanically; `typecheck.test.ts` enforces type = behavior. This
 document is the oracle for API taste. The product.
 

@@ -99,7 +99,7 @@ Stryker break: core 89.5 (root `stryker.config.json`, virtual-clock excluded), s
 Machine checks, not taste. Harness is the oracle. Four gates:
 
 1. **No type escapes in `packages/core/src`**: `as any`, `as unknown as`, `@ts-expect-error`, `@ts-ignore`, `@ts-nocheck` fail `vp run guard`. `typescript/no-explicit-any` = error repo-wide. No `throw` in library src (`mantaq/no-throw`: core/sugar/traversal/test). Errors = values (Either).
-2. **Export budget**: `packages/core/src/index.ts` capped (`scripts/vision-guard.mjs`). No public `Internal*` except allowlist (`InternalEvent` = public event contract).
+2. **Export budget**: `packages/core/src/index.ts` capped (`scripts/vision-guard.ts`). No public `Internal*` except allowlist (`InternalEvent` = public event contract).
 3. **Impl size ceiling**: `packages/core/src` capped per file and total. Growth fails → "reduce complexity" has gradient.
 4. **Determinism**: no `Date.now`, `Math.random`, `performance.now` in core runtime. Only `real-clock.ts` reads wall clock. Same inputs → same trace.
 

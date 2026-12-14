@@ -5,18 +5,23 @@ import { test } from "node:test";
 
 const packagesDir = join(new URL("..", import.meta.url).pathname, "packages");
 
+interface PackageManifest {
+  private?: boolean;
+  dependencies?: Record<string, string>;
+}
+
 function publishableManifests() {
-  const found = [];
+  const found: { file: string; json: PackageManifest }[] = [];
   for (const entry of readdirSync(packagesDir, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
     const file = join(packagesDir, entry.name, "package.json");
-    const json = JSON.parse(readFileSync(file, "utf8"));
+    const json: PackageManifest = JSON.parse(readFileSync(file, "utf8"));
     if (json.private !== true) found.push({ file, json });
   }
   return found;
 }
 
-test("no publishable package lists @mantaq/core under dependencies", () => {
+void test("no publishable package lists @mantaq/core under dependencies", () => {
   for (const { file, json } of publishableManifests()) {
     assert.equal(
       json.dependencies?.["@mantaq/core"],

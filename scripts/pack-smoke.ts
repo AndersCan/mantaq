@@ -25,7 +25,13 @@ import { join, resolve } from "node:path";
 const ROOT = resolve(import.meta.dirname, "..");
 const PACKAGES = ["utils", "core", "pbt", "traversal", "sugar", "viz", "watch", "inspect"];
 
-function run(command, args, cwd) {
+interface RunOptions {
+  args: string[];
+  cwd: string;
+}
+
+function run(command: string, options: RunOptions): string {
+  const { args, cwd } = options;
   return execFileSync(command, args, {
     cwd,
     encoding: "utf8",
@@ -33,25 +39,29 @@ function run(command, args, cwd) {
   });
 }
 
-function fail(message) {
+function fail(message: string) {
   console.error(`pack-smoke: FAIL ${message}`);
   process.exitCode = 1;
 }
 
-function check(condition, message) {
+interface CheckOptions {
+  message: string;
+}
+
+function check(condition: boolean, options: CheckOptions) {
+  const { message } = options;
   if (condition) console.log(`pack-smoke: ok   ${message}`);
   else fail(message);
 }
 
 /** Packs each package; returns its tarball path by name. */
-function packAll(tarballs) {
-  const files = {};
+function packAll(tarballs: string): Record<string, string> {
+  const files: Record<string, string> = {};
   for (const name of PACKAGES) {
-    const out = run(
-      "vp",
-      ["pm", "pack", "--pack-destination", tarballs],
-      join(ROOT, "packages", name),
-    );
+    const out = run("vp", {
+      args: ["pm", "pack", "--pack-destination", tarballs],
+      cwd: join(ROOT, "packages", name),
+    });
     const file = out
       .split("\n")
       .map((line) => line.trim())
@@ -63,17 +73,15 @@ function packAll(tarballs) {
   return files;
 }
 
-/**
- * @typedef {object} InstallAppOptions
- * @property {Record<string, string>} files Each package's tarball path, by name.
- */
+interface InstallAppOptions {
+  /** Each package's tarball path, by name. */
+  files: Record<string, string>;
+}
 
 /**
  * Installs the tarballs into `app`, next to a real vite and astro.
- * @param {string} app
- * @param {InstallAppOptions} options
  */
-function installApp(app, options) {
+function installApp(app: string, options: InstallAppOptions) {
   const { files } = options;
   const overrides = Object.fromEntries(
     PACKAGES.filter((name) => name !== "inspect").map((name) => [
@@ -96,46 +104,58 @@ function installApp(app, options) {
       overrides,
     }),
   );
-  run("npm", ["install", "--no-audit", "--no-fund"], app);
+  run("npm", { args: ["install", "--no-audit", "--no-fund"], cwd: app });
   copyFileSync(join(ROOT, "packages/inspect/src/fixtures/retry.ts"), join(app, "retry.ts"));
 }
 
-function checkBins(app) {
-  const installed = JSON.parse(
+interface InstalledPackage {
+  bin?: Record<string, string>;
+  exports: Record<string, unknown>;
+}
+
+function checkBins(app: string) {
+  const installed: InstalledPackage = JSON.parse(
     readFileSync(join(app, "node_modules/@mantaq/inspect/package.json"), "utf8"),
   );
-  check(
-    installed.bin?.["mantaq-check-site"] !== undefined,
-    "inspect tarball has the mantaq-check-site bin",
-  );
+  check(installed.bin?.["mantaq-check-site"] !== undefined, {
+    message: "inspect tarball has the mantaq-check-site bin",
+  });
   const usage = spawnSync(join(app, "node_modules/.bin/mantaq-check-site"), [], {
     encoding: "utf8",
   });
-  check(
-    usage.status === 2 && usage.stderr.includes("usage: mantaq-check-site <dir>"),
-    "mantaq-check-site with no arguments exits 2 with the usage line (needs no playwright)",
-  );
-  check(!("./live-embedded" in installed.exports), "inspect tarball has no live-embedded export");
+  check(usage.status === 2 && usage.stderr.includes("usage: mantaq-check-site <dir>"), {
+    message:
+      "mantaq-check-site with no arguments exits 2 with the usage line (needs no playwright)",
+  });
+  check(!("./live-embedded" in installed.exports), {
+    message: "inspect tarball has no live-embedded export",
+  });
   checkVizCli(app);
 }
 
 /** `mantaq-viz` from the tarball writes a document for a machine file, with no Vite involved. */
-function checkVizCli(app) {
+function checkVizCli(app: string) {
   const bin = join(app, "node_modules/.bin/mantaq-viz");
   const usage = spawnSync(bin, [], { cwd: app, encoding: "utf8" });
-  check(
-    usage.status === 2 && usage.stderr === "usage: mantaq-viz <files...>\n",
-    "mantaq-viz with no arguments exits 2 with the usage line",
-  );
+  check(usage.status === 2 && usage.stderr === "usage: mantaq-viz <files...>\n", {
+    message: "mantaq-viz with no arguments exits 2 with the usage line",
+  });
   const ran = spawnSync(bin, ["retry.ts"], { cwd: app, encoding: "utf8" });
-  const machines = ran.status === 0 ? JSON.parse(ran.stdout).machines : [];
-  check(
-    machines.length === 1 && machines[0].id === "retry",
-    "mantaq-viz retry.ts writes a document with the retry machine",
-  );
+  const machines: { id: string }[] = ran.status === 0 ? JSON.parse(ran.stdout).machines : [];
+  check(machines.length === 1 && machines[0].id === "retry", {
+    message: "mantaq-viz retry.ts writes a document with the retry machine",
+  });
 }
 
-function checkPlugin(app) {
+interface PluginReport {
+  results: Record<string, boolean>;
+  page: string;
+  entryStatus: number;
+  schemaVersion: number;
+  pageJsCheck: { imports: boolean; htmlBreaking: boolean; scriptEnds: number };
+}
+
+function checkPlugin(app: string) {
   writeFileSync(
     join(app, "check.mjs"),
     `
@@ -176,20 +196,30 @@ scriptEnds: standalone.match(/<\\/script/gi)?.length ?? 0,
 console.log(JSON.stringify({ results, page, entryStatus, schemaVersion: doc.schemaVersion, pageJsCheck }));
 `,
   );
-  const out = JSON.parse(run("node", ["check.mjs"], app).trim().split("\n").pop());
-  for (const [id, found] of Object.entries(out.results)) check(found, `${id} resolves to a file`);
-  check(
-    out.page.includes("<style>") && out.page.includes("viz-main"),
-    "plugin page carries a stylesheet",
+  const out: PluginReport = JSON.parse(
+    run("node", { args: ["check.mjs"], cwd: app })
+      .trim()
+      .split("\n")
+      .pop() ?? "",
   );
-  check(out.entryStatus === 200, "plugin page serves the live entry");
-  check(out.schemaVersion === 20, "plugin serves a v20 document");
-  check(!out.pageJsCheck.imports, "page.js imports nothing: every dependency is bundled");
-  check(!out.pageJsCheck.htmlBreaking, "page.js holds no </script, <script or <!--");
-  check(out.pageJsCheck.scriptEnds === 1, "pageHtml inlines page.js in one script element");
+  for (const [id, found] of Object.entries(out.results)) {
+    check(found, { message: `${id} resolves to a file` });
+  }
+  check(out.page.includes("<style>") && out.page.includes("viz-main"), {
+    message: "plugin page carries a stylesheet",
+  });
+  check(out.entryStatus === 200, { message: "plugin page serves the live entry" });
+  check(out.schemaVersion === 20, { message: "plugin serves a v20 document" });
+  check(!out.pageJsCheck.imports, {
+    message: "page.js imports nothing: every dependency is bundled",
+  });
+  check(!out.pageJsCheck.htmlBreaking, { message: "page.js holds no </script, <script or <!--" });
+  check(out.pageJsCheck.scriptEnds === 1, {
+    message: "pageHtml inlines page.js in one script element",
+  });
 }
 
-function checkAstro(app) {
+function checkAstro(app: string) {
   const site = join(app, "site");
   mkdirSync(join(site, "src", "pages"), { recursive: true });
   copyFileSync(join(app, "retry.ts"), join(site, "retry.ts"));
@@ -216,16 +246,15 @@ import Machines from "@mantaq/inspect/astro/Machines.astro";
 <html><body><Machines pages={{ "": ["retry.ts"] }} /></body></html>
 `,
   );
-  run(join(app, "node_modules/.bin/astro"), ["build", "--root", site], app);
+  run(join(app, "node_modules/.bin/astro"), { args: ["build", "--root", site], cwd: app });
   const html = readFileSync(join(site, "dist/index.html"), "utf8");
-  check(html.includes("mantaq-machine"), "astro build renders a Machine");
-  check(
-    readFileSync(join(site, "dist/machines/index.html"), "utf8").includes("mantaq-machines"),
-    "astro build renders Machines",
-  );
+  check(html.includes("mantaq-machine"), { message: "astro build renders a Machine" });
+  check(readFileSync(join(site, "dist/machines/index.html"), "utf8").includes("mantaq-machines"), {
+    message: "astro build renders Machines",
+  });
   check(
     readdirSync(join(site, "dist/_astro")).some((file) => file.endsWith(".js")),
-    "astro build emits the viewer script",
+    { message: "astro build emits the viewer script" },
   );
 }
 

@@ -15,21 +15,27 @@ const MAX_ALLOC_GROWTH = Number(process.env.MANTAQ_BENCH_ALLOC_GROWTH ?? 0.5);
 // so a percentage alone is meaningless there. Growth must exceed both limits to fail.
 const ALLOC_SLACK_BYTES = Number(process.env.MANTAQ_BENCH_ALLOC_SLACK ?? 256);
 
-const [dir, baseRef = "base"] = process.argv.slice(2);
+const [dir, baseRef = "base"]: string[] = process.argv.slice(2);
 
-function readSide(side) {
-  const timing = {};
-  const alloc = {};
+interface VitestResult {
+  latency: { mean: number };
+}
+
+function readSide(side: string): { timing: Record<string, number>; alloc: Record<string, number> } {
+  const timing: Record<string, number> = {};
+  const alloc: Record<string, number> = {};
   for (const round of readdirSync(join(dir, side))) {
     for (const file of readdirSync(join(dir, side, round))) {
-      const data = JSON.parse(readFileSync(join(dir, side, round, file), "utf8"));
+      const text = readFileSync(join(dir, side, round, file), "utf8");
       const name = file.replace(/\.json$/, "");
       if (name === "alloc") {
-        for (const [workload, bytes] of Object.entries(data)) {
+        const bytesByWorkload: Record<string, number> = JSON.parse(text);
+        for (const [workload, bytes] of Object.entries(bytesByWorkload)) {
           alloc[workload] = Math.min(alloc[workload] ?? Infinity, bytes);
         }
       } else {
-        timing[name] = Math.min(timing[name] ?? Infinity, data.latency.mean);
+        const result: VitestResult = JSON.parse(text);
+        timing[name] = Math.min(timing[name] ?? Infinity, result.latency.mean);
       }
     }
   }

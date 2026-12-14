@@ -14,7 +14,7 @@
   ],
   "workspaces": {
     ".": {
-      "entry": ["scripts/bench-compare.mjs"]
+      "entry": ["scripts/bench-compare.ts"]
     },
     "apps/docs": {
       "entry": ["src/content/docs/*.ts", "src/tutorial/meal-*.ts", "src/design/*.ts"],

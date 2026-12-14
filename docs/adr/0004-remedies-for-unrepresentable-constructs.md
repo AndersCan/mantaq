@@ -6,7 +6,7 @@ Status: accepted. Closes #286.
 
 Per the #284 audit some constructs cannot be drawn faithfully from structure alone. `vision.md` says
 core changes only when the diagram cannot be faithful without it. Core is budgeted at 1800 lines, 650
-per file and 32 exports (`scripts/vision-guard.mjs:45-47`). There are no declarative guards: one way
+per file and 32 exports (`scripts/vision-guard.ts:45-47`). There are no declarative guards: one way
 of doing things.
 
 ## Decision
