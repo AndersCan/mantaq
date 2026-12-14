@@ -98,17 +98,34 @@ export function readCoverage(reader: Reader, at: Field): VizCoverage | null {
   return fail(reader, at, { message: "expected null or { hits: integer }", fallback: null });
 }
 
-function toJson(value: unknown): VizJson | undefined {
-  if (value === null || typeof value === "boolean" || typeof value === "string") return value;
-  if (typeof value === "number") return Number.isFinite(value) ? value : undefined;
-  if (Array.isArray(value)) {
-    const items = value.map(toJson);
-    return items.every((item) => item !== undefined)
-      ? items.filter((item) => item !== undefined)
+/** Deepest container nesting a JSON value may have; deeper input is rejected, not walked. */
+export const MAX_JSON_DEPTH = 256;
+
+/** `depth` counts the containers enclosing the input. */
+interface ExceedsDepthOptions {
+  depth: number;
+}
+
+/** True when a container sits at MAX_JSON_DEPTH or deeper. */
+function exceedsDepth(input: unknown, options: ExceedsDepthOptions): boolean {
+  if (!(input instanceof Object)) return false;
+  if (options.depth >= MAX_JSON_DEPTH) return true;
+  const inner: ExceedsDepthOptions = { depth: options.depth + 1 };
+  return Object.values(input).some((child) => exceedsDepth(child, inner));
+}
+
+function toJson(input: unknown): VizJson | undefined {
+  if (input === null) return input;
+  if (typeof input === "boolean" || typeof input === "string") return input;
+  if (typeof input === "number") return Number.isFinite(input) ? input : undefined;
+  if (Array.isArray(input)) {
+    const elements = input.map(toJson);
+    return elements.every((element) => element !== undefined)
+      ? elements.filter((element) => element !== undefined)
       : undefined;
   }
-  if (!isRecord(value)) return undefined;
-  const entries = Object.entries(value).map(([key, child]) => [key, toJson(child)] as const);
+  if (!isRecord(input)) return undefined;
+  const entries = Object.entries(input).map(([key, child]) => [key, toJson(child)] as const);
   if (entries.some(([, child]) => child === undefined)) return undefined;
   return Object.fromEntries(
     entries.flatMap(([key, child]) => (child === undefined ? [] : [[key, child]])),
@@ -116,10 +133,17 @@ function toJson(value: unknown): VizJson | undefined {
 }
 
 export function readJson(reader: Reader, at: Field): VizJson {
-  const value = toJson(at.record[at.key]);
-  return value === undefined
+  const input = at.record[at.key];
+  if (exceedsDepth(input, { depth: 0 })) {
+    return fail(reader, at, {
+      message: `expected JSON value at most ${MAX_JSON_DEPTH} levels deep`,
+      fallback: null,
+    });
+  }
+  const parsed = toJson(input);
+  return parsed === undefined
     ? fail(reader, at, { message: "expected JSON value", fallback: null })
-    : value;
+    : parsed;
 }
 
 export function readList<T>(

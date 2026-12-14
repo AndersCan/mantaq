@@ -480,3 +480,142 @@ describe("ActorMap listener directed mutation tests", () => {
     expect(removed).toEqual([]);
   });
 });
+
+interface FreshOptions {
+  autoReap?: boolean;
+  done?: boolean;
+}
+
+describe("ActorMap listener mutation tests, fresh children", () => {
+  function fresh(options: FreshOptions = {}) {
+    const children: Array<ReturnType<typeof fakeChild>> = [];
+    const disposals: Array<() => number> = [];
+    const map = createActorMap(
+      () => {
+        const stats: ChildStats = { disposeCalls: () => 0, doneSubs: () => 0 };
+        const child = fakeChild(stats, { done: options.done });
+        children.push(child);
+        disposals.push(stats.disposeCalls);
+        return child;
+      },
+      { autoReap: options.autoReap === true },
+    );
+    return { map, children, disposals };
+  }
+
+  test("hears spawn and remove by name and stops after unsubscribe", () => {
+    const { map } = fresh();
+    const spawned: string[] = [];
+    const removed: string[] = [];
+    const offSpawn = map.on("spawn", { fn: (key) => spawned.push(key) });
+    map.on("remove", { fn: (key) => removed.push(key) });
+    map.spawn("a");
+    map.spawn("b");
+    map.kill("a");
+    expect(spawned).toEqual(["a", "b"]);
+    expect(removed).toEqual(["a"]);
+    offSpawn();
+    map.spawn("c");
+    expect(spawned).toEqual(["a", "b"]);
+    expect(removed).toEqual(["a"]);
+  });
+
+  test("runs listeners in add order and a throwing one stops nothing", () => {
+    const { map } = fresh();
+    const calls: string[] = [];
+    map.on("spawn", {
+      fn: () => {
+        calls.push("first");
+        throw new Error("boom");
+      },
+    });
+    map.on("spawn", { fn: () => calls.push("second") });
+    map.spawn("a");
+    expect(calls).toEqual(["first", "second"]);
+    expect(map.has("a")).toBe(true);
+  });
+
+  test("a removed child is disposed only after every remove listener heard it", () => {
+    const { map, disposals } = fresh();
+    map.spawn("a");
+    const seen: Array<{ has: boolean; disposed: number }> = [];
+    const probe = { fn: () => seen.push({ has: map.has("a"), disposed: disposals[0]() }) };
+    map.on("remove", probe);
+    map.on("remove", probe);
+    map.kill("a");
+    expect(seen).toEqual([
+      { has: false, disposed: 0 },
+      { has: false, disposed: 0 },
+    ]);
+    expect(disposals[0]()).toBe(1);
+  });
+
+  test("a spawn a listener makes is reported after the current spawn reached every listener", () => {
+    const { map } = fresh();
+    const order: string[] = [];
+    map.on("spawn", {
+      fn: (key) => {
+        order.push(`first:${key}`);
+        if (key === "a") map.spawn("b");
+      },
+    });
+    map.on("spawn", { fn: (key) => order.push(`second:${key}`) });
+    map.spawn("a");
+    expect(order).toEqual(["first:a", "second:a", "first:b", "second:b"]);
+    expect(map.keys()).toEqual(["a", "b"]);
+  });
+
+  test("dispose from inside a listener finishes the delivery, then clears listeners", () => {
+    const { map, disposals } = fresh();
+    const heard: string[] = [];
+    map.on("spawn", {
+      fn: (key) => {
+        heard.push(key);
+        if (key === "a") map.dispose();
+      },
+    });
+    map.spawn("a");
+    expect(map.has("a")).toBe(false);
+    expect(disposals[0]()).toBe(1);
+    map.spawn("c");
+    expect(map.has("c")).toBe(true);
+    expect(heard).toEqual(["a"]);
+  });
+
+  test("spawn during dispose does nothing", () => {
+    const { map } = fresh();
+    map.spawn("a");
+    map.on("remove", { fn: () => map.spawn("z") });
+    map.dispose();
+    expect(map.has("z")).toBe(false);
+    expect(map.size).toBe(0);
+  });
+
+  test("a remove listener that refills its key keeps the refilled child", () => {
+    const { map } = fresh();
+    map.spawn("a");
+    const removed: string[] = [];
+    map.on("remove", {
+      fn: (key) => {
+        removed.push(key);
+        if (removed.length === 1) map.spawn(key);
+      },
+    });
+    map.spawn("a");
+    expect(map.has("a")).toBe(true);
+    expect(removed).toEqual(["a"]);
+  });
+
+  test("an auto-reaped child is reported as removed and disposed", async () => {
+    const { map, children, disposals } = fresh({ autoReap: true });
+    const removed: string[] = [];
+    map.on("remove", { fn: (key) => removed.push(key) });
+    map.spawn("a");
+    children[0].emitDone();
+    expect(map.has("a")).toBe(false);
+    expect(removed).toEqual(["a"]);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(disposals[0]()).toBe(1);
+  });
+});

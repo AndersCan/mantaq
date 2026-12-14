@@ -6,6 +6,7 @@ export * from "./schema.ts";
 export { serializeViz } from "./serialize.ts";
 export { parseViz, validateViz } from "./validate.ts";
 export type { VizIssue } from "./validate.ts";
+export { parseWatchMessage } from "./validate/watch-message.ts";
 export { machineFindings, unreachableStates } from "./findings.ts";
 export type { VizFinding, VizFindingKind } from "./findings.ts";
 export { movesFrom, unhandledSends } from "./moves.ts";

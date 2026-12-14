@@ -291,12 +291,16 @@ export interface VizLiveTimer {
   eventName: string | null;
 }
 
-/** One live child of an actor map. */
-export interface VizLiveChild {
+/** One child of an actor map, where it is now. */
+export interface VizChild {
   map: string;
   key: string;
   /** Full state id, e.g. "photos.sendingPhoto". */
   state: string;
+}
+
+/** One live child of an actor map, as a driver reports it. */
+export interface VizLiveChild extends VizChild {
   /** `steps.length` when the driver first saw this child. */
   since: number;
 }
@@ -307,12 +311,20 @@ export interface VizRemovedChild extends VizLiveChild {
   until: number;
 }
 
-/** Where a running actor is, after the steps in `steps`. */
-export interface VizLiveState {
+/** Where a running actor is now: what anyone watching it can see. */
+export interface VizActorState {
   state: string;
   /** Region path -> its current full state id ("upload" -> "upload.sendingPhoto"); {} without regions. Actor maps are not listed here; see `children`. */
   regions: Record<string, string>;
   /** Live actor map children: maps sorted by name, then in the map's key order. [] without maps. */
+  children: VizChild[];
+  context: VizJson;
+  /** The current state's payload; null when it has none or is not serializable. */
+  payload: VizJson;
+}
+
+/** Where a running actor is after the steps in `steps`, with what only the driver running it knows. */
+export interface VizLiveState extends VizActorState {
   children: VizLiveChild[];
   /** Children that are gone, in the order they went; `state` is where each was when it went. Omitted: the driver does not report removals. */
   removed?: VizRemovedChild[];
@@ -321,9 +333,6 @@ export interface VizLiveState {
   /** Transitions an effect caused after the step's own one, sync or later, in order. */
   after: VizLiveStep[];
   timers: VizLiveTimer[];
-  context: VizJson;
-  /** The current state's payload; null when it has none or is not serializable. */
-  payload: VizJson;
   /** "held": effect bodies do not run; the Step tab names each waiting effect and the arrows that answer it. "real": they run. */
   effectMode: "held" | "real";
   /** Held effects of the active state still waiting for an answer (their state not left), in the order they started. [] in real mode. */
@@ -353,7 +362,28 @@ export interface VizDriver {
   dryWalk?(steps: ReadonlyArray<VizStep>): VizLiveState[];
   /** Called with the new state whenever the actor changes outside step()/reset() (an async effect result). */
   listen?(onChange: (state: VizLiveState) => void): void;
+  /**
+   * Set when the driver reports a run it does not control (a watch, ADR 0007): the steps the
+   * actor took so far. The viewer sends nothing to such a driver; `step` only replays these.
+   */
+  watched?(): ReadonlyArray<VizStep>;
 }
+
+/**
+ * What a watched app sends (ADR 0007). `open` comes first on every connection and carries the
+ * document; then one `step` per synchronous turn of a machine. `last: null`: the machine's state
+ * changed in a turn with no step (a child joined or left, an effect wrote context).
+ */
+export type VizWatchMessage =
+  | { kind: "open"; viz: VizDocument }
+  | {
+      kind: "step";
+      /** A `VizMachine.id` of the open's document. */
+      machine: string;
+      last: VizLiveState["last"];
+      after: VizLiveStep[];
+      state: VizActorState;
+    };
 
 export interface VizFuzzSequence {
   /** Shrunk replayable sequence, starting from a fresh actor. */

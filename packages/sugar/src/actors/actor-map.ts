@@ -234,7 +234,7 @@ export function createActorMap(
     disposing = true;
     generation += 1;
     try {
-      const failure = killEach({ keys: [...actors.keys()], kill });
+      const failure = killEach({ keys: Array.from(actors.keys()), kill });
       if (failure !== undefined) throw failure.error;
     } finally {
       settle(() => {
