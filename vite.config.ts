@@ -17,7 +17,7 @@ export default defineConfig({
   lint: {
     jsPlugins: [
       { name: "vite-plus", specifier: "vite-plus/oxlint-plugin" },
-      { name: "mantaq", specifier: "./scripts/oxlint-plugin.mjs" },
+      { name: "mantaq", specifier: "./scripts/oxlint-plugin.ts" },
     ],
     plugins: ["eslint", "typescript", "unicorn", "oxc", "import"],
     ignorePatterns: ["apps/docs/**"],
