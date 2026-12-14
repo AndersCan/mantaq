@@ -24,17 +24,19 @@ import type { EnvironmentModuleNode, Plugin, ViteDevServer } from "vite";
 import { existsSync, globSync, readFileSync } from "node:fs";
 import type { FuzzSettings, InspectedModule } from "../inspect/inspect.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { livePageHtml, serializeViz, UPDATE_EVENT } from "@mantaq/viz";
+import { PAGE_STYLESHEETS, pageHtml, serializeViz, UPDATE_EVENT } from "@mantaq/viz";
 import { normalizePath, searchForWorkspaceRoot } from "vite";
 import { projectRoot, vizDocument } from "../inspect/inspect.ts";
 import { analyzeModule } from "../ast/annotate/annotate.ts";
 import { Either } from "@mantaq/utils";
 import { fileURLToPath } from "node:url";
+import { inspectFiles } from "../viz-cli/inspect-files.ts";
+import { isPreviewFile, PREVIEW_SUFFIX } from "../viz-cli/preview-file.ts";
 import type { LoadSourceOptions } from "../ast/program.ts";
 import type { ProgramStore } from "../ast/programs/program-store.ts";
 
 /** @deprecated No mantaq code imports this export; removed in a later release. */
-export const STYLESHEETS = ["@mantaq/viz/viewer.css", "@mantaq/viz/page.css"];
+export const STYLESHEETS: string[] = [...PAGE_STYLESHEETS];
 
 export interface MantaqVizOptions {
   /** Files that export machines: paths or globs, relative to the Vite root. */
@@ -59,7 +61,8 @@ const PREVIEWS_RESOLVED = `\0${PREVIEWS}`;
 
 /** `<stem>.preview.ts` beside a machine file, when it exists. */
 function previewFileOf(machineFile: string): string | undefined {
-  const file = `${machineFile.replace(/\.[^./\\]+$/, "")}.preview.ts`;
+  const stem = machineFile.replace(/\.[^./\\]+$/, "");
+  const file = `${stem}${PREVIEW_SUFFIX}`;
   return existsSync(file) ? file : undefined;
 }
 
@@ -117,10 +120,27 @@ export function targetsSource(
   ].join("\n");
 }
 
-function machineFiles(root: string, patterns: ReadonlyArray<string>): string[] {
-  const files = patterns
-    .flatMap((pattern) => globSync(pattern, { cwd: root }))
-    .filter((file) => !file.endsWith(".preview.ts"));
+interface GlobOptions {
+  /** The folder the pattern is relative to. */
+  root: string;
+}
+
+/** The files a glob pattern matches under `options.root`, as globSync gives them. */
+function unsafeGlob(pattern: string, options: GlobOptions): string[] {
+  return globSync(pattern, { cwd: options.root });
+}
+
+interface MachineFilesOptions {
+  /** Paths or globs, relative to the root. */
+  patterns: ReadonlyArray<string>;
+  /** Default: globSync. */
+  glob?: (pattern: string, options: GlobOptions) => string[];
+}
+
+function machineFiles(root: string, options: MachineFilesOptions): string[] {
+  const glob = options.glob ?? unsafeGlob;
+  const matched = options.patterns.flatMap((pattern) => glob(pattern, { root }));
+  const files = matched.filter((file) => !isPreviewFile(file));
   return [...new Set(files.map((file) => (isAbsolute(file) ? file : resolve(root, file))))].sort();
 }
 
@@ -275,10 +295,21 @@ function servePreview(
   });
 }
 
-function stylesheets(): string {
-  return STYLESHEETS.map((id) => readFileSync(fileURLToPath(import.meta.resolve(id)), "utf8")).join(
-    "\n",
-  );
+/** One stylesheet `@mantaq/viz` ships, read from where it is installed. */
+function unsafeReadStylesheet(id: string): string {
+  return readFileSync(fileURLToPath(import.meta.resolve(id)), "utf8");
+}
+
+interface StylesheetsOptions {
+  /** Reads one stylesheet by its package subpath. */
+  read?: (id: string) => string;
+}
+
+/** The text of every PAGE_STYLESHEETS file, in order: the inspect page inlines it. */
+function stylesheets(options: StylesheetsOptions = {}): string {
+  const read = options.read ?? unsafeReadStylesheet;
+  const texts = PAGE_STYLESHEETS.map((id) => read(id));
+  return texts.join("\n");
 }
 
 interface SiteBuildContext {
@@ -312,25 +343,17 @@ function siteBuild(context: SiteBuildContext): Plugin {
       if (!standalone) this.emitFile({ type: "chunk", id: context.live, name: "mantaq-live" });
     },
     async generateBundle(_options, bundle) {
-      const results = [];
       const options = { fuzz: context.fuzz, programs: context.shared.programs };
       const load = { config: context.project.configFile };
-      for (const file of machineFiles(context.root(), context.patterns)) {
-        const inspected = await inspectFile(file, options, load).then(
-          (result) => Either.right(result),
-          (error: unknown) => Either.left({ error }),
-        );
-        if (Either.isLeft(inspected)) {
-          this.warn(`[mantaq-viz] ${file}: could not inspect (${String(inspected[0].error)})`);
-          continue;
-        }
-        results.push(inspected[1]);
-      }
+      const { text, warnings, failed } = await inspectFiles(
+        machineFiles(context.root(), { patterns: context.patterns }),
+        { inspect: (file) => inspectFile(file, options, load) },
+      );
       context.shared.programs = createProgramStore();
-      for (const warning of results.flatMap((result) => result.warnings)) {
-        this.warn(`[mantaq-viz] ${warning}`);
+      for (const { file, error } of failed) {
+        this.warn(`[mantaq-viz] ${file}: could not inspect (${String(error)})`);
       }
-      const text = serializeViz(vizDocument(results.flatMap((result) => result.machines)));
+      for (const warning of warnings) this.warn(`[mantaq-viz] ${warning}`);
       const dir = context.base.replace(/^\//, "");
       const entry = Object.values(bundle).find(
         (chunk) => chunk.type === "chunk" && chunk.isEntry && chunk.name === "mantaq-live",
@@ -343,11 +366,10 @@ function siteBuild(context: SiteBuildContext): Plugin {
       this.emitFile({
         type: "asset",
         fileName: `${dir}index.html`,
-        source: livePageHtml({
-          title: "mantaq viz",
-          source: "viz.json",
-          entry: posix.relative(dir === "" ? "." : dir, entry.fileName),
-          css: stylesheets(),
+        source: pageHtml({
+          source: { viz: "viz.json" },
+          script: { url: posix.relative(dir === "" ? "." : dir, entry.fileName) },
+          css: { text: stylesheets() },
         }),
       });
     },
@@ -397,7 +419,7 @@ export function mantaqViz(options: MantaqVizOptions): Plugin[] {
       project.configFile = config.configFile;
     },
     resolveId: resolveVirtual,
-    load: (id) => loadVirtual(id, { files: () => machineFiles(root, patterns), shared }),
+    load: (id) => loadVirtual(id, { files: () => machineFiles(root, { patterns }), shared }),
   };
   const plugin: Plugin = {
     name: "mantaq-viz",
@@ -418,7 +440,7 @@ export function mantaqViz(options: MantaqVizOptions): Plugin[] {
       let cached: Promise<Built> | null = null;
       const documents = new Map<string, FileDocument>();
       async function build(): Promise<Built> {
-        const files = machineFiles(server.config.root, patterns);
+        const files = machineFiles(server.config.root, { patterns });
         const context = { documents, files, fuzz, programs: shared.programs };
         const { text, warnings } = await documentText(server, context);
         for (const warning of warnings) server.config.logger.warn(`[mantaq-viz] ${warning}`);
@@ -457,11 +479,10 @@ export function mantaqViz(options: MantaqVizOptions): Plugin[] {
           next();
           return;
         }
-        const html = livePageHtml({
-          title: "mantaq viz",
-          source: `${base}viz.json`,
-          entry: `/@fs${live}`,
-          css: stylesheets(),
+        const html = pageHtml({
+          source: { viz: `${base}viz.json` },
+          script: { url: `/@fs${live}` },
+          css: { text: stylesheets() },
         });
         void server.transformIndexHtml(request.url ?? base, html).then((page) => {
           response.setHeader("content-type", "text/html");

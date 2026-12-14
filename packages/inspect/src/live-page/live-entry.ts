@@ -2,13 +2,13 @@
  * Entry of the page `@mantaq/inspect/vite` serves. Redraws when the dev
  * server reports a change, and when the machine code itself hot-updates.
  */
-import { UPDATE_EVENT } from "@mantaq/viz";
+import { PAGE_ROOT_ID, PAGE_SOURCE, UPDATE_EVENT } from "@mantaq/viz";
 import { previewed, targets } from "virtual:mantaq/targets";
 import { mountLiveDriven, takeTargets } from "./live-page.ts";
 import type { LiveTargets } from "./live-page.ts";
 
-const root = document.querySelector<HTMLElement>("#app");
-const source = root?.dataset["src"];
+const root = document.getElementById(PAGE_ROOT_ID);
+const source = root?.getAttribute(PAGE_SOURCE.viz) ?? undefined;
 const current: { targets: LiveTargets; previewed: ReadonlyArray<string> } = {
   targets,
   previewed,

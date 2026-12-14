@@ -35,12 +35,20 @@ afterAll(async () => {
 describe("mantaqViz", () => {
   test("serves the live page with the Vite client and the viewer entry", async () => {
     const page = await (await fetch(`${origin}/__mantaq/`)).text();
-    expect(page).toContain('<main id="app" data-src="/__mantaq/viz.json">');
-    expect(page).toContain("/@vite/client");
-    expect(page).toContain("<style>");
     const entry = page.match(/src="(\/@fs[^"]+live-entry\.ts)"/)?.[1] ?? "";
-    expect(entry).not.toBe("");
-    expect((await fetch(`${origin}${entry}`)).status).toBe(200);
+    expect({
+      root: page.match(/<main id="app"[^>]*>/)?.[0],
+      viteClient: page.includes("/@vite/client"),
+      style: page.includes("<style>"),
+      entry: entry !== "",
+      entryStatus: (await fetch(`${origin}${entry}`)).status,
+    }).toEqual({
+      root: '<main id="app" data-viz="/__mantaq/viz.json">',
+      viteClient: true,
+      style: true,
+      entry: true,
+      entryStatus: 200,
+    });
   });
 
   test("serves the document of every matched file", async () => {

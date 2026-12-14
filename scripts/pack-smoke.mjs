@@ -24,11 +24,6 @@ import { join, resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const PACKAGES = ["utils", "core", "pbt", "traversal", "sugar", "viz", "watch", "inspect"];
-const work = mkdtempSync(join(tmpdir(), "mantaq-pack-smoke-"));
-const tarballs = join(work, "tarballs");
-const app = join(work, "app");
-mkdirSync(tarballs);
-mkdirSync(app);
 
 function run(command, args, cwd) {
   return execFileSync(command, args, {
@@ -48,7 +43,8 @@ function check(condition, message) {
   else fail(message);
 }
 
-try {
+/** Packs each package; returns its tarball path by name. */
+function packAll(tarballs) {
   const files = {};
   for (const name of PACKAGES) {
     const out = run(
@@ -64,6 +60,21 @@ try {
     if (file === undefined) throw new Error(`no tarball packed for ${name}`);
     files[name] = file;
   }
+  return files;
+}
+
+/**
+ * @typedef {object} InstallAppOptions
+ * @property {Record<string, string>} files Each package's tarball path, by name.
+ */
+
+/**
+ * Installs the tarballs into `app`, next to a real vite and astro.
+ * @param {string} app
+ * @param {InstallAppOptions} options
+ */
+function installApp(app, options) {
+  const { files } = options;
   const overrides = Object.fromEntries(
     PACKAGES.filter((name) => name !== "inspect").map((name) => [
       `@mantaq/${name}`,
@@ -87,7 +98,9 @@ try {
   );
   run("npm", ["install", "--no-audit", "--no-fund"], app);
   copyFileSync(join(ROOT, "packages/inspect/src/fixtures/retry.ts"), join(app, "retry.ts"));
+}
 
+function checkBins(app) {
   const installed = JSON.parse(
     readFileSync(join(app, "node_modules/@mantaq/inspect/package.json"), "utf8"),
   );
@@ -103,28 +116,48 @@ try {
     "mantaq-check-site with no arguments exits 2 with the usage line (needs no playwright)",
   );
   check(!("./live-embedded" in installed.exports), "inspect tarball has no live-embedded export");
+  checkVizCli(app);
+}
 
+/** `mantaq-viz` from the tarball writes a document for a machine file, with no Vite involved. */
+function checkVizCli(app) {
+  const bin = join(app, "node_modules/.bin/mantaq-viz");
+  const usage = spawnSync(bin, [], { cwd: app, encoding: "utf8" });
+  check(
+    usage.status === 2 && usage.stderr === "usage: mantaq-viz <files...>\n",
+    "mantaq-viz with no arguments exits 2 with the usage line",
+  );
+  const ran = spawnSync(bin, ["retry.ts"], { cwd: app, encoding: "utf8" });
+  const machines = ran.status === 0 ? JSON.parse(ran.stdout).machines : [];
+  check(
+    machines.length === 1 && machines[0].id === "retry",
+    "mantaq-viz retry.ts writes a document with the retry machine",
+  );
+}
+
+function checkPlugin(app) {
   writeFileSync(
     join(app, "check.mjs"),
     `
 import { createServer } from "vite";
 import { mantaqViz } from "@mantaq/inspect/vite";
-import { existsSync } from "node:fs";
+import { pageHtml } from "@mantaq/viz";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const results = {};
-for (const id of ["@mantaq/viz", "@mantaq/viz/viewer", "@mantaq/viz/page", "@mantaq/viz/watch", "@mantaq/viz/viewer.css", "@mantaq/viz/page.css", "@mantaq/inspect"]) {
-  results[id] = existsSync(fileURLToPath(import.meta.resolve(id)));
+for (const id of ["@mantaq/viz", "@mantaq/viz/viewer", "@mantaq/viz/page", "@mantaq/viz/page.js", "@mantaq/viz/watch", "@mantaq/viz/viewer.css", "@mantaq/viz/page.css", "@mantaq/inspect"]) {
+results[id] = existsSync(fileURLToPath(import.meta.resolve(id)));
 }
 await import("@mantaq/viz/page");
 await import("@mantaq/viz/viewer");
 await import("@mantaq/inspect");
 const server = await createServer({
-  root: process.cwd(),
-  configFile: false,
-  logLevel: "silent",
-  server: { port: 0, host: "127.0.0.1" },
-  plugins: [mantaqViz({ machines: ["retry.ts"], fuzz: { iterations: 50 } })],
+root: process.cwd(),
+configFile: false,
+logLevel: "silent",
+server: { port: 0, host: "127.0.0.1" },
+plugins: [mantaqViz({ machines: ["retry.ts"], fuzz: { iterations: 50 } })],
 });
 await server.listen();
 const origin = "http://127.0.0.1:" + server.httpServer.address().port;
@@ -133,7 +166,14 @@ const entry = page.match(/src="(\\/@fs[^"]+)"/)?.[1];
 const entryStatus = (await fetch(origin + entry)).status;
 const doc = await (await fetch(origin + "/__mantaq/viz.json")).json();
 await server.close();
-console.log(JSON.stringify({ results, page, entryStatus, schemaVersion: doc.schemaVersion }));
+const pageJs = readFileSync(fileURLToPath(import.meta.resolve("@mantaq/viz/page.js")), "utf8");
+const standalone = pageHtml({ source: { watch: "/watch" }, script: { text: pageJs }, css: { text: "" } });
+const pageJsCheck = {
+imports: /\\bimport\\s*[("'{*]|\\bimport\\s+[\\w$]/.test(pageJs),
+htmlBreaking: /<\\/script|<script|<!--/i.test(pageJs),
+scriptEnds: standalone.match(/<\\/script/gi)?.length ?? 0,
+};
+console.log(JSON.stringify({ results, page, entryStatus, schemaVersion: doc.schemaVersion, pageJsCheck }));
 `,
   );
   const out = JSON.parse(run("node", ["check.mjs"], app).trim().split("\n").pop());
@@ -144,7 +184,12 @@ console.log(JSON.stringify({ results, page, entryStatus, schemaVersion: doc.sche
   );
   check(out.entryStatus === 200, "plugin page serves the live entry");
   check(out.schemaVersion === 20, "plugin serves a v20 document");
+  check(!out.pageJsCheck.imports, "page.js imports nothing: every dependency is bundled");
+  check(!out.pageJsCheck.htmlBreaking, "page.js holds no </script, <script or <!--");
+  check(out.pageJsCheck.scriptEnds === 1, "pageHtml inlines page.js in one script element");
+}
 
+function checkAstro(app) {
   const site = join(app, "site");
   mkdirSync(join(site, "src", "pages"), { recursive: true });
   copyFileSync(join(app, "retry.ts"), join(site, "retry.ts"));
@@ -182,8 +227,25 @@ import Machines from "@mantaq/inspect/astro/Machines.astro";
     readdirSync(join(site, "dist/_astro")).some((file) => file.endsWith(".js")),
     "astro build emits the viewer script",
   );
-} catch (error) {
-  fail(String(error));
-} finally {
-  rmSync(work, { recursive: true, force: true });
 }
+
+function main() {
+  const work = mkdtempSync(join(tmpdir(), "mantaq-pack-smoke-"));
+  const tarballs = join(work, "tarballs");
+  const app = join(work, "app");
+  mkdirSync(tarballs);
+  mkdirSync(app);
+  try {
+    const files = packAll(tarballs);
+    installApp(app, { files });
+    checkBins(app);
+    checkPlugin(app);
+    checkAstro(app);
+  } catch (error) {
+    fail(String(error));
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+main();

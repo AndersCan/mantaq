@@ -94,6 +94,13 @@ describe("arrival edges", () => {
     expect(view).toEqual(viewOf(state, { afters: [afterOne, afterY], lasts: [lastOne, NO_LAST] }));
   });
 
+  test("a same-length state with no steps and a last step leaves the view with no lasts", () => {
+    const view = viewOf(liveOf([]), { afters: [], lasts: [] });
+    const state = liveOf([], { last: lastThree });
+    expect(arrival(view, { state })).toEqual({ kind: "taken", dropped: 0 });
+    expect(view.lasts).toStrictEqual([]);
+  });
+
   test("drops the first step, then replaces the newest entry when the state is the same length", () => {
     const view = viewOf(liveOf([aStep, bStep]), {
       afters: [afterOne, afterTwo],

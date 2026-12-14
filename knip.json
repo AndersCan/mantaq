@@ -28,6 +28,9 @@
     "packages/codemod": {
       "ignoreDependencies": ["@mantaq/core"]
     },
+    "packages/viz": {
+      "entry": ["src/page/page-main.ts"]
+    },
     "packages/inspect": {
       "entry": ["src/fixtures/**/*.ts", "src/fixtures/**/*.mjs"],
       "ignoreDependencies": ["vitest"]

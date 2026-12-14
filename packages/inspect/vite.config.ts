@@ -14,14 +14,18 @@ export default defineConfig({
       "live-entry": "src/live-page/live-entry.ts",
       "preview-entry": "src/live-page/preview-entry.ts",
       "check-site-cli": "src/site-check/check-site-cli.ts",
+      "viz-cli": "src/viz-cli/viz-cli.ts",
     },
     dts: {
       generator: "tsgo",
     },
     exports: {
       devExports: true,
-      exclude: ["check-site-cli"],
-      bin: { "mantaq-check-site": "./src/site-check/check-site-cli.ts" },
+      exclude: ["check-site-cli", "viz-cli"],
+      bin: {
+        "mantaq-check-site": "./src/site-check/check-site-cli.ts",
+        "mantaq-viz": "./src/viz-cli/viz-cli.ts",
+      },
       // Shipped as source: Astro compiles it in the user's site.
       customExports: (exports) => ({
         ...exports,

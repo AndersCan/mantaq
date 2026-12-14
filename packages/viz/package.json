@@ -34,6 +34,7 @@
     "./page.css": "./src/viewer/page.css",
     "./page": "./src/viewer/page.ts",
     "./watch": "./src/viewer/watch/mount-watch.ts",
+    "./page.js": "./dist/page.js",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -44,6 +45,7 @@
       "./page.css": "./src/viewer/page.css",
       "./page": "./dist/page.mjs",
       "./watch": "./dist/watch.mjs",
+      "./page.js": "./dist/page.js",
       "./package.json": "./package.json"
     },
     "access": "public"
