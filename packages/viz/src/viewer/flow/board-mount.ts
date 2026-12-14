@@ -2,6 +2,7 @@ import { BOARD_PX_PER_UNIT, renderBoard } from "../graph.ts";
 import type { VizDocument, VizOutputRoutes } from "../../schema.ts";
 import { flowOfDocument } from "./flow.ts";
 import { html } from "../dom.ts";
+import { WATCH_NO_ORDER } from "../watch-texts/texts.ts";
 
 /** Board width in units where the board has no size yet (not laid out). */
 const BOARD_UNITS_UNMEASURED = 800;
@@ -15,6 +16,8 @@ export interface FlowBoardOptions {
   open: (machine: string) => void;
   /** Box to focus after mounting, e.g. the machine just left. */
   focusMachine?: string;
+  /** Set when the caller cannot know the handoffs (a watch): the board says nothing about order. */
+  noRoutes?: boolean;
 }
 
 /** The unmount of each root's board, so a second mount on the same root stops the first. */
@@ -34,7 +37,9 @@ export function mountFlowBoard(root: HTMLElement, options: FlowBoardOptions): ()
     flow.handoffs.length === 0
       ? [
           html(doc, "p", { class: "muted", role: "status" }, [
-            "No app code hands one machine's output to another, so these machines have no order yet.",
+            options.noRoutes === true
+              ? WATCH_NO_ORDER
+              : "No app code hands one machine's output to another, so these machines have no order yet.",
           ]),
         ]
       : [];

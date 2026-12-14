@@ -12,6 +12,8 @@ import type {
 } from "../schema.ts";
 import { affordance, html, onButtonPress, svg } from "./dom.ts";
 import { contextView } from "./context/context-view.ts";
+import { WATCH_NO_STEPS } from "./watch-texts/texts.ts";
+import { watchControls } from "./watch-texts/watch-controls.ts";
 import { LOCK_SLOT, textWidth } from "./layout.ts";
 import { markGroupState } from "./graph.ts";
 
@@ -36,6 +38,10 @@ export interface ExploreContext {
     picked?: { map: string; key: string } | null;
     /** Follow this child: Send in the map goes to it. */
     pick: (child: { map: string; key: string }) => void;
+    /** Set in a watch (ADR 0007): how many steps the page keeps. The controls are then Back and Now. */
+    newest?: number | undefined;
+    /** In a watch: why the followed child is no longer followed. */
+    gone?: string | undefined;
   };
 }
 
@@ -278,21 +284,27 @@ function sentBy(machine: VizMachine, step: VizLiveStep): string {
   return sender === null ? "" : `${sender === "" ? machine.id : sender} sent `;
 }
 
-function afterLine(
-  doc: Document,
-  context: { machine: VizMachine; step: VizLiveStep },
-): HTMLElement {
-  const { machine, step } = context;
+interface AfterLineContext {
+  machine: VizMachine;
+  step: VizLiveStep;
+  /** A watch: what caused a move is not known. */
+  watched: boolean;
+}
+
+function afterLine(doc: Document, context: AfterLineContext): HTMLElement {
+  const { machine, step, watched } = context;
   const lost = step.message !== undefined && step.message.dropped !== null;
   const receiver = partName(machine, step.actor);
   const tail = tailText(step, localName);
   const lead = lost ? "! " : "";
-  const on = step.message === undefined ? " on its own" : "";
+  // A watch sees moves, not who caused them: only a driver knows a move had no sender.
+  const unsent = step.message === undefined && !watched;
+  const alone = unsent ? " on its own" : "";
   const from = sentBy(machine, step);
   const body =
     from !== "" || lost
       ? [from, code(doc, step.event), ` to ${receiver}: ${tail}`]
-      : [`${receiver} took `, code(doc, step.event), `${on}: ${tail}`];
+      : [`${receiver} took `, code(doc, step.event), `${alone}: ${tail}`];
   return html(
     doc,
     "p",
@@ -304,19 +316,20 @@ function afterLine(
   );
 }
 
-function stepItem(
-  doc: Document,
-  context: {
-    machine: VizMachine;
-    index: number;
-    total: number;
-    step: VizStep;
-    own: VizLiveStep | null;
-    rows: ReadonlyArray<VizLiveStep>;
-    routes: VizOutputRoutes | undefined;
-  },
-): HTMLElement {
-  const { machine, step, own, rows, routes } = context;
+interface StepItemContext {
+  machine: VizMachine;
+  index: number;
+  total: number;
+  step: VizStep;
+  own: VizLiveStep | null;
+  rows: ReadonlyArray<VizLiveStep>;
+  routes: VizOutputRoutes | undefined;
+  /** A watch: what caused a move is not known. */
+  watched: boolean;
+}
+
+function stepItem(doc: Document, context: StepItemContext): HTMLElement {
+  const { machine, step, own, rows, routes, watched } = context;
   const newest = context.index === context.total - 1;
   const taken = new Set(rows.filter((entry) => entry.message).map((entry) => entry.event));
   const extras = (entry: VizLiveStep) => [
@@ -341,7 +354,10 @@ function stepItem(
           : outcomeText(doc, machine, head)),
       ]),
       ...(head === null ? [] : extras(head)),
-      ...rows.flatMap((entry) => [afterLine(doc, { machine, step: entry }), ...extras(entry)]),
+      ...rows.flatMap((entry) => [
+        afterLine(doc, { machine, step: entry, watched }),
+        ...extras(entry),
+      ]),
     ],
   );
 }
@@ -353,20 +369,24 @@ function runList(
 ): HTMLElement {
   const { state, routes, lasts } = live;
   const total = state.steps.length;
+  const watchEmpty = live.newest === 0 ? WATCH_NO_STEPS : undefined;
+  const empty =
+    live.newest === undefined
+      ? "No steps yet. Click an arrow on the board to send its event. Its ? opens Details, where you can change what it sends."
+      : watchEmpty;
   const items = state.steps.map((step, index) => {
     const own = lasts[index] ?? null;
     const after = index === total - 1 ? state.after : (live.afters?.[index] ?? []);
     // An advance's own entry is the first move its timer caused: it reads as a row.
     const rows = step.kind === "advance" && own !== null ? [own, ...after] : after;
-    return stepItem(doc, { machine, index, total, step, own, rows, routes });
+    const watched = live.newest !== undefined;
+    return stepItem(doc, { machine, index, total, step, own, rows, routes, watched });
   });
   // A driver that threw reports an entry that no step of the walk owns.
   return html(doc, "div", { class: "explore-live" }, [
-    total === 0
-      ? html(doc, "p", { class: "muted", "data-live-empty": "" }, [
-          "No steps yet. Click an arrow on the board to send its event. Its ? opens Details, where you can change what it sends.",
-        ])
-      : html(doc, "ol", { class: "explore-run" }, items),
+    total > 0 || empty === undefined
+      ? html(doc, "ol", { class: "explore-run" }, items)
+      : html(doc, "p", { class: "muted", "data-live-empty": "" }, [empty]),
     state.last !== null && state.last !== lasts[total - 1] ? errorLine(doc, state.last) : null,
   ]);
 }
@@ -396,6 +416,9 @@ function liveParts(doc: Document, options: LivePartsOptions): Array<HTMLElement 
   };
   return [
     runList(doc, machine, live),
+    live.gone === undefined
+      ? null
+      : html(doc, "p", { class: "muted", "data-followed-gone": "" }, [live.gone]),
     ...childrenSections(doc, machine, moves),
     ...(final ? [] : waitingSection(doc, { machine, live, final })),
     final ? null : timersSection(doc, { state, send: live.send }),
@@ -427,24 +450,29 @@ export function explorePanel(doc: Document, context: ExploreContext): ExplorePar
     },
     [
       ...liveParts(doc, { machine, live, final }),
-      html(doc, "div", { class: "explore-controls" }, [
-        button(doc, ["Back"], {
-          onClick: () => context.rewind(length - 1),
-          disabled: length === 0,
-          attrs: { "data-explore-action": "back" },
-        }),
-        button(doc, ["Reset"], {
-          onClick: () => context.rewind(0),
-          disabled: length === 0,
-          attrs: { "data-explore-action": "reset" },
-        }),
-      ]),
+      ...(live.newest === undefined
+        ? [
+            html(doc, "div", { class: "explore-controls" }, [
+              button(doc, ["Back"], {
+                onClick: () => context.rewind(length - 1),
+                disabled: length === 0,
+                attrs: { "data-explore-action": "back" },
+              }),
+              button(doc, ["Reset"], {
+                onClick: () => context.rewind(0),
+                disabled: length === 0,
+                attrs: { "data-explore-action": "reset" },
+              }),
+            ]),
+          ]
+        : watchControls(doc, { at: length, newest: live.newest, rewind: context.rewind })),
     ],
   );
-  const liveContext = shown.own ? live.state.context : undefined;
+  const unshared = live.newest !== undefined && live.state.context === null;
+  const liveContext = shown.own && !unshared ? live.state.context : undefined;
   return {
     step,
-    context: contextView(doc, { declared: shown.declared, live: liveContext, own: shown.own }),
+    context: contextView(doc, { ...shown, live: liveContext, unshared }),
   };
 }
 

@@ -2,6 +2,7 @@ import { decodeLiveSteps, encodeLiveStep } from "../../moves.ts";
 import type { NavigatedBy, ViewerOptions } from "./viewer-options.ts";
 import type { VizDriver, VizLiveState, VizLiveStep, VizMachine, VizStep } from "../../schema.ts";
 import { encodePayloads } from "../send/payloads.ts";
+import { arrival, droppedSince } from "../watched/arrival.ts";
 import { focusTokens } from "./focus.ts";
 import type { ViewState } from "./view-state.ts";
 
@@ -10,11 +11,15 @@ export interface RewindOptions {
   length: number;
 }
 
+/** Keeps the first `length` steps of the walk. A watched driver replays the steps it keeps, counted from the same step the view numbers from, so steps it dropped meanwhile do not move the reader. */
 export function rewindView(view: ViewState, options: RewindOptions): void {
   const keep = Math.max(0, options.length);
-  if (options.driver !== undefined && view.live !== null) {
-    replayInto(view, { driver: options.driver, steps: view.live.steps.slice(0, keep) });
-  }
+  view.gone = undefined;
+  const { driver } = options;
+  if (driver === undefined || view.live === null) return;
+  const watched = driver.watched?.();
+  const kept = watched === undefined ? keep : Math.max(0, keep - droppedSince(view, { watched }));
+  replayInto(view, { driver, steps: (watched ?? view.live.steps).slice(0, kept) });
 }
 
 export interface OpenInitialOptions {
@@ -23,9 +28,13 @@ export interface OpenInitialOptions {
   options: ViewerOptions;
 }
 
-/** Opens on the named run when it can replay, else on the start with a notice; with no run, on `steps`. */
+/** A watched driver opens on the steps it watched. Else opens on the named run when it can replay, else on the start with a notice; with no run, on `steps`. */
 export function openInitial(view: ViewState, context: OpenInitialOptions): void {
   const { machine, driver, options } = context;
+  if (driver?.watched !== undefined) {
+    replayInto(view, { driver, steps: driver.watched() });
+    return;
+  }
   if (options.run === undefined || machine === undefined) {
     if (driver !== undefined) {
       replayInto(view, { driver, steps: decodeLiveSteps(options.steps ?? []) });
@@ -59,18 +68,34 @@ function runNotice(machine: VizMachine, run: RunNoticeOptions): string {
 
 export interface WatchDriverOptions {
   driver: VizDriver | undefined;
-  redraw: () => void;
+  /** `dropped`: how many of the oldest steps a watched driver dropped since the last redraw. */
+  redraw: (dropped: number) => void;
 }
 
-/** An effect result that arrives later replaces the live state. */
+/** An effect result that arrives later replaces the live state; a watched driver's state is taken as `arrival` says, or the view replays what it watched. */
 export function watchDriver(view: ViewState, context: WatchDriverOptions): void {
-  context.driver?.listen?.((state) => {
+  const { driver } = context;
+  driver?.listen?.((state) => {
+    if (driver.watched !== undefined) {
+      const arrived = arrival(view, { state });
+      if (arrived.kind === "taken") {
+        context.redraw(arrived.dropped);
+        return;
+      }
+      // The reader keeps its count of steps, counted from the same step the view numbers from; a newer step waits behind Now.
+      const watched = driver.watched();
+      const dropped = droppedSince(view, { watched });
+      const kept = view.live === null ? watched.length : view.live.steps.length - dropped;
+      replayInto(view, { driver, steps: watched.slice(0, kept) });
+      context.redraw(dropped);
+      return;
+    }
     view.live = state;
     if (view.afters.length > 0 && view.afters.length === state.steps.length) {
       view.afters[view.afters.length - 1] = state.after;
       if (state.last !== null) view.lasts[view.lasts.length - 1] = state.last;
     }
-    context.redraw();
+    context.redraw(0);
   });
 }
 
@@ -155,7 +180,7 @@ interface Replayed {
   lasts: Array<VizLiveStep | null>;
 }
 
-/** Back is reset plus replay: the driver keeps no history. Stops at the first step the driver throws on. */
+/** Back is reset plus replay: the driver keeps no history. Stops at the first step with an error; a watched driver's steps carry the app's errors, so it stops only where the driver throws. */
 function replay(options: ReplayOptions): Replayed {
   const { driver, steps } = options;
   let live = driver.reset();
@@ -168,7 +193,9 @@ function replay(options: ReplayOptions): Replayed {
       afters.push(live.after);
       lasts.push(live.last);
     }
-    if (live.last?.error) return { live, afters, lasts };
+    const stops =
+      driver.watched === undefined ? Boolean(live.last?.error) : live.steps.length === length;
+    if (stops) return { live, afters, lasts };
   }
   return { live, afters, lasts };
 }

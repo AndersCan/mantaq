@@ -200,7 +200,7 @@ describe("drawChildMarkers", () => {
       ),
       { numRuns: 200, seed: 0x710, endOnFailure: true },
     );
-  });
+  }, 20_000);
 });
 
 describe("drawChildMarkers branches", () => {

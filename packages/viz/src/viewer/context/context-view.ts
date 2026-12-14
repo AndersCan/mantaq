@@ -1,4 +1,5 @@
 import type { VizField, VizJson, VizMachine } from "../../schema.ts";
+import { WATCH_UNSHARED_CONTEXT } from "../watch-texts/texts.ts";
 import { html } from "../dom.ts";
 
 export interface ContextViewOptions {
@@ -8,6 +9,8 @@ export interface ContextViewOptions {
   live?: VizJson;
   /** False when the tab shows a part, whose live values are not shown here. Default true. */
   own?: boolean;
+  /** A watched app that does not share the context (ADR 0007; its context is `null`, also a shared literal `null`): the declared fields show, saying so. */
+  unshared?: boolean;
 }
 
 type Row = { name: string; value: Array<Node | string> };
@@ -77,10 +80,14 @@ export function contextView(doc: Document, options: ContextViewOptions): HTMLEle
     ]);
   }
   if (declared.length === 0) return undefined;
+  const ownIntro =
+    options.unshared === true
+      ? WATCH_UNSHARED_CONTEXT
+      : "The fields the machine declares. A live run shows their values.";
   const intro =
     options.own === false
       ? "The fields this part declares. Its live values are not shown here."
-      : "The fields the machine declares. A live run shows their values.";
+      : ownIntro;
   return html(doc, "section", { class: "explore-context", "data-context": "declared" }, [
     html(doc, "p", { class: "muted" }, [intro]),
     rowList(doc, declaredRows(doc, declared)),

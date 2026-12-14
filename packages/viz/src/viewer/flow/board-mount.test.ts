@@ -210,3 +210,12 @@ test("without a ResizeObserver the board still draws the four boxes", () => {
     Reflect.set(window, "ResizeObserver", previous);
   }
 });
+
+test("in a watch with no routes the board says the order is unknown, not that no code hands output on", () => {
+  const root = document.createElement("div");
+  document.body.append(root);
+  mountFlowBoard(root, { viz: documentOf(["b", "a"]), open: () => {}, noRoutes: true });
+  expect(root.querySelector("[role=status]")?.textContent).toBe(
+    "This page does not show which machine hands its output to which, so the order of these machines is unknown.",
+  );
+});

@@ -1,3 +1,4 @@
+import { WATCH_GO_BACK } from "../watch-texts/texts.ts";
 import {
   BOARD_PX_PER_UNIT,
   flowFor,
@@ -314,7 +315,8 @@ function outsideText(from: KeepCurrentOptions): string | undefined {
   for (const node of currents) names.push(drawnNodeName(from.focus.drawn, { node }));
   const listed = names.join(", ");
   const drawn = currents.some((state) => from.focus.drawn.states.some((each) => each.id === state));
-  const hint = drawn ? "" : " Go back to walk on.";
+  const back = from.view.watched ? WATCH_GO_BACK : " Go back to walk on.";
+  const hint = drawn ? "" : back;
   return `The walk is in ${listed}, outside group ${group.name}.${hint}`;
 }
 

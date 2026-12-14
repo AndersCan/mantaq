@@ -2,6 +2,8 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { VizDriver, VizField, VizLiveState, VizMachine, VizStep } from "../../schema.ts";
 import { mountViewer } from "../embed.ts";
+import { WATCH_UNSHARED_CONTEXT } from "../watch-texts/texts.ts";
+import { contextView } from "./context-view.ts";
 import { VIZ_SCHEMA_VERSION } from "../../schema.ts";
 
 const total: VizField = {
@@ -149,5 +151,24 @@ describe("the Context tab", () => {
     const root = mount({ machine: { ...cart, context: null } });
     const labels = [...root.querySelectorAll("[data-tab]")].map((tab) => tab.textContent);
     expect(labels).toEqual(["Details"]);
+  });
+});
+
+describe("the declared-fields intro of the Context tab", () => {
+  const declared = [total, coupon];
+
+  function introOf(unshared: boolean): string | undefined {
+    const view = contextView(document, { declared, unshared });
+    return view?.querySelector("p.muted")?.textContent ?? undefined;
+  }
+
+  test("says the app does not share the context when the watched machine's context is unshared", () => {
+    expect(introOf(true)).toEqual(WATCH_UNSHARED_CONTEXT);
+  });
+
+  test("keeps the machine's own intro when the watched machine's context is shared", () => {
+    expect(introOf(false)).toEqual(
+      "The fields the machine declares. A live run shows their values.",
+    );
   });
 });

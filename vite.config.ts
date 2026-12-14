@@ -99,6 +99,7 @@ export default defineConfig({
           "packages/core/src/recover.test.ts",
           "packages/core/src/snapshot.property.test.ts",
           "packages/core/src/unit.test.ts",
+          "packages/sugar/src/actors/actor-map.delivery.mutation.test.ts",
           "packages/sugar/src/actors/actor-map.test.ts",
           "packages/sugar/src/effects/promise.test.ts",
           "packages/sugar/src/actors/actor-map.mutation.test.ts",

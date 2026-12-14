@@ -103,3 +103,64 @@ test("a held Enter does not send the arrow that focus moved to", () => {
     focused: "paying-paid-done",
   });
 });
+
+/** idle -begin-> a; a, b and c each -go-> home: one shared arrow `go` from a, b and c. */
+const sharing = machineOf({
+  states: [
+    stateOf("idle", { initial: true }),
+    stateOf("a"),
+    stateOf("b"),
+    stateOf("c"),
+    stateOf("home", { final: true }),
+  ],
+  edges: [
+    edgeOf("__initial__", { event: "", to: "idle", kind: "initial" }),
+    edgeOf("idle", { event: "begin", to: "a" }),
+    edgeOf("a", { event: "go", to: "home" }),
+    edgeOf("b", { event: "go", to: "home" }),
+    edgeOf("c", { event: "go", to: "home" }),
+  ],
+});
+
+interface SharedMountOptions {
+  driver?: VizDriver;
+}
+
+function mountShared(options: SharedMountOptions): HTMLElement {
+  const root = document.createElement("div");
+  document.body.append(root);
+  const viz: VizDocument = { schemaVersion: VIZ_SCHEMA_VERSION, machines: [sharing] };
+  mountViewer(root, viz, { ...options, diagramOnly: true });
+  return root;
+}
+
+function pressSharedHelp(root: HTMLElement): void {
+  const help = root.querySelector("g.edge-help[data-members]");
+  help?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+  help?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+}
+
+test("a walk that sends none of a shared arrow's members says why under the board", () => {
+  const { driver } = walkDriver(sharing, { guarded: new Set() });
+  const root = mountShared({ driver });
+  pressSharedHelp(root);
+  expect(root.querySelector(".viz-main > .blocked-note")?.textContent).toBe(
+    "go can't be sent: the walk is in idle, this arrow leaves a or b or c.",
+  );
+});
+
+test("a watched app's walk sends nothing, so a shared arrow says a watch takes no steps under the board", () => {
+  const { driver } = walkDriver(sharing, { guarded: new Set() });
+  const watching: VizDriver = { ...driver, watched: () => [] };
+  const root = mountShared({ driver: watching });
+  pressSharedHelp(root);
+  expect(root.querySelector(".viz-main > .blocked-note")?.textContent).toBe(
+    "A watch takes no steps from this page.",
+  );
+});
+
+test("with no walk, a shared arrow gives no why under the board", () => {
+  const root = mountShared({});
+  pressSharedHelp(root);
+  expect(root.querySelector(".viz-main > .blocked-note")?.textContent).toBe("");
+});
