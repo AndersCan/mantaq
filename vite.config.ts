@@ -74,6 +74,14 @@ export default defineConfig({
         },
       },
       {
+        /** Actor map listeners run like core's subscribers: each runs even if an earlier one throws. */
+        files: ["packages/sugar/src/actors/actor-map.ts"],
+        rules: {
+          "mantaq/no-try-catch": "off",
+          "mantaq/no-throw": "off",
+        },
+      },
+      {
         files: ["packages/core/src/abort.mutation.test.ts"],
         rules: {
           "mantaq/no-throw": "off",
@@ -91,6 +99,7 @@ export default defineConfig({
           "packages/core/src/recover.test.ts",
           "packages/core/src/snapshot.property.test.ts",
           "packages/core/src/unit.test.ts",
+          "packages/sugar/src/actors/actor-map.test.ts",
           "packages/sugar/src/effects/promise.test.ts",
           "packages/traversal/src/graph.test.ts",
         ],
