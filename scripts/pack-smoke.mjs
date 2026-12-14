@@ -23,7 +23,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dirname, "..");
-const PACKAGES = ["utils", "core", "pbt", "traversal", "sugar", "viz", "inspect"];
+const PACKAGES = ["utils", "core", "pbt", "traversal", "sugar", "viz", "watch", "inspect"];
 const work = mkdtempSync(join(tmpdir(), "mantaq-pack-smoke-"));
 const tarballs = join(work, "tarballs");
 const app = join(work, "app");

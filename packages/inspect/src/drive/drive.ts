@@ -1,52 +1,20 @@
 import type {
   VizActorRef,
   VizDriver,
-  VizJson,
   VizLiveState,
-  VizLiveChild,
   VizLiveStep,
   VizMessage,
-  VizRemovedChild,
   VizStep,
 } from "@mantaq/viz";
-import { actorMapsOf } from "../structure/maps.ts";
-import type { ActorMapLike } from "../structure/maps.ts";
-import {
-  applyStep,
-  isActor,
-  contextText,
-  eventCatalog,
-  messageOf,
-  otherActorsOf,
-  parsed,
-  regionActors,
-  targetOf,
-  withActors,
-} from "../fuzz/run.ts";
+import type { ObservedPart } from "@mantaq/watch";
+import type { ActorMapLike } from "@mantaq/watch/internal";
+import { contextJson, jsonOf, regionActors } from "@mantaq/watch/internal";
+import { applyStep, contextText, eventCatalog, targetOf } from "../fuzz/run.ts";
 import type { AnyActor, VirtualClock } from "@mantaq/core";
 import { Either } from "@mantaq/utils";
 import type { FuzzTarget } from "../fuzz/run.ts";
-
-function json(text: string | null): VizJson {
-  return parsed(text) as VizJson;
-}
-
-/** The current state's payload as JSON, or null when there is none or it is not serializable (functions, cycles). */
-function payloadOf(actor: AnyActor<unknown>): VizJson {
-  return jsonOf(actor.snapshot().payload) ?? null;
-}
-
-/** `value` as JSON; undefined when it is undefined or not serializable (functions, cycles). */
-function jsonOf(payload: unknown): VizJson | undefined {
-  if (payload === undefined) return undefined;
-  const text = Either.from(() =>
-    JSON.stringify(payload, (_key, value: unknown) => {
-      if (typeof value === "function") throw new Error("function in payload");
-      return value;
-    }),
-  );
-  return Either.isRight(text) && text[1] !== undefined ? json(text[1]) : undefined;
-}
+import { watchSession } from "./session/session.ts";
+import type { WatchedSession } from "./session/session.ts";
 
 /** Each timer callback starts a new top-level dispatch; report it so follow-ups are only matched within one dispatch. */
 function markTimerStarts(clock: VirtualClock, onStart: () => void): void {
@@ -106,68 +74,6 @@ export interface DriverOptions {
   effectMode?: "held" | "real";
 }
 
-type MapChildRef = Extract<VizActorRef, { map: string }>;
-
-interface MapChild {
-  map: string;
-  key: string;
-  child: AnyActor<unknown>;
-  since: number;
-}
-
-/** Move a child from the live map to the removed list, keeping where it was. */
-function dropChild(
-  at: { children: Map<string, MapChild>; removed: VizRemovedChild[] },
-  drop: { id: string; until: number },
-): void {
-  const { id, until } = drop;
-  const entry = at.children.get(id);
-  if (entry === undefined) return;
-  const { map, key } = entry;
-  at.removed.push({
-    map,
-    key,
-    state: `${map}.${entry.child.state.name}`,
-    since: entry.since,
-    until,
-  });
-  at.children.delete(id);
-}
-
-/** Drop every child its map no longer holds (killed, replaced or reaped). */
-function sweepRemoved(
-  at: {
-    maps: Readonly<Record<string, ActorMapLike>>;
-    children: Map<string, MapChild>;
-    removed: VizRemovedChild[];
-  },
-  until: number,
-): void {
-  for (const [id, entry] of at.children) {
-    if (at.maps[entry.map]?.get(entry.key) !== entry.child) dropChild(at, { id, until });
-  }
-}
-
-interface LiveChildrenOptions {
-  maps: Readonly<Record<string, ActorMapLike>>;
-  children: Map<string, MapChild>;
-  watch: (ref: MapChildRef) => void;
-}
-
-/** The children still in their maps: maps by name, then the map's key order. */
-function liveChildren(options: LiveChildrenOptions): VizLiveChild[] {
-  const { maps, children, watch } = options;
-  return Object.entries(maps).flatMap(([name, map]) =>
-    map.keys().flatMap((key) => {
-      watch({ map: name, key });
-      const entry = children.get(`${name}\u0000${key}`);
-      return entry === undefined
-        ? []
-        : [{ map: name, key, state: `${name}.${entry.child.state.name}`, since: entry.since }];
-    }),
-  );
-}
-
 /** Core reports a transition after its effects ran, so a follow-up a sync effect sent is recorded before the transition that started it: put the starter first. */
 function startedFollowUp(
   entry: VizLiveStep,
@@ -177,28 +83,12 @@ function startedFollowUp(
   return flags.inside && entry.effects.length > 0 && entry.to === log[flags.segment]?.from;
 }
 
-/** Core emits an output right after the transition that caused it: file it on the latest entry. */
-function watchOutputs(
-  actor: AnyActor<unknown>,
-  context: { log: VizLiveStep[]; changed: () => void },
-): void {
-  actor.on("output", {
-    fn: (event) => {
-      context.log.at(-1)?.sent.push(event.type);
-      context.changed();
-    },
-  });
-}
-
-/** A part of the running machine: its ref and state-id prefix, as its step entries carry them. */
-interface Part {
-  ref?: VizActorRef;
-  prefix?: string;
-}
+/** A part of the running machine, as the watch names it in its step entries. */
+type Part = ObservedPart;
 
 /** What a part's state names start with in its step entries: nothing for the machine itself. */
 function prefixOf(part: Part): string {
-  return part.prefix === undefined ? "" : `${part.prefix}.`;
+  return part.ref === undefined ? "" : `${nameOf(part.ref)}.`;
 }
 
 /** The part that last moved in this step or is sending now; "" is the machine, null no part. A wire on a part's `transition` listener registered in `create` runs before the driver's, so its sends stay null. */
@@ -272,102 +162,12 @@ function wrapSend(
       outcome: "ignored",
       ...(part.ref === undefined ? {} : { actor: part.ref }),
       effects: [],
-      context: json(contextText(root)),
+      context: contextJson(root) ?? null,
       error: null,
       sent: [],
       message,
     });
   };
-}
-
-interface WatchMapsOptions {
-  watch: (ref: MapChildRef) => void;
-  changed: () => void;
-}
-
-/** Wrap spawn and ensure so every new child is watched, kill so a removed child redraws, and watch the ones already there. */
-function watchMaps(maps: Readonly<Record<string, ActorMapLike>>, options: WatchMapsOptions): void {
-  const { watch, changed } = options;
-  for (const [name, map] of Object.entries(maps)) {
-    const spawn = map.spawn.bind(map);
-    const ensure = map.ensure.bind(map);
-    const kill = map.kill.bind(map);
-    map.kill = (key) => {
-      kill(key);
-      changed();
-    };
-    map.spawn = (key) => {
-      spawn(key);
-      watch({ map: name, key });
-    };
-    map.ensure = (key) => {
-      ensure(key);
-      watch({ map: name, key });
-    };
-    for (const key of map.keys()) watch({ map: name, key });
-  }
-}
-
-interface WatchPartOptions {
-  /** The machine whose context every entry carries. */
-  root: AnyActor<unknown>;
-  part: Part;
-  record: (entry: VizLiveStep) => void;
-}
-
-/** Record every transition and error of one part: the machine itself, a region, another machine or a map child. */
-function watchPart(actor: AnyActor<unknown>, options: WatchPartOptions): void {
-  const { root, part, record } = options;
-  const tag = part.ref === undefined ? {} : { actor: part.ref };
-  const prefix = prefixOf(part);
-  actor.on("transition", {
-    fn: ({ event, from: before, to, transitioned, effects }) => {
-      record({
-        from: `${prefix}${before}`,
-        event: event.type,
-        to: `${prefix}${to}`,
-        outcome: transitioned ? "transition" : "stay",
-        ...tag,
-        effects,
-        context: json(contextText(root)),
-        error: null,
-        sent: [],
-      });
-    },
-  });
-  actor.on("error", {
-    fn: (info) => {
-      record({
-        from: `${prefix}${info.state.name}`,
-        event: info.event.type,
-        to: `${prefix}${actor.state.name}`,
-        outcome: "stay",
-        ...tag,
-        effects: [],
-        context: json(contextText(root)),
-        error: messageOf(info.error),
-        sent: [],
-      });
-    },
-  });
-}
-
-/** Record the other machines the factory returned, tagged like regions, and hold their effects when `held` is a list. */
-function watchActors(
-  actors: Readonly<Record<string, AnyActor<unknown>>>,
-  at: {
-    root: AnyActor<unknown>;
-    record: (e: VizLiveStep) => void;
-    held: HeldEffect[] | null;
-    joined: (actor: AnyActor<unknown>, part: Part) => void;
-  },
-): void {
-  for (const [name, part] of Object.entries(actors)) {
-    if (at.held !== null) holdEffects(part, at.held);
-    const joining: Part = { ref: { region: name }, prefix: name };
-    watchPart(part, { root: at.root, part: joining, record: at.record });
-    at.joined(part, joining);
-  }
 }
 
 /** The log entry for an event nobody handled: ignored, or missing when its actor does not exist. */
@@ -387,7 +187,7 @@ function unhandled(
     outcome: gone ? "missing" : "ignored",
     ...(ref === undefined ? {} : { actor: ref }),
     effects: [],
-    context: json(contextText(at.actor)),
+    context: contextJson(at.actor) ?? null,
     error: null,
     sent: [],
   };
@@ -483,22 +283,17 @@ function walkCopy(copy: Session, steps: ReadonlyArray<VizStep>): VizLiveState[] 
   return out;
 }
 
-/** What a running session looks like now: sweeps gone children and spent held effects first. */
+/** What a running session looks like now: the watch's view (it sweeps gone children first), after spent held effects are dropped. */
 function liveView(session: Session, effectMode: "held" | "real"): VizLiveState {
-  const { actor, clock, steps, log, held, maps, actors, children, removed, watch } = session;
-  sweepRemoved({ maps, children, removed }, steps.length);
+  const { clock, steps, log, held, watched } = session;
+  const where = watched.view();
   const waiting = held.filter((each) => !each.signal.aborted);
   held.splice(0, held.length, ...waiting);
   return {
-    state: actor.state.name,
-    regions: Object.fromEntries(
-      withActors(regionActors(actor), actors).map((each) => [
-        each.path,
-        `${each.path}.${each.actor.state.name}`,
-      ]),
-    ),
-    children: liveChildren({ maps, children, watch }),
-    removed: [...removed],
+    state: where.state,
+    regions: where.regions,
+    children: where.children,
+    removed: where.removed,
     steps: [...steps],
     last: log[0] ?? null,
     after: log.slice(1),
@@ -508,8 +303,8 @@ function liveView(session: Session, effectMode: "held" | "real"): VizLiveState {
       deadline: timer.deadline,
       eventName: timer.eventName ?? null,
     })),
-    context: json(contextText(actor)),
-    payload: payloadOf(actor),
+    context: where.context,
+    payload: where.payload,
     effectMode,
     waiting: waiting.map((each) => each.name),
   };
@@ -523,9 +318,7 @@ function disposeParts(at: Stepping): void {
 
 interface Session extends Stepping {
   held: HeldEffect[];
-  children: Map<string, MapChild>;
-  removed: VizRemovedChild[];
-  watch: (ref: MapChildRef) => void;
+  watched: WatchedSession;
 }
 
 /**
@@ -539,8 +332,6 @@ export function createDriver(target: FuzzTarget, options: DriverOptions = {}): V
 
   function start(from: FuzzTarget, quiet = false) {
     const { actor, clock, made } = from.create();
-    const maps: Record<string, ActorMapLike> = actorMapsOf(made).maps;
-    const actors = otherActorsOf(made, actor);
     const internal = new Set(eventCatalog(actor).internal);
     const log: VizLiveStep[] = [];
     const steps: VizStep[] = [];
@@ -565,35 +356,16 @@ export function createDriver(target: FuzzTarget, options: DriverOptions = {}): V
       if (!flags.inside && !flags.disposed) onChange?.(view());
     }
 
-    const joined = (receiver: AnyActor<unknown>, part: Part): void => {
+    function joined(receiver: AnyActor<unknown>, part: Part): void {
+      if (holding && part.kind !== "root") holdEffects(receiver, held);
       wrapSend(receiver, part, { root: actor, log, flags, hearing, record });
-    };
-
-    watchPart(actor, { root: actor, part: {}, record });
-    watchOutputs(actor, { log, changed });
-    joined(actor, {});
-    for (const { path, actor: region } of regionActors(actor)) {
-      watchPart(region, { root: actor, part: { ref: { region: path }, prefix: path }, record });
     }
-    watchActors(actors, { root: actor, record, held: holding ? held : null, joined });
 
-    const children = new Map<string, MapChild>();
-    const removed: VizRemovedChild[] = [];
-    function watch(ref: MapChildRef): void {
-      const child = maps[ref.map]?.get(ref.key);
-      const id = `${ref.map}\u0000${ref.key}`;
-      if (!isActor(child)) return;
-      const old = children.get(id);
-      if (old?.child === child) return;
-      const since = steps.length + flags.pending;
-      if (old !== undefined) dropChild({ children, removed }, { id, until: since });
-      children.set(id, { ...ref, child, since });
-      if (holding) holdEffects(child, held);
-      const part: Part = { ref, prefix: ref.map };
-      watchPart(child, { root: actor, part, record });
-      joined(child, part);
+    function count(): number {
+      return steps.length + flags.pending;
     }
-    watchMaps(maps, { watch, changed });
+
+    const watched = watchSession(made, { root: actor, record, joined, changed, count, log });
     flags.inside = false;
     return {
       actor,
@@ -604,11 +376,9 @@ export function createDriver(target: FuzzTarget, options: DriverOptions = {}): V
       flags,
       hearing,
       held,
-      maps,
-      actors,
-      children,
-      removed,
-      watch,
+      maps: watched.maps,
+      actors: watched.actors,
+      watched,
     };
   }
 

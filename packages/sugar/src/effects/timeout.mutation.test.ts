@@ -153,4 +153,15 @@ describe("withTimeout directed mutation tests", () => {
     for (const callback of timers.splice(0)) callback();
     expect(emitted).toEqual([]);
   });
+
+  test("throws naming the actor when no clock is given", () => {
+    const { clock: _clock, ...input } = makeInput(VirtualClock());
+    expect(() =>
+      withTimeout(10, {
+        // @ts-expect-error the input of an actor without a clock has no clock
+        input,
+        event: () => ({ type: "t" }),
+      }),
+    ).toThrow("withTimeout(10): this actor has no clock");
+  });
 });

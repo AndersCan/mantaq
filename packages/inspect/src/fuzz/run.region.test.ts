@@ -1,6 +1,6 @@
 import { Actor, event, machine, state, VirtualClock } from "@mantaq/core";
 import { describe, expect, test } from "vite-plus/test";
-import { otherActorsOf, regionActors } from "./run.ts";
+import { otherActorsOf, regionActors } from "@mantaq/watch/internal";
 import { inspect } from "../inspect/inspect.ts";
 
 const screen = state("screen")();

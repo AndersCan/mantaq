@@ -2,15 +2,8 @@ import type { VizExpectation, VizFailedExpectation, VizFuzzError, VizStep } from
 import { mutate } from "./mutate.ts";
 import type { LiteralPool, MutationContext, Parent } from "./mutate.ts";
 import { createRng } from "./rng.ts";
-import {
-  childEvents,
-  eventCatalog,
-  execute,
-  mergeMissing,
-  otherActorsOf,
-  regionActors,
-  withActors,
-} from "./run.ts";
+import { childEvents, eventCatalog, execute, mergeMissing } from "./run.ts";
+import { otherActorsOf, regionActors, withActors } from "@mantaq/watch/internal";
 import type { FuzzTarget, MissingPayload, Trace } from "./run.ts";
 
 export interface FuzzOptions {

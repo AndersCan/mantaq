@@ -1,8 +1,15 @@
 import type { VizActorRef, VizJson, VizStep } from "@mantaq/viz";
 import type { AnyActor, InternalEvent, VirtualClock } from "@mantaq/core";
 import { Either } from "@mantaq/utils";
-import { actorMapsOf } from "../structure/maps.ts";
-import type { ActorMapLike } from "../structure/maps.ts";
+import {
+  actorMapsOf,
+  isActor,
+  messageOf,
+  otherActorsOf,
+  regionActors,
+  withActors,
+} from "@mantaq/watch/internal";
+import type { ActorMapLike } from "@mantaq/watch/internal";
 import { matches } from "../gate/expectations.ts";
 import type { CheckedExpectation } from "../gate/expectations.ts";
 
@@ -122,14 +129,6 @@ export interface MissingPayload {
   event: string;
   /** Sorted. */
   fields: string[];
-}
-
-export function isActor(value: unknown): value is AnyActor<unknown> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    ["send", "snapshot", "inject"].every((key) => typeof Reflect.get(value, key) === "function")
-  );
 }
 
 const ERROR_STATE = "__error";
@@ -254,10 +253,6 @@ function recordingPayloads(): {
   };
 }
 
-export function messageOf(error: unknown): string {
-  return error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-}
-
 function featuresOf(trace: Pick<Trace, "visited" | "observations" | "errors" | "sends">): string[] {
   const features = new Set<string>();
   for (const state of trace.visited) features.add(`state:${state}`);
@@ -279,46 +274,8 @@ export function contextText(actor: AnyActor<unknown>): string | null {
   return Either.isRight(text) ? text[1] : null;
 }
 
-export function parsed(text: string | null): unknown {
+function parsed(text: ReturnType<typeof contextText>): unknown {
   return text === null ? null : JSON.parse(text);
-}
-
-/** Every region actor under `actor`, nested ones included, with its dotted path, sorted by path. */
-export function regionActors(
-  actor: AnyActor<unknown>,
-  prefix = "",
-): Array<{ path: string; actor: AnyActor<unknown> }> {
-  const found = Object.entries(actor.regions).flatMap(([name, region]) => {
-    const path = `${prefix}${name}`;
-    return [{ path, actor: region }, ...regionActors(region, `${path}.`)];
-  });
-  return found.sort((left, right) =>
-    left.path < right.path ? -1 : left.path > right.path ? 1 : 0,
-  );
-}
-
-/**
- * The other machines a factory returned next to its actor: own enumerable
- * properties except `actor` that are actors, sorted by name. The root, a core
- * region and a property named like a region path are skipped.
- */
-export function otherActorsOf(
-  made: unknown,
-  root: AnyActor<unknown>,
-): Record<string, AnyActor<unknown>> {
-  if (typeof made !== "object" || made === null) return {};
-  const regions = regionActors(root);
-  const taken = (name: string, value: unknown): boolean =>
-    value === root || regions.some((each) => each.actor === value || each.path === name);
-  const names = Object.keys(made)
-    .filter((name) => name !== "actor")
-    .sort();
-  return Object.fromEntries(
-    names.flatMap((name) => {
-      const value: unknown = Reflect.get(made, name);
-      return isActor(value) && !taken(name, value) ? [[name, value]] : [];
-    }),
-  );
 }
 
 /** Names of other actors the factory returned that otherActorsOf leaves out because a region has the same name. */
@@ -333,14 +290,6 @@ export function clashingNamesOf(made: unknown, root: AnyActor<unknown>): string[
     if (isOther && clashes) names.push(name);
   }
   return names;
-}
-
-/** Region actors followed by the other machines the factory returned, each as a path and an actor. */
-export function withActors(
-  regions: Array<{ path: string; actor: AnyActor<unknown> }>,
-  actors: Readonly<Record<string, AnyActor<unknown>>>,
-): Array<{ path: string; actor: AnyActor<unknown> }> {
-  return [...regions, ...Object.entries(actors).map(([path, part]) => ({ path, actor: part }))];
 }
 
 /** The actor a step goes to; undefined when the step names a region or child that does not exist. */
