@@ -11,7 +11,7 @@ export default defineConfig({
   },
   // Every test builds a full TypeScript program; the first also loads the lib and core types cold.
   test: {
-    globalSetup: [fileURLToPath(new URL("../../scripts/test-home.setup.mjs", import.meta.url))],
+    globalSetup: [fileURLToPath(new URL("../../scripts/test-home.setup.ts", import.meta.url))],
     testTimeout: 30_000,
   },
   fmt: {},

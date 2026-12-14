@@ -2,23 +2,20 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
-/**
- * @typedef {{
- *   tmpdir: () => string,
- *   homedir: () => string,
- *   platform: () => string,
- *   mkdtemp: (prefix: string) => string,
- *   mkdir: (path: string) => void,
- *   rm: (path: string) => void,
- * }} TestHomeIo
- */
+export interface TestHomeIo {
+  tmpdir: () => string;
+  homedir: () => string;
+  platform: () => string;
+  mkdtemp: (prefix: string) => string;
+  mkdir: (path: string) => void;
+  rm: (path: string) => void;
+}
 
 /**
  * The real filesystem handlers. Only this object touches the disk; the
  * isolation logic takes it as a parameter so tests can pass a fake.
- * @type {TestHomeIo}
  */
-export const unsafeTestHomeIo = {
+export const unsafeTestHomeIo: TestHomeIo = {
   tmpdir,
   homedir,
   platform: () => process.platform,
@@ -35,11 +32,12 @@ export const unsafeTestHomeIo = {
  * Points config and cache folders at a throwaway root, so no test can read or
  * rewrite the machine's real ~/.config or ~/.claude. A nested run that already
  * has a root reuses it, so its cleanup must not remove the parent's folder.
- * @param {Record<string, string | undefined>} env the environment to mutate
- * @param {TestHomeIo} [io] filesystem handlers
- * @returns {() => void} removes the root this call created, if any
+ * @returns removes the root this call created, if any
  */
-export function isolateTestHome(env, io = unsafeTestHomeIo) {
+export function isolateTestHome(
+  env: Record<string, string | undefined>,
+  io: TestHomeIo = unsafeTestHomeIo,
+): () => void {
   if (env.MANTAQ_TEST_HOME) {
     return noop;
   }
@@ -62,4 +60,4 @@ export function isolateTestHome(env, io = unsafeTestHomeIo) {
   };
 }
 
-function noop() {}
+function noop(): void {}

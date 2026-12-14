@@ -42,7 +42,7 @@ export default defineConfig({
   },
   fmt: {},
   test: {
-    globalSetup: [fileURLToPath(new URL("../../scripts/test-home.setup.mjs", import.meta.url))],
+    globalSetup: [fileURLToPath(new URL("../../scripts/test-home.setup.ts", import.meta.url))],
     testTimeout: 30_000,
     alias: {
       "virtual:mantaq/targets": new URL("src/astro/virtual-targets.stub.ts", import.meta.url)

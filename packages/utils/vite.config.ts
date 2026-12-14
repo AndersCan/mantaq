@@ -16,7 +16,7 @@ export default defineConfig({
     },
   },
   test: {
-    globalSetup: [fileURLToPath(new URL("../../scripts/test-home.setup.mjs", import.meta.url))],
+    globalSetup: [fileURLToPath(new URL("../../scripts/test-home.setup.ts", import.meta.url))],
   },
   fmt: {},
 });
