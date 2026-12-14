@@ -51,7 +51,10 @@ function mountGuarded(root: HTMLElement, at: MountAt): () => void {
   try {
     return at.mount();
   } catch (error: unknown) {
-    return reportAt(root, { source: at.source, message: String(error) });
+    return reportAt(root, {
+      source: at.source,
+      message: `${String(error)}; check the data-watch URL is served, then reload`,
+    });
   }
 }
 
@@ -61,7 +64,12 @@ function showDocument(root: HTMLElement, at: DocumentAt): Promise<() => void> {
     resolve(fetchPage(url));
   }).then(
     (response) => {
-      if (!response.ok) return reportAt(root, { source: url, message: `HTTP ${response.status}` });
+      if (!response.ok) {
+        return reportAt(root, {
+          source: url,
+          message: `HTTP ${response.status}; check that the data-viz path names a file the server serves, then reload`,
+        });
+      }
       return new Promise<string>((resolve) => {
         resolve(response.text());
       }).then(
@@ -73,10 +81,19 @@ function showDocument(root: HTMLElement, at: DocumentAt): Promise<() => void> {
               return stopNothing;
             },
           }),
-        () => reportAt(root, { source: url, message: "network error" }),
+        () =>
+          reportAt(root, {
+            source: url,
+            message:
+              "network error; check that the data-viz file is served and reachable, then reload",
+          }),
       );
     },
-    () => reportAt(root, { source: url, message: "network error" }),
+    () =>
+      reportAt(root, {
+        source: url,
+        message: "network error; check that the data-viz file is served and reachable, then reload",
+      }),
   );
 }
 
@@ -112,6 +129,10 @@ export function startPage(root: HTMLElement, options: StartPageOptions): Promise
     return Promise.resolve(showStream(root, { url: streamUrl, options }));
   }
   return Promise.resolve(
-    reportAt(root, { source: "page", message: "no data-viz or data-watch on the page" }),
+    reportAt(root, {
+      source: "page",
+      message:
+        "no data-viz or data-watch on the page; add data-viz with the viz file path or data-watch with the stream URL, then reload",
+    }),
   );
 }

@@ -51,7 +51,12 @@ describe("startPage", () => {
       EventSource: sse.EventSource,
       now: () => new Date(0),
     });
-    expect(root.innerHTML).toEqual(issuesHtml("/a.json", { message: "HTTP 500" }));
+    expect(root.innerHTML).toEqual(
+      issuesHtml("/a.json", {
+        message:
+          "HTTP 500; check that the data-viz path names a file the server serves, then reload",
+      }),
+    );
   });
 
   test("a text() that throws synchronously shows a network error for its url", async () => {
@@ -69,7 +74,11 @@ describe("startPage", () => {
       EventSource: sse.EventSource,
       now: () => new Date(0),
     });
-    expect(root.innerHTML).toEqual(issuesHtml("/a.json", { message: "network error" }));
+    expect(root.innerHTML).toEqual(
+      issuesHtml("/a.json", {
+        message: "network error; check that the data-viz file is served and reachable, then reload",
+      }),
+    );
   });
 
   test("a fetch that throws synchronously shows a network error for its url", async () => {
@@ -82,7 +91,11 @@ describe("startPage", () => {
       EventSource: sse.EventSource,
       now: () => new Date(0),
     });
-    expect(root.innerHTML).toEqual(issuesHtml("/a.json", { message: "network error" }));
+    expect(root.innerHTML).toEqual(
+      issuesHtml("/a.json", {
+        message: "network error; check that the data-viz file is served and reachable, then reload",
+      }),
+    );
   });
 
   test("a stream whose EventSource throws an Error shows String of it for its url", async () => {
@@ -104,7 +117,9 @@ describe("startPage", () => {
       EventSource: Broken,
       now: () => new Date(0),
     });
-    expect(root.innerHTML).toEqual(issuesHtml("/w", { message: "Error: boom" }));
+    expect(root.innerHTML).toEqual(
+      issuesHtml("/w", { message: "Error: boom; check the data-watch URL is served, then reload" }),
+    );
   });
 
   test("a page with neither attribute resolves to a stop that can be called", async () => {

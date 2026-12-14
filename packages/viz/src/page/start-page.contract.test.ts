@@ -155,7 +155,10 @@ describe("startPage", () => {
       now: () => new Date(0),
     });
     expect({ html: root.innerHTML, fetched: fake.asked, streams: sse.made().length }).toEqual({
-      html: issuesHtml("page", { message: "no data-viz or data-watch on the page" }),
+      html: issuesHtml("page", {
+        message:
+          "no data-viz or data-watch on the page; add data-viz with the viz file path or data-watch with the stream URL, then reload",
+      }),
       fetched: [],
       streams: 0,
     });
@@ -169,7 +172,11 @@ describe("startPage", () => {
       EventSource: sse.EventSource,
       now: () => new Date(0),
     });
-    expect(root.innerHTML).toEqual(issuesHtml("/a.json", { message: "network error" }));
+    expect(root.innerHTML).toEqual(
+      issuesHtml("/a.json", {
+        message: "network error; check that the data-viz file is served and reachable, then reload",
+      }),
+    );
   });
 
   test("a document fetch that rejects shows a network error for its url", async () => {
@@ -180,7 +187,11 @@ describe("startPage", () => {
       EventSource: sse.EventSource,
       now: () => new Date(0),
     });
-    expect(root.innerHTML).toEqual(issuesHtml("/a.json", { message: "network error" }));
+    expect(root.innerHTML).toEqual(
+      issuesHtml("/a.json", {
+        message: "network error; check that the data-viz file is served and reachable, then reload",
+      }),
+    );
   });
 
   test("a response that is not ok shows its HTTP status and its text is never read", async () => {
@@ -203,7 +214,10 @@ describe("startPage", () => {
       now: () => new Date(0),
     });
     expect({ html: root.innerHTML, textReads }).toEqual({
-      html: issuesHtml("/missing.json", { message: "HTTP 404" }),
+      html: issuesHtml("/missing.json", {
+        message:
+          "HTTP 404; check that the data-viz path names a file the server serves, then reload",
+      }),
       textReads: 0,
     });
   });
@@ -219,7 +233,11 @@ describe("startPage", () => {
       EventSource: sse.EventSource,
       now: () => new Date(0),
     });
-    expect(root.innerHTML).toEqual(issuesHtml("/a.json", { message: "network error" }));
+    expect(root.innerHTML).toEqual(
+      issuesHtml("/a.json", {
+        message: "network error; check that the data-viz file is served and reachable, then reload",
+      }),
+    );
   });
 
   test("a fetched document is mounted as mountVizText mounts the same text", async () => {
@@ -321,6 +339,10 @@ describe("startPage", () => {
       EventSource: Broken,
       now: () => new Date(0),
     });
-    expect(root.innerHTML).toEqual(issuesHtml("/w", { message: parseError }));
+    expect(root.innerHTML).toEqual(
+      issuesHtml("/w", {
+        message: `${parseError}; check the data-watch URL is served, then reload`,
+      }),
+    );
   });
 });
