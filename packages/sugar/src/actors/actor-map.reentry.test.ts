@@ -509,6 +509,31 @@ describe("ActorMap dispose when a child's dispose throws", () => {
   });
 });
 
+describe("ActorMap dispose when a child's dispose throws during a remove delivery", () => {
+  test("a remove listener's kill of a later child is still delivered and disposed", () => {
+    const log: string[] = [];
+    const map = createActorMap((id): ActorMapChild => ({
+      snapshot: () => ({ path: ["off"], context: {}, regions: {}, done: false }),
+      on: () => () => {},
+      send() {},
+      dispose() {
+        log.push(`dispose:${id}`);
+        if (id === "k1") JSON.parse("k1 failed to dispose");
+      },
+    }));
+    map.on("remove", {
+      fn: (key) => {
+        if (key === "k1") map.kill("k2");
+      },
+    });
+    map.spawn("k1");
+    map.spawn("k2");
+
+    expect(() => map.dispose()).toThrow("k1 failed to dispose");
+    expect(log).toEqual(["dispose:k1", "dispose:k2"]);
+  });
+});
+
 describe("ActorMap listener events", () => {
   test("remove: the child is no longer in the map when remove runs, for every cause", () => {
     // spawn that replaces the key

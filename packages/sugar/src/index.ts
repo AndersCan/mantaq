@@ -1,10 +1,5 @@
 export { matches } from "./actors/matches.ts";
-export {
-  createActorMap,
-  type ActorMap,
-  type ActorMapChild,
-  type ActorMapOptions,
-} from "./actors/actor-map.ts";
+export { createActorMap, type ActorMap, type ActorMapChild } from "./actors/actor-map.ts";
 export { states } from "./state.ts";
 export { events } from "./event.ts";
 export { onOutput } from "./output.ts";

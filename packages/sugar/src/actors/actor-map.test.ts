@@ -203,6 +203,21 @@ describe("ActorMap", () => {
     });
   });
 
+  test("dispose rethrows the first child's error when several children throw", () => {
+    const map = createActorMap((id) => {
+      const actor = makeActor(id).actor;
+      actor.dispose = () => {
+        throw new Error(`${id} failed to dispose`);
+      };
+      return actor;
+    });
+    map.spawn("a");
+    map.spawn("b");
+
+    expect(() => map.dispose()).toThrow("a failed to dispose");
+    expect(map.size).toBe(0);
+  });
+
   test("sets the done subscription count back to zero when disposing an autoReap map", () => {
     const stats: ChildStats = { disposeCalls: () => 0, doneSubs: () => 0 };
     const child = fakeChild(stats);

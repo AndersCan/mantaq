@@ -14,7 +14,11 @@ export interface ActorMapChild {
 
 /**
  * Keyed registry of one actor type. `spawn(key)` builds a fresh instance via
- * the factory — same actor shape, keyed by id, and the factory receives the key. With autoReap enabled, a child that reaches a final state (or dies into `__error`) is removed automatically; without it, completed children linger until explicitly killed.
+ * the factory — same actor shape, keyed by id. The factory receives the key.
+ *
+ * With autoReap enabled, a child that reaches a final state (or dies into
+ * `__error`) is removed from the map automatically. Without it, completed
+ * children linger until explicitly killed.
  */
 export interface ActorMap extends SendableMap<SendableEvent> {
   spawn(key: string): void;
@@ -75,13 +79,18 @@ function changeListeners() {
   }
   function deliver(): void {
     delivering = true;
+    let failure: { error: unknown } | undefined;
     try {
       let change = queue.shift();
       while (change !== undefined) {
         current = change;
         tell(change);
         current = undefined;
-        change.after?.();
+        try {
+          change.after?.();
+        } catch (error: unknown) {
+          failure ??= { error };
+        }
         change = queue.shift();
       }
     } finally {
@@ -91,6 +100,7 @@ function changeListeners() {
       afterDelivery = undefined;
       then?.();
     }
+    if (failure !== undefined) throw failure.error;
   }
   function tell(change: Change): void {
     for (const listener of Array.from(listeners[change.name])) {
