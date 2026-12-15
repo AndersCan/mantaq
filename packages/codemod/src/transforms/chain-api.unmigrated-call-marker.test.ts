@@ -1,0 +1,28 @@
+import { describe, expect, test } from "vite-plus/test";
+import { HEADER, machine, run } from "../fixture.ts";
+import { chainApi } from "./chain-api.ts";
+
+/** The unresolved-target notes in a transform's output. */
+function unresolvedMarkers(text: string): string[] {
+  return text.match(/\/\* codemod: unresolved[^*]*\*\//g) ?? [];
+}
+
+describe("chain-api marks a call it cannot migrate", () => {
+  test("marks a statement-form call whose handler nests a builder call as unresolved", () => {
+    const text = machine(
+      `    m.on(idle, { event: go, to: [busy], handler: () => { m.effect(done); return { state: busy }; } });`,
+    );
+    expect(unresolvedMarkers(run(text, [chainApi]))).toHaveLength(1);
+  });
+
+  test("marks an expression-position call whose handler nests a builder call as unresolved", () => {
+    const text = `${HEADER}export const actor = Actor({
+  inputs: [go, stop],
+  states: [idle, busy, done],
+  initial: idle,
+  setup: (m) => m.on(idle, { event: go, to: [done], handler: () => { m.effect(done); return { state: done }; } }),
+});
+`;
+    expect(unresolvedMarkers(run(text, [chainApi]))).toHaveLength(1);
+  });
+});
