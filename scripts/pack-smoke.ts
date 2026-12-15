@@ -23,7 +23,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dirname, "..");
-const PACKAGES = ["utils", "core", "pbt", "traversal", "sugar", "viz", "watch", "inspect"];
+const PACKAGES = ["utils", "core", "pbt", "traversal", "sugar", "viz", "inspect"];
 
 interface RunOptions {
   args: string[];

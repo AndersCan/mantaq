@@ -9,7 +9,8 @@
     "state-machine",
     "typescript",
     "viewer",
-    "visualizer"
+    "visualizer",
+    "watch"
   ],
   "homepage": "https://anderscan.github.io/mantaq/",
   "bugs": {
@@ -29,6 +30,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./internal": "./src/internal.ts",
     "./viewer": "./src/viewer/embed.ts",
     "./viewer.css": "./src/viewer/viewer.css",
     "./page.css": "./src/viewer/page.css",
@@ -40,6 +42,7 @@
   "publishConfig": {
     "exports": {
       ".": "./dist/index.mjs",
+      "./internal": "./dist/internal.mjs",
       "./viewer": "./dist/viewer.mjs",
       "./viewer.css": "./src/viewer/viewer.css",
       "./page.css": "./src/viewer/page.css",
@@ -62,11 +65,21 @@
     "@mantaq/utils": "workspace:*"
   },
   "devDependencies": {
+    "@mantaq/core": "workspace:*",
+    "@mantaq/sugar": "workspace:*",
     "@typescript/native-preview": "catalog:",
     "fast-check": "catalog:",
     "happy-dom": "catalog:",
     "playwright": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
+  },
+  "peerDependencies": {
+    "@mantaq/core": "workspace:^"
+  },
+  "peerDependenciesMeta": {
+    "@mantaq/core": {
+      "optional": true
+    }
   }
 }

@@ -14,8 +14,7 @@
     "@mantaq/sugar": "workspace:*",
     "@mantaq/test": "workspace:*",
     "@mantaq/utils": "workspace:*",
-    "@mantaq/viz": "workspace:*",
-    "@mantaq/watch": "workspace:*"
+    "@mantaq/viz": "workspace:*"
   },
   "devDependencies": {
     "@mantaq/inspect": "workspace:*",

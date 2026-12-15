@@ -6,8 +6,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Either } from "@mantaq/utils";
-import { PAGE_STYLESHEETS, parseViz } from "@mantaq/viz";
-import { watch } from "@mantaq/watch";
+import { PAGE_STYLESHEETS, parseViz, watch } from "@mantaq/viz";
 import {
   prApproved,
   prChangesRequested,

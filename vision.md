@@ -47,8 +47,8 @@ Ranked for trade-offs, highest first. Use these when reviewing a design.
      diagram cannot be faithful without them (remedy, #286), and each change is
      justified by that need.
    - Visualizer code is opt-in. Core carries none of it, and sugar carries no
-     hook that only the visualizer uses. An app that wants to be watched adds
-     `@mantaq/watch`, which watches the real actor through core's hooks,
+     hook that only the visualizer uses. An app that wants to be watched calls
+     `watch()` from `@mantaq/viz`, which watches the real actor through core's hooks,
      changes nothing it does, and sends only what the app shares (ADR 0007).
 
 3. **Ergonomics.** Sugar only, and only when types and one-way hold. Sugar wraps

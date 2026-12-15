@@ -3,7 +3,7 @@ import { mutate } from "./mutate.ts";
 import type { LiteralPool, MutationContext, Parent } from "./mutate.ts";
 import { createRng } from "./rng.ts";
 import { childEvents, eventCatalog, execute, mergeMissing } from "./run.ts";
-import { otherActorsOf, regionActors, withActors } from "@mantaq/watch/internal";
+import { otherActorsOf, regionActors, withActors } from "@mantaq/viz/internal";
 import type { FuzzTarget, MissingPayload, Trace } from "./run.ts";
 
 export interface FuzzOptions {

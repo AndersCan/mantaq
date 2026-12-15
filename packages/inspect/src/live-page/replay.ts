@@ -4,8 +4,8 @@ import type { VizJson, VizStep } from "@mantaq/viz";
 import { holdEffects } from "../drive/drive.ts";
 import { applyStep, eventCatalog, targetOf } from "../fuzz/run.ts";
 import type { FuzzTarget } from "../fuzz/run.ts";
-import { actorMapsOf, otherActorsOf } from "@mantaq/watch/internal";
-import type { ActorMapLike } from "@mantaq/watch/internal";
+import { actorMapsOf, otherActorsOf } from "@mantaq/viz/internal";
+import type { ActorMapLike } from "@mantaq/viz/internal";
 
 /** An event the root took: its type and payload. */
 interface EventLike {

@@ -7,8 +7,14 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { VirtualClock } from "@mantaq/core";
 import { Either } from "@mantaq/utils";
-import { parseViz, type VizActorState, type VizLiveStep, type VizWatchMessage } from "@mantaq/viz";
-import { type Watch, watch } from "@mantaq/watch";
+import {
+  parseViz,
+  type VizActorState,
+  type VizLiveStep,
+  type VizWatchMessage,
+  type Watch,
+  watch,
+} from "@mantaq/viz";
 import { describe, expect, test, vi } from "vite-plus/test";
 import { prApproved, prOpened, prTracker } from "./pr-tracker.ts";
 import { share, trackerServer } from "./server.ts";

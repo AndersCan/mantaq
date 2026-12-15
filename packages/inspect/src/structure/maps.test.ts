@@ -5,7 +5,7 @@ import { describe, expect, test } from "vite-plus/test";
 import { fuzz, shrink } from "../fuzz/fuzz.ts";
 import { machineFindings, validateViz } from "@mantaq/viz";
 import { toViz, toVizMachine } from "./structure.ts";
-import { actorMapsOf } from "@mantaq/watch/internal";
+import { actorMapsOf } from "@mantaq/viz/internal";
 import { createActorMap } from "@mantaq/sugar";
 import { createDriver } from "../drive/drive.ts";
 import { DEFAULT_SEED } from "@mantaq/pbt";
