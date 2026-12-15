@@ -54,7 +54,7 @@ describe("mantaqViz after a save", () => {
   });
 
   afterAll(async () => {
-    await dev.close();
+    await dev?.close();
     rmSync(root, { recursive: true, force: true });
   });
 

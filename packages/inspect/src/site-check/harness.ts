@@ -403,6 +403,7 @@ export async function openViz(options: OpenVizOptions): Promise<Either<string, V
   const made = makeTempDir(root, { make: options.makeTempDir ?? mkdtempSync });
   if (Either.isLeft(made)) return made;
   const dir = made[1];
+  const ownsDir = options.makeTempDir === undefined;
   const opened: { browser?: Browser; server?: Server } = {};
   let closed = false;
   const close = async () => {
@@ -415,7 +416,9 @@ export async function openViz(options: OpenVizOptions): Promise<Either<string, V
     if (server !== undefined) {
       await new Promise((done) => server.close(done));
     }
-    rmSync(dir, { recursive: true, force: true });
+    if (ownsDir) {
+      rmSync(dir, { recursive: true, force: true });
+    }
   };
   const fail = async (message: string) => {
     await close();
