@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { VizJson, VizLiveChild, VizLiveState, VizRemovedChild } from "../../schema.ts";
 import type { ViewState } from "../mount/view-state.ts";
-import { followedGone } from "./watch-notes.ts";
+import { nextGoneChild } from "./watch-notes.ts";
 
 const NO_PICK: ViewState["picked"] = JSON.parse("null");
 const gone = { map: "photos", key: "p1", text: "p1 was here" };
@@ -34,7 +34,7 @@ function liveWith(children: VizLiveChild[], options: LiveWithOptions = {}): VizL
 
 const childP1: VizLiveChild = { map: "photos", key: "p1", state: "photos.idle", since: 0 };
 
-describe("followedGone: the line names the state's local name", () => {
+describe("nextGoneChild: the line names the state's local name", () => {
   test("uses the whole id when a state has no region dot", () => {
     const removed: VizRemovedChild = {
       map: "photos",
@@ -44,7 +44,7 @@ describe("followedGone: the line names the state's local name", () => {
       until: 1,
     };
     expect(
-      followedGone({
+      nextGoneChild({
         live: liveWith([], { removed: [removed] }),
         picked: followed,
         gone: undefined,
@@ -65,7 +65,7 @@ describe("followedGone: the line names the state's local name", () => {
       until: 1,
     };
     expect(
-      followedGone({
+      nextGoneChild({
         live: liveWith([], { removed: [removed] }),
         picked: followed,
         gone: undefined,
@@ -74,7 +74,7 @@ describe("followedGone: the line names the state's local name", () => {
   });
 });
 
-describe("followedGone: picked child rules", () => {
+describe("nextGoneChild: picked child rules", () => {
   test("clears view.gone when the picked child is live again, even with a removed entry", () => {
     const removed: VizRemovedChild = {
       map: "photos",
@@ -84,7 +84,7 @@ describe("followedGone: picked child rules", () => {
       until: 2,
     };
     expect(
-      followedGone({ live: liveWith([childP1], { removed: [removed] }), picked: followed, gone }),
+      nextGoneChild({ live: liveWith([childP1], { removed: [removed] }), picked: followed, gone }),
     ).toBeUndefined();
   });
 
@@ -97,7 +97,7 @@ describe("followedGone: picked child rules", () => {
       until: 2,
     };
     expect(
-      followedGone({ live: liveWith([], { removed: [removed] }), picked: NO_PICK, gone }),
+      nextGoneChild({ live: liveWith([], { removed: [removed] }), picked: NO_PICK, gone }),
     ).toEqual(gone);
   });
 });

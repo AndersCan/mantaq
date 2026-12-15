@@ -46,11 +46,14 @@ function deepFreeze(value: unknown): void {
 
 function watchIssues(viz: VizDocument, machines: Record<string, Made>): VizIssue[] {
   const issues: VizIssue[] = [];
-  for (const [key, made] of Object.entries(machines)) {
-    if (!viz.machines.some((machine) => machine.id === key)) {
-      issues.push({ path: `$.machines.${key}`, message: `no machine ${key} in the document` });
+  for (const [machineId, made] of Object.entries(machines)) {
+    if (!viz.machines.some((machine) => machine.id === machineId)) {
+      issues.push({
+        path: `$.machines.${machineId}`,
+        message: `no machine ${machineId} in the document`,
+      });
     } else if (!isActor(made.actor)) {
-      issues.push({ path: `$.machines.${key}.actor`, message: "expected an actor" });
+      issues.push({ path: `$.machines.${machineId}.actor`, message: "expected an actor" });
     }
   }
   return issues;
@@ -95,25 +98,27 @@ export function watch<M extends Record<string, Made>>(
     viz: structuredClone(openDocument(options.viz, options.machines)),
   };
   let connections: Connection[] = [];
-  let disposed = false;
+  let isDisposed = false;
 
-  function turnStarted(): (message: StepMessage) => void {
+  function turnSender(): (message: StepMessage) => void {
     return (message) => deliver(connections.filter(isLive), message);
   }
 
-  const turns: MachineTurns[] = [];
-  for (const [key, made] of Object.entries(options.machines)) {
-    turns.push(machineTurns(made, { machine: key, share: options.share, defer, turnStarted }));
+  const watchedMachines: MachineTurns[] = [];
+  for (const [machineId, made] of Object.entries(options.machines)) {
+    watchedMachines.push(
+      machineTurns(made, { machine: machineId, share: options.share, defer, turnSender }),
+    );
   }
 
   function connect(send: (message: VizWatchMessage) => void): () => void {
-    if (disposed) return nothing;
+    if (isDisposed) return nothing;
     const connection: Connection = { send, state: "live" };
     connections = connections.filter(isLive);
     connections.push(connection);
     deliver([connection], openMessage);
-    for (const machine of turns) {
-      if (isLive(connection)) deliver([connection], machine.now());
+    for (const machine of watchedMachines) {
+      if (isLive(connection)) deliver([connection], machine.snapshot());
     }
     return () => {
       connection.state = "dropped";
@@ -121,9 +126,9 @@ export function watch<M extends Record<string, Made>>(
   }
 
   function dispose(): void {
-    if (disposed) return;
-    disposed = true;
-    for (const machine of turns) machine.stop();
+    if (isDisposed) return;
+    isDisposed = true;
+    for (const machine of watchedMachines) machine.stop();
     for (const connection of connections) connection.state = "dropped";
     connections = [];
   }

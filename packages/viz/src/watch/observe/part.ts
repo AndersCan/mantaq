@@ -30,7 +30,7 @@ export interface WatchPartOptions {
   /** Gives each entry's `context`. */
   context: ContextReader;
   /** true: an error the actor already holds when watched is reported like a new one (the live driver keeps this). Default false. */
-  replayedErrors?: boolean;
+  replayErrors?: boolean;
 }
 
 /** One step as `watchPart` reports it, before the part's prefix and actor are added. */
@@ -49,7 +49,7 @@ interface StepFields {
 export function watchPart(actor: AnyActor<unknown>, options: WatchPartOptions): () => void {
   const { part, hooks, root } = options;
   const prefix = prefixOf(part);
-  let subscribing = true;
+  let isSubscribing = true;
 
   function report(fields: StepFields): void {
     hooks.entry({
@@ -65,7 +65,7 @@ export function watchPart(actor: AnyActor<unknown>, options: WatchPartOptions): 
     });
   }
 
-  const stops = [
+  const unsubscribers = [
     actor.on("transition", {
       fn: (info) => {
         report({
@@ -79,7 +79,7 @@ export function watchPart(actor: AnyActor<unknown>, options: WatchPartOptions): 
     }),
     actor.on("error", {
       fn: (info) => {
-        if (subscribing && options.replayedErrors !== true) return;
+        if (isSubscribing && options.replayErrors !== true) return;
         report({
           from: info.state.name,
           event: info.event.type,
@@ -92,14 +92,14 @@ export function watchPart(actor: AnyActor<unknown>, options: WatchPartOptions): 
     }),
     actor.on("change", {
       fn: () => {
-        if (!subscribing) hooks.changed();
+        if (!isSubscribing) hooks.changed();
       },
     }),
   ];
-  subscribing = false;
+  isSubscribing = false;
 
   return () => {
-    for (const stop of stops) stop();
+    for (const stop of unsubscribers) stop();
   };
 }
 

@@ -1,7 +1,7 @@
 import type { VizActorRef, VizActorState, VizJson, VizLiveStep } from "../schema.ts";
 
 /** Where a value `share` is asked about comes from. */
-export interface Shared {
+export interface ShareOrigin {
   /** The machine's key in `watch`'s `machines`: its `VizMachine.id`. */
   machine: string;
   /** The part whose handler threw, for an error. Absent means the machine itself: always for context and payload, which are the machine's own. */
@@ -10,7 +10,7 @@ export interface Shared {
 }
 
 /** Decides what of a value leaves the process: its JSON, or null to send nothing. `value` is the JSON copy the watch made. */
-export type Share = (value: unknown, at: Shared) => VizJson;
+export type Share = (value: unknown, origin: ShareOrigin) => VizJson;
 
 /** The machine a value belongs to, and the app's `share`; without one nothing is shared. */
 export interface ShareOptions {
@@ -24,7 +24,7 @@ export const ERROR_NOT_SHARED = "The app does not share error text.";
 interface ShareRequest {
   share: Share;
   value: unknown;
-  at: Shared;
+  origin: ShareOrigin;
 }
 
 function nullJson(): VizJson {
@@ -38,7 +38,7 @@ function nullError(): VizLiveStep["error"] {
 /** Runs `share` on one field; a throw counts as null, and the answer goes through `vizJson`. */
 function askShare(request: ShareRequest): VizJson {
   try {
-    return vizJson(request.share(request.value, request.at));
+    return vizJson(request.share(request.value, request.origin));
   } catch {
     return nullJson();
   }
@@ -67,7 +67,7 @@ export function sharedEntry(entry: VizLiveStep, options: ShareOptions): VizLiveS
       : askShare({
           share: options.share,
           value: entry.context,
-          at: { machine: options.machine, field: "context" },
+          origin: { machine: options.machine, field: "context" },
         });
   const error = sharedError(entry, options);
   const isMachine = entry.actor === undefined;
@@ -103,11 +103,11 @@ function sharedError(entry: VizLiveStep, options: ShareOptions): VizLiveStep["er
   if (options.share === undefined) {
     return ERROR_NOT_SHARED;
   }
-  const at: Shared =
+  const origin: ShareOrigin =
     entry.actor === undefined
       ? { machine: options.machine, field: "error" }
       : { machine: options.machine, actor: entry.actor, field: "error" };
-  const answer = askShare({ share: options.share, value: entry.error, at });
+  const answer = askShare({ share: options.share, value: entry.error, origin });
   return typeof answer === "string" ? answer : ERROR_NOT_SHARED;
 }
 
@@ -121,7 +121,7 @@ export function sharedState(state: VizActorState, options: ShareOptions): VizAct
       : askShare({
           share: options.share,
           value: state.context,
-          at: { machine: options.machine, field: "context" },
+          origin: { machine: options.machine, field: "context" },
         });
   const payload =
     options.share === undefined
@@ -129,7 +129,7 @@ export function sharedState(state: VizActorState, options: ShareOptions): VizAct
       : askShare({
           share: options.share,
           value: state.payload,
-          at: { machine: options.machine, field: "payload" },
+          origin: { machine: options.machine, field: "payload" },
         });
   return {
     state: state.state,

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { VizChild } from "../../schema.ts";
 import {
-  droppedOldest,
+  shiftAfterDrop,
   liveChildren,
   type LiveChildren,
   WATCH_KEPT_REMOVED,
@@ -9,12 +9,12 @@ import {
 
 describe("liveChildren", () => {
   test("the first of a repeated map and key is the child; the later ones are dropped", () => {
-    const now: VizChild[] = [
+    const sentChildren: VizChild[] = [
       { map: "a", key: "1", state: "s.first" },
       { map: "a", key: "1", state: "s.second" },
       { map: "a", key: "2", state: "s.third" },
     ];
-    const result = liveChildren({ children: [], removed: [] }, { now, at: 4 });
+    const result = liveChildren({ children: [], removed: [] }, { sentChildren, at: 4 });
     expect(result).toEqual({
       children: [
         { map: "a", key: "1", state: "s.first", since: 4 },
@@ -32,11 +32,11 @@ describe("liveChildren", () => {
       ],
       removed: [],
     };
-    const now: VizChild[] = [
+    const sentChildren: VizChild[] = [
       { map: "b", key: "x", state: "t.busy" },
       { map: "a", key: "1", state: "s.new" },
     ];
-    const result = liveChildren(before, { now, at: 7 });
+    const result = liveChildren(before, { sentChildren, at: 7 });
     expect(result.children).toEqual([
       { map: "b", key: "x", state: "t.busy", since: 3 },
       { map: "a", key: "1", state: "s.new", since: 2 },
@@ -48,11 +48,11 @@ describe("liveChildren", () => {
       children: [{ map: "a", key: "1", state: "s.old", since: 2 }],
       removed: [],
     };
-    const now: VizChild[] = [
+    const sentChildren: VizChild[] = [
       { map: "a", key: "1", state: "s.old" },
       { map: "a", key: "2", state: "s.old" },
     ];
-    const result = liveChildren(before, { now, at: 7 });
+    const result = liveChildren(before, { sentChildren, at: 7 });
     expect(result).toEqual({
       children: [
         { map: "a", key: "1", state: "s.old", since: 2 },
@@ -71,8 +71,8 @@ describe("liveChildren", () => {
       ],
       removed: [],
     };
-    const now: VizChild[] = [{ map: "b", key: "2", state: "t.y" }];
-    const result = liveChildren(before, { now, at: 9 });
+    const sentChildren: VizChild[] = [{ map: "b", key: "2", state: "t.y" }];
+    const result = liveChildren(before, { sentChildren, at: 9 });
     expect(result).toEqual({
       children: [{ map: "b", key: "2", state: "t.y", since: 3 }],
       removed: [
@@ -87,7 +87,7 @@ describe("liveChildren", () => {
       children: [{ map: "a", key: "1", state: "s.x", since: 2 }],
       removed: [{ map: "z", key: "0", state: "v.old", since: 0, until: 1 }],
     };
-    const result = liveChildren(before, { now: [], at: 6 });
+    const result = liveChildren(before, { sentChildren: [], at: 6 });
     expect(result.removed).toEqual([
       { map: "z", key: "0", state: "v.old", since: 0, until: 1 },
       { map: "a", key: "1", state: "s.x", since: 2, until: 6 },
@@ -104,7 +104,7 @@ describe("liveChildren", () => {
       })),
       removed: [],
     };
-    const result = liveChildren(before, { now: [], at: 9 });
+    const result = liveChildren(before, { sentChildren: [], at: 9 });
     expect(result.removed).toEqual(
       Array.from({ length: WATCH_KEPT_REMOVED }, (_, i) => {
         const next = i + 1;
@@ -124,7 +124,7 @@ describe("liveChildren", () => {
         until: i + 1,
       })),
     };
-    const result = liveChildren(before, { now: [], at: 9 });
+    const result = liveChildren(before, { sentChildren: [], at: 9 });
     expect(result.removed).toEqual(
       Array.from({ length: WATCH_KEPT_REMOVED }, (_, i) => {
         const next = i + 1;
@@ -143,7 +143,7 @@ describe("liveChildren", () => {
       })),
       removed: [],
     };
-    const result = liveChildren(before, { now: [], at: 9 });
+    const result = liveChildren(before, { sentChildren: [], at: 9 });
     expect(result.removed).toEqual(
       Array.from({ length: WATCH_KEPT_REMOVED }, (_, i) => ({
         map: "m",
@@ -160,8 +160,8 @@ describe("liveChildren", () => {
       children: [{ map: "a", key: "1", state: "s.x", since: 2 }],
       removed: [],
     };
-    const now: VizChild[] = [{ map: "a", key: "1", state: "s.y" }];
-    const result = liveChildren(before, { now, at: 8 });
+    const sentChildren: VizChild[] = [{ map: "a", key: "1", state: "s.y" }];
+    const result = liveChildren(before, { sentChildren, at: 8 });
     expect(result).toEqual({
       children: [{ map: "a", key: "1", state: "s.y", since: 2 }],
       removed: [],
@@ -173,12 +173,12 @@ describe("liveChildren", () => {
       children: [{ map: "constructor", key: "toString", state: "s.old", since: 1 }],
       removed: [],
     };
-    const now: VizChild[] = [
+    const sentChildren: VizChild[] = [
       { map: "__proto__", key: "constructor", state: "s.a" },
       { map: "toString", key: "__proto__", state: "s.b" },
       { map: "__proto__", key: "constructor", state: "s.dup" },
     ];
-    const result = liveChildren(before, { now, at: 3 });
+    const result = liveChildren(before, { sentChildren, at: 3 });
     expect(result).toEqual({
       children: [
         { map: "__proto__", key: "constructor", state: "s.a", since: 3 },
@@ -197,7 +197,7 @@ describe("liveChildren", () => {
       removed: [{ map: "z", key: "0", state: "v.old", since: 0, until: 1 }],
     };
     const copy = structuredClone(before);
-    liveChildren(before, { now: [{ map: "b", key: "2", state: "t.y" }], at: 9 });
+    liveChildren(before, { sentChildren: [{ map: "b", key: "2", state: "t.y" }], at: 9 });
     expect(before).toEqual(copy);
   });
 
@@ -206,19 +206,22 @@ describe("liveChildren", () => {
       children: [{ map: "a", key: "1", state: "s.x", since: 2 }],
       removed: [],
     };
-    const result = liveChildren(before, { now: [{ map: "a", key: "1", state: "s.x" }], at: 9 });
+    const result = liveChildren(before, {
+      sentChildren: [{ map: "a", key: "1", state: "s.x" }],
+      at: 9,
+    });
     expect(result.children).not.toBe(before.children);
     expect(result.removed).not.toBe(before.removed);
   });
 });
 
-describe("droppedOldest", () => {
+describe("shiftAfterDrop", () => {
   test("count 0 gives equal copies of before's entries", () => {
     const before: LiveChildren = {
       children: [{ map: "a", key: "1", state: "s.x", since: 2 }],
       removed: [{ map: "b", key: "2", state: "t.y", since: 1, until: 4 }],
     };
-    expect(droppedOldest(before, { count: 0 })).toEqual(before);
+    expect(shiftAfterDrop(before, { count: 0 })).toEqual(before);
   });
 
   test("each children since is lowered by count, never below 0", () => {
@@ -229,7 +232,7 @@ describe("droppedOldest", () => {
       ],
       removed: [],
     };
-    expect(droppedOldest(before, { count: 3 })).toEqual({
+    expect(shiftAfterDrop(before, { count: 3 })).toEqual({
       children: [
         { map: "a", key: "1", state: "s.x", since: 2 },
         { map: "b", key: "2", state: "t.y", since: 0 },
@@ -247,7 +250,7 @@ describe("droppedOldest", () => {
         { map: "c", key: "3", state: "u.z", since: 4, until: 6 },
       ],
     };
-    expect(droppedOldest(before, { count: 3 })).toEqual({
+    expect(shiftAfterDrop(before, { count: 3 })).toEqual({
       children: [],
       removed: [{ map: "c", key: "3", state: "u.z", since: 1, until: 3 }],
     });
@@ -261,7 +264,7 @@ describe("droppedOldest", () => {
         { map: "b", key: "2", state: "t.y", since: 0, until: 4 },
       ],
     };
-    expect(droppedOldest(before, { count: 2 })).toEqual({
+    expect(shiftAfterDrop(before, { count: 2 })).toEqual({
       children: [],
       removed: [
         { map: "a", key: "1", state: "s.x", since: 0, until: 3 },
@@ -275,7 +278,7 @@ describe("droppedOldest", () => {
       children: [{ map: "a", key: "1", state: "s.x", since: 5 }],
       removed: [{ map: "b", key: "2", state: "t.y", since: 1, until: 9 }],
     };
-    const result = droppedOldest(before, { count: 1 });
+    const result = shiftAfterDrop(before, { count: 1 });
     expect(result.children).not.toBe(before.children);
     expect(result.children[0]).not.toBe(before.children[0]);
     expect(result.removed).not.toBe(before.removed);
@@ -288,7 +291,7 @@ describe("droppedOldest", () => {
       removed: [{ map: "b", key: "2", state: "t.y", since: 1, until: 9 }],
     };
     const copy = structuredClone(before);
-    droppedOldest(before, { count: 2 });
+    shiftAfterDrop(before, { count: 2 });
     expect(before).toEqual(copy);
   });
 });

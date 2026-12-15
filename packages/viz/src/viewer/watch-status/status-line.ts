@@ -1,7 +1,7 @@
 import type { VizWatchMessage } from "../../schema.ts";
-import type { WatchNews } from "../watch/mount-watch.ts";
+import type { WatchNotice } from "../watch/mount-watch.ts";
 import type { WatchFailure } from "../watch/watch-screen.ts";
-import { nextStatus, statusText } from "./status-text.ts";
+import { nextMemory, statusText } from "./status-text.ts";
 import type { StatusMemory, WatchStatus } from "./status-text.ts";
 
 export interface StatusLineOptions {
@@ -14,15 +14,15 @@ export interface StatusLineOptions {
 /** The status line of one watch. */
 export interface StatusLine {
   /** Judges one input of the connection, then places the line. */
-  take(input: VizWatchMessage | WatchNews): void;
+  take(input: VizWatchMessage | WatchNotice): void;
   /** Puts the line where it belongs in the root, again after something replaced the root's children. */
   place(): void;
   /** Says a machine could not be drawn, then places the line. */
-  failed(failure: WatchFailure): void;
+  showDrawFailure(failure: WatchFailure): void;
 }
 
 /** Creates the line in root; it appears at the first place() that has text and is removed while it has none. */
-export function statusLine(root: HTMLElement, options: StatusLineOptions): StatusLine {
+export function createStatusLine(root: HTMLElement, options: StatusLineOptions): StatusLine {
   const element = document.createElement("p");
   element.className = "run-notice";
   element.setAttribute("role", "status");
@@ -43,11 +43,11 @@ export function statusLine(root: HTMLElement, options: StatusLineOptions): Statu
 
   return {
     take(input) {
-      memory = nextStatus(memory, { input, now: options.now });
+      memory = nextMemory(memory, { input, now: options.now });
       place();
     },
     place,
-    failed(failure) {
+    showDrawFailure(failure) {
       const status: WatchStatus = {
         kind: "drawFailed",
         machine: failure.machine,

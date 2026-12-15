@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vite-plus/test";
-import type { WatchNews } from "./mount-watch.ts";
+import type { WatchNotice } from "./mount-watch.ts";
 import { fakeConnection } from "./fake-connection.ts";
 
-const lost: WatchNews = { kind: "lost", retrying: true };
+const lost: WatchNotice = { kind: "lost", retrying: true };
 
 describe("fakeConnection", () => {
   test("names its source", () => {
@@ -27,9 +27,9 @@ describe("fakeConnection", () => {
   test("the stop disconnects and is reported", () => {
     const fake = fakeConnection("/watch");
     const stop = fake.connection.connect(() => undefined);
-    expect(fake.stopped()).toBe(false);
+    expect(fake.isStopped()).toBe(false);
     stop();
-    expect(fake.stopped()).toBe(true);
+    expect(fake.isStopped()).toBe(true);
     expect(fake.feed(lost)).toBe(false);
   });
 

@@ -7,14 +7,14 @@ import type { GoneChild, PickedChild, ViewState } from "../mount/view-state.ts";
  * new `view.gone`: undefined once the child is live again or the reader follows another, the removal line when the picked child is gone, and
  * `view.gone` unchanged otherwise. `map` and `key` are compared with `===` only, so `__proto__` is an ordinary key.
  */
-export function followedGone(
+export function nextGoneChild(
   view: Pick<ViewState, "picked" | "live" | "gone">,
 ): GoneChild | undefined {
   const { live, picked } = view;
   if (live === null) return view.gone;
   if (picked !== null && !hasChild(live, picked)) {
     const removed = lastRemoved(live, picked);
-    if (removed !== undefined) return goneLine(removed);
+    if (removed !== undefined) return goneChildOf(removed);
   }
   if (view.gone === undefined) return undefined;
   const followsAnother =
@@ -38,7 +38,7 @@ function lastRemoved(live: VizLiveState, target: PickedChild): VizRemovedChild |
   return found;
 }
 
-function goneLine(removed: VizRemovedChild): GoneChild {
+function goneChildOf(removed: VizRemovedChild): GoneChild {
   const text = `${removed.key}, which you followed, is gone; it was last in ${localName(removed.state)}.`;
   return { map: removed.map, key: removed.key, text };
 }

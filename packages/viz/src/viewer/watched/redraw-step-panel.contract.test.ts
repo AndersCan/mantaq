@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, expect, test } from "vite-plus/test";
-import { keepReader } from "./keep-reader.ts";
+import { redrawStepPanel } from "./redraw-step-panel.ts";
 
 const LIST_TOP = 100;
 const LIST_BOTTOM = 200;
@@ -72,7 +72,7 @@ beforeEach(() => {
 test("calls options.refresh exactly once", () => {
   const panel = mountPanel([buildList([{ step: 1, top: 110 }])]);
   let calls = 0;
-  keepReader(panel, {
+  redrawStepPanel(panel, {
     refresh: () => {
       calls += 1;
     },
@@ -83,7 +83,7 @@ test("calls options.refresh exactly once", () => {
 
 test("with no Step list before and none after, the panel gets no Step list", () => {
   const panel = mountPanel([document.createElement("p")]);
-  keepReader(panel, {
+  redrawStepPanel(panel, {
     refresh: () => {
       panel.replaceChildren(document.createElement("p"));
     },
@@ -94,7 +94,7 @@ test("with no Step list before and none after, the panel gets no Step list", () 
 
 test("no Step list before but one after: no scrollTop is set, the one refresh left stays", () => {
   const panel = mountPanel([document.createElement("p")]);
-  keepReader(panel, {
+  redrawStepPanel(panel, {
     refresh: refreshTo(panel, { rows: [{ step: 1, top: 110 }], scrollTop: 42 }),
     dropped: 0,
   });
@@ -107,13 +107,13 @@ test("newest row in view before refresh keeps the scrollTop that refresh left", 
     { step: 2, top: 150 },
   ];
   const panel = mountPanel([buildList(rows)]);
-  keepReader(panel, { refresh: refreshTo(panel, { rows, scrollTop: 77 }), dropped: 0 });
+  redrawStepPanel(panel, { refresh: refreshTo(panel, { rows, scrollTop: 77 }), dropped: 0 });
   expect(stepList(panel)?.scrollTop).toBe(77);
 });
 
 test("a Step list with no row counts as having its newest row in view", () => {
   const panel = mountPanel([buildList([])]);
-  keepReader(panel, {
+  redrawStepPanel(panel, {
     refresh: refreshTo(panel, { rows: [{ step: 1, top: 110 }], scrollTop: 61 }),
     dropped: 0,
   });
@@ -127,7 +127,7 @@ test("newest row whose top equals the list bottom is out of view, so the first r
       { step: 2, top: 200 },
     ]),
   ]);
-  keepReader(panel, {
+  redrawStepPanel(panel, {
     refresh: refreshTo(panel, { rows: [{ step: 1, top: 160 }], scrollTop: 0 }),
     dropped: 0,
   });
@@ -141,7 +141,7 @@ test("newest row whose bottom equals the list top is out of view, with no anchor
   ]);
   old.scrollTop = 30;
   const panel = mountPanel([old]);
-  keepReader(panel, {
+  redrawStepPanel(panel, {
     refresh: refreshTo(panel, {
       rows: [
         { step: 1, top: 60 },
@@ -162,7 +162,7 @@ test("anchor is the first row whose bottom is below the list top; its offset is 
       { step: 3, top: 200 },
     ]),
   ]);
-  keepReader(panel, {
+  redrawStepPanel(panel, {
     refresh: refreshTo(panel, {
       rows: [
         { step: 1, top: 140 },
@@ -183,7 +183,7 @@ test("when no row is numbered step minus dropped, the scrollTop is the old list'
       { step: 3, top: 200 },
     ]),
   ]);
-  keepReader(panel, {
+  redrawStepPanel(panel, {
     refresh: refreshTo(panel, { rows: [{ step: 2, top: 180 }], scrollTop: 99 }),
     dropped: 1,
   });
@@ -193,7 +193,7 @@ test("when no row is numbered step minus dropped, the scrollTop is the old list'
 test("focus moves to the first element in the panel with the same tag, data attributes and text", () => {
   const panel = mountPanel([buildList([{ step: 1, top: 110, button: "Open" }])]);
   panel.querySelector("button")?.focus();
-  keepReader(panel, {
+  redrawStepPanel(panel, {
     refresh: refreshTo(panel, {
       rows: [
         { step: 1, top: 110, button: "Close" },
@@ -210,7 +210,7 @@ test("focus moves to the first element in the panel with the same tag, data attr
 test("with no matching element after refresh, focus stays where refresh left it", () => {
   const panel = mountPanel([buildList([{ step: 1, top: 110, button: "Open" }])]);
   panel.querySelector("button")?.focus();
-  keepReader(panel, {
+  redrawStepPanel(panel, {
     refresh: () => {
       const next = buildList([{ step: 1, top: 110, button: "Close" }]);
       panel.replaceChildren(next);
@@ -227,7 +227,7 @@ test("focus outside the panel before refresh is not touched", () => {
   document.body.append(outside);
   const panel = mountPanel([buildList([{ step: 1, top: 110 }])]);
   outside.focus();
-  keepReader(panel, {
+  redrawStepPanel(panel, {
     refresh: refreshTo(panel, { rows: [{ step: 1, top: 110, button: "Open" }], scrollTop: 0 }),
     dropped: 0,
   });
@@ -238,7 +238,7 @@ test("the matching element is focused with preventScroll true", () => {
   const panel = mountPanel([buildList([{ step: 1, top: 110, button: "Open" }])]);
   panel.querySelector("button")?.focus();
   const seen: FocusOptions[] = [];
-  keepReader(panel, {
+  redrawStepPanel(panel, {
     refresh: () => {
       const target = document.createElement("button");
       target.setAttribute("data-action", "open");
@@ -263,6 +263,6 @@ test("scrolls nothing else: the page and the canvas keep their scroll positions"
     { step: 2, top: 150 },
   ];
   const panel = mountPanel([buildList(rows)]);
-  keepReader(panel, { refresh: refreshTo(panel, { rows, scrollTop: 0 }), dropped: 0 });
+  redrawStepPanel(panel, { refresh: refreshTo(panel, { rows, scrollTop: 0 }), dropped: 0 });
   expect({ canvas: canvas.scrollTop, page: window.scrollY }).toEqual({ canvas: 5, page: 0 });
 });

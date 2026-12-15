@@ -45,17 +45,17 @@ describe("actorMapsOf", () => {
     expect(Object.keys(found.maps)).toEqual(
       ["other".length ? "photos" : "", "zeta"].filter(Boolean),
     );
-    expect(found.old).toEqual([]);
+    expect(found.mapsWithoutGet).toEqual([]);
   });
 
   test("an old map without get is reported", () => {
     const old = { keys: () => [], spawn: () => {}, snapshot: () => undefined, send: () => {} };
-    expect(actorMapsOf({ actor: 1, jobs: old })).toEqual({ maps: {}, old: ["jobs"] });
+    expect(actorMapsOf({ actor: 1, jobs: old })).toEqual({ maps: {}, mapsWithoutGet: ["jobs"] });
   });
 
   test("nothing for a bare actor or non-object", () => {
-    expect(actorMapsOf(undefined)).toEqual({ maps: {}, old: [] });
-    expect(actorMapsOf(null)).toEqual({ maps: {}, old: [] });
+    expect(actorMapsOf(undefined)).toEqual({ maps: {}, mapsWithoutGet: [] });
+    expect(actorMapsOf(null)).toEqual({ maps: {}, mapsWithoutGet: [] });
   });
 });
 

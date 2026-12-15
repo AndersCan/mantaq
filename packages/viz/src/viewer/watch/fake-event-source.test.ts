@@ -43,6 +43,6 @@ describe("fakeEventSources", () => {
   test("close marks the source closed", () => {
     const source = new (fakeEventSources().EventSource)("/a");
     source.close();
-    expect([source.closed, source.readyState]).toEqual([true, 2]);
+    expect([source.isClosed, source.readyState]).toEqual([true, 2]);
   });
 });

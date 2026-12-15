@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { VizDocument, VizWatchMessage } from "../../schema.ts";
-import type { WatchNews } from "../watch/mount-watch.ts";
-import { nextStatus, statusText } from "./status-text.ts";
+import type { WatchNotice } from "../watch/mount-watch.ts";
+import { nextMemory, statusText } from "./status-text.ts";
 import type { StatusMemory } from "./status-text.ts";
 
 const PULL_TEXT = `{"schemaVersion":20,"machines":[{"id":"pull","initial":"idle","regions":[],"maps":[],"actors":[],"states":[{"id":"idle"},{"id":"busy"},{"id":"done"}],"events":[],"outputs":[],"partOutputs":{}}]}`;
@@ -13,9 +13,9 @@ const PROTO: VizDocument = JSON.parse(PROTO_TEXT);
 const FIRST_TIME = new Date(2026, 11, 13, 9, 5, 7);
 const SECOND_TIME = new Date(2026, 11, 13, 14, 30, 0);
 
-const LOST_RETRYING: WatchNews = JSON.parse('{"kind":"lost","retrying":true}');
-const LOST_GAVE_UP: WatchNews = JSON.parse('{"kind":"lost","retrying":false}');
-const UNREADABLE: WatchNews = JSON.parse(
+const LOST_RETRYING: WatchNotice = JSON.parse('{"kind":"lost","retrying":true}');
+const LOST_GAVE_UP: WatchNotice = JSON.parse('{"kind":"lost","retrying":false}');
+const UNREADABLE: WatchNotice = JSON.parse(
   '{"kind":"unreadable","issues":[{"path":"$.machines[0]","message":"expected object"}]}',
 );
 
@@ -50,32 +50,32 @@ function clock(time: Date) {
   };
 }
 
-describe("nextStatus", () => {
+describe("nextMemory", () => {
   test("open: status quiet and viz the document when before has no viz", () => {
     const before: StatusMemory = { status: { kind: "waiting" }, viz: undefined };
     const c = clock(SECOND_TIME);
-    const result = nextStatus(before, { input: openOf(PULL_TEXT), now: c.now });
+    const result = nextMemory(before, { input: openOf(PULL_TEXT), now: c.now });
     expect(result).toEqual({ status: { kind: "quiet" }, viz: PULL });
   });
 
   test("open: status reconnected at now() when before has a viz", () => {
     const before: StatusMemory = { status: { kind: "lost", at: FIRST_TIME }, viz: PULL };
     const c = clock(SECOND_TIME);
-    const result = nextStatus(before, { input: openOf(PROTO_TEXT), now: c.now });
+    const result = nextMemory(before, { input: openOf(PROTO_TEXT), now: c.now });
     expect(result).toEqual({ status: { kind: "reconnected", at: SECOND_TIME }, viz: PROTO });
   });
 
   test("open: reconnected even when the status before was quiet", () => {
     const before: StatusMemory = { status: { kind: "quiet" }, viz: PULL };
     const c = clock(SECOND_TIME);
-    const result = nextStatus(before, { input: openOf(PULL_TEXT), now: c.now });
+    const result = nextMemory(before, { input: openOf(PULL_TEXT), now: c.now });
     expect(result).toEqual({ status: { kind: "reconnected", at: SECOND_TIME }, viz: PULL });
   });
 
   test("lost, retrying false: unreachable, viz kept", () => {
     const before: StatusMemory = { status: { kind: "waiting" }, viz: PULL };
     const c = clock(SECOND_TIME);
-    const result = nextStatus(before, { input: LOST_GAVE_UP, now: c.now });
+    const result = nextMemory(before, { input: LOST_GAVE_UP, now: c.now });
     expect(result).toEqual({ status: { kind: "unreachable" }, viz: PULL });
     expect(c.calls()).toBe(0);
   });
@@ -83,14 +83,14 @@ describe("nextStatus", () => {
   test("lost, retrying false: unreachable before any open", () => {
     const before: StatusMemory = { status: { kind: "waiting" }, viz: undefined };
     const c = clock(SECOND_TIME);
-    const result = nextStatus(before, { input: LOST_GAVE_UP, now: c.now });
+    const result = nextMemory(before, { input: LOST_GAVE_UP, now: c.now });
     expect(result).toEqual({ status: { kind: "unreachable" }, viz: undefined });
   });
 
   test("lost, retrying, before.viz undefined: unchanged", () => {
     const before: StatusMemory = { status: { kind: "waiting" }, viz: undefined };
     const c = clock(SECOND_TIME);
-    const result = nextStatus(before, { input: LOST_RETRYING, now: c.now });
+    const result = nextMemory(before, { input: LOST_RETRYING, now: c.now });
     expect(result).toEqual({ status: { kind: "waiting" }, viz: undefined });
     expect(c.calls()).toBe(0);
   });
@@ -98,7 +98,7 @@ describe("nextStatus", () => {
   test("lost, retrying, status already lost: keeps the time of the first loss", () => {
     const before: StatusMemory = { status: { kind: "lost", at: FIRST_TIME }, viz: PULL };
     const c = clock(SECOND_TIME);
-    const result = nextStatus(before, { input: LOST_RETRYING, now: c.now });
+    const result = nextMemory(before, { input: LOST_RETRYING, now: c.now });
     expect(result).toEqual({ status: { kind: "lost", at: FIRST_TIME }, viz: PULL });
     expect(c.calls()).toBe(0);
   });
@@ -106,14 +106,14 @@ describe("nextStatus", () => {
   test("lost, retrying, otherwise: lost at now()", () => {
     const before: StatusMemory = { status: { kind: "reconnected", at: FIRST_TIME }, viz: PULL };
     const c = clock(SECOND_TIME);
-    const result = nextStatus(before, { input: LOST_RETRYING, now: c.now });
+    const result = nextMemory(before, { input: LOST_RETRYING, now: c.now });
     expect(result).toEqual({ status: { kind: "lost", at: SECOND_TIME }, viz: PULL });
   });
 
   test("unreadable: status unreadable, viz kept, no time taken", () => {
     const before: StatusMemory = { status: { kind: "quiet" }, viz: PULL };
     const c = clock(SECOND_TIME);
-    const result = nextStatus(before, { input: UNREADABLE, now: c.now });
+    const result = nextMemory(before, { input: UNREADABLE, now: c.now });
     expect(result).toEqual({ status: { kind: "unreadable" }, viz: PULL });
     expect(c.calls()).toBe(0);
   });
@@ -122,7 +122,7 @@ describe("nextStatus", () => {
     const before: StatusMemory = { status: { kind: "waiting" }, viz: undefined };
     const c = clock(SECOND_TIME);
     const input = stepOf({ machine: "pull", state: "busy", regions: "{}", children: "[]" });
-    const result = nextStatus(before, { input, now: c.now });
+    const result = nextMemory(before, { input, now: c.now });
     expect(result).toEqual({ status: { kind: "waiting" }, viz: undefined });
     expect(c.calls()).toBe(0);
   });
@@ -131,7 +131,7 @@ describe("nextStatus", () => {
     const before: StatusMemory = { status: { kind: "quiet" }, viz: PULL };
     const c = clock(SECOND_TIME);
     const input = stepOf({ machine: "ghost", state: "nowhere", regions: "{}", children: "[]" });
-    const result = nextStatus(before, { input, now: c.now });
+    const result = nextMemory(before, { input, now: c.now });
     expect(result).toEqual({ status: { kind: "quiet" }, viz: PULL });
     expect(c.calls()).toBe(0);
   });
@@ -145,7 +145,7 @@ describe("nextStatus", () => {
       regions: "{}",
       children: "[]",
     });
-    const result = nextStatus(before, { input, now: c.now });
+    const result = nextMemory(before, { input, now: c.now });
     expect(result).toEqual({ status: { kind: "quiet" }, viz: PULL });
     expect(c.calls()).toBe(0);
   });
@@ -162,7 +162,7 @@ describe("nextStatus", () => {
       regions: '{"x":"done"}',
       children: "[]",
     });
-    const result = nextStatus(before, { input, now: c.now });
+    const result = nextMemory(before, { input, now: c.now });
     expect(result).toEqual({ status: { kind: "quiet" }, viz: PULL });
   });
 
@@ -173,7 +173,7 @@ describe("nextStatus", () => {
     };
     const c = clock(SECOND_TIME);
     const input = stepOf({ machine: "__proto__", state: "idle", regions: "{}", children: "[]" });
-    const result = nextStatus(before, { input, now: c.now });
+    const result = nextMemory(before, { input, now: c.now });
     expect(result).toEqual({ status: { kind: "quiet" }, viz: PROTO });
   });
 
@@ -181,7 +181,7 @@ describe("nextStatus", () => {
     const before: StatusMemory = { status: { kind: "lost", at: FIRST_TIME }, viz: PULL };
     const c = clock(SECOND_TIME);
     const input = stepOf({ machine: "pull", state: "busy", regions: "{}", children: "[]" });
-    const result = nextStatus(before, { input, now: c.now });
+    const result = nextMemory(before, { input, now: c.now });
     expect(result).toEqual({ status: { kind: "lost", at: FIRST_TIME }, viz: PULL });
   });
 
@@ -192,7 +192,7 @@ describe("nextStatus", () => {
     };
     const c = clock(SECOND_TIME);
     const input = stepOf({ machine: "pull", state: "busy", regions: "{}", children: "[]" });
-    const result = nextStatus(before, { input, now: c.now });
+    const result = nextMemory(before, { input, now: c.now });
     expect(result).toEqual({
       status: { kind: "notDrawn", machine: "other", state: "x" },
       viz: PULL,
@@ -203,7 +203,7 @@ describe("nextStatus", () => {
     const before: StatusMemory = { status: { kind: "quiet" }, viz: PULL };
     const c = clock(SECOND_TIME);
     const input = stepOf({ machine: "pull", state: "ghost", regions: "{}", children: "[]" });
-    const result = nextStatus(before, { input, now: c.now });
+    const result = nextMemory(before, { input, now: c.now });
     expect(result).toEqual({
       status: { kind: "notDrawn", machine: "pull", state: "ghost" },
       viz: PULL,
@@ -219,7 +219,7 @@ describe("nextStatus", () => {
       regions: '{"x":"ghost1"}',
       children: "[]",
     });
-    const result = nextStatus(before, { input, now: c.now });
+    const result = nextMemory(before, { input, now: c.now });
     expect(result).toEqual({
       status: { kind: "notDrawn", machine: "pull", state: "ghost0" },
       viz: PULL,
@@ -235,7 +235,7 @@ describe("nextStatus", () => {
       regions: '{"b":"ghost2","a":"ghost1"}',
       children: "[]",
     });
-    const result = nextStatus(before, { input, now: c.now });
+    const result = nextMemory(before, { input, now: c.now });
     expect(result).toEqual({
       status: { kind: "notDrawn", machine: "pull", state: "ghost2" },
       viz: PULL,
@@ -251,7 +251,7 @@ describe("nextStatus", () => {
       regions: '{"x":"done"}',
       children: '[{"map":"m","key":"1","state":"ghost3"},{"map":"m","key":"2","state":"ghost4"}]',
     });
-    const result = nextStatus(before, { input, now: c.now });
+    const result = nextMemory(before, { input, now: c.now });
     expect(result).toEqual({
       status: { kind: "notDrawn", machine: "pull", state: "ghost3" },
       viz: PULL,
@@ -262,7 +262,7 @@ describe("nextStatus", () => {
     const before: StatusMemory = { status: { kind: "quiet" }, viz: PULL };
     const c = clock(SECOND_TIME);
     const input = stepOf({ machine: "pull", state: "toString", regions: "{}", children: "[]" });
-    const result = nextStatus(before, { input, now: c.now });
+    const result = nextMemory(before, { input, now: c.now });
     expect(result).toEqual({
       status: { kind: "notDrawn", machine: "pull", state: "toString" },
       viz: PULL,
@@ -273,7 +273,7 @@ describe("nextStatus", () => {
     const before: StatusMemory = { status: { kind: "quiet" }, viz: PULL };
     const c = clock(SECOND_TIME);
     const input = stepOf({ machine: "pull", state: "__proto__", regions: "{}", children: "[]" });
-    const result = nextStatus(before, { input, now: c.now });
+    const result = nextMemory(before, { input, now: c.now });
     expect(result).toEqual({
       status: { kind: "notDrawn", machine: "pull", state: "__proto__" },
       viz: PULL,
@@ -283,7 +283,7 @@ describe("nextStatus", () => {
   test("before is not changed by the call", () => {
     const before: StatusMemory = { status: { kind: "lost", at: FIRST_TIME }, viz: PULL };
     const c = clock(SECOND_TIME);
-    nextStatus(before, { input: openOf(PROTO_TEXT), now: c.now });
+    nextMemory(before, { input: openOf(PROTO_TEXT), now: c.now });
     expect(before).toEqual({ status: { kind: "lost", at: FIRST_TIME }, viz: PULL });
   });
 });

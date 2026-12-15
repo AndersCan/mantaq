@@ -35,14 +35,14 @@ test("a child that leaves while its own entry is reported is dropped once, so st
   const made = { actor, prs };
   holder.observed = observe(made, {
     hooks: {
-      entry: (entry) => {
+      stepTaken: (entry) => {
         entries.push(entry);
         // A consumer that reads where the machine is on each entry, as the live driver does outside a step.
         holder.observed?.where();
       },
       joined: () => {},
       left: () => {},
-      sent: () => {},
+      outputSent: () => {},
       changed: () => {},
     },
   });

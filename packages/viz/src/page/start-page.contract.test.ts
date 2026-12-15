@@ -306,9 +306,9 @@ describe("startPage", () => {
       now: () => new Date(0),
     });
     const [source] = sse.made();
-    const closedBefore = source.closed;
+    const closedBefore = source.isClosed;
     stop();
-    expect({ closedBefore, closedAfter: source.closed }).toEqual({
+    expect({ closedBefore, closedAfter: source.isClosed }).toEqual({
       closedBefore: false,
       closedAfter: true,
     });

@@ -16,7 +16,7 @@ export interface ChildHooks {
 export interface WatchChildrenOptions {
   hooks: ChildHooks;
   /** true: a map without `on` gets its `spawn`, `ensure` and `kill` replaced, so each call is heard (the live driver's choice). Default false: such a map is synced only by `list()`. */
-  patchOldMaps?: boolean;
+  patchMapsWithoutOn?: boolean;
 }
 
 /** The children being followed. */
@@ -29,7 +29,7 @@ export interface MapChildren {
 
 /** A followed child: its map's name in the record, its key and the actor. */
 interface Followed {
-  name: string;
+  mapName: string;
   map: ActorMapLike;
   key: string;
   actor: AnyActor<unknown>;
@@ -72,7 +72,7 @@ export function watchChildren(
   maps: Readonly<Record<string, ActorMapLike>>,
   options: WatchChildrenOptions,
 ): MapChildren {
-  const { hooks, patchOldMaps = false } = options;
+  const { hooks, patchMapsWithoutOn = false } = options;
   const followed: Followed[] = [];
   const unsubscribers: Array<() => void> = [];
   const patches: Patch[] = [];
@@ -87,11 +87,15 @@ export function watchChildren(
   }
 
   function followedAt(at: FollowedAtOptions): Followed | undefined {
-    return followed.find((entry) => entry.name === at.name && entry.key === at.key);
+    return followed.find((entry) => entry.mapName === at.name && entry.key === at.key);
   }
 
   function childOf(entry: Followed): VizChild {
-    return { map: entry.name, key: entry.key, state: `${entry.name}.${entry.actor.state.name}` };
+    return {
+      map: entry.mapName,
+      key: entry.key,
+      state: `${entry.mapName}.${entry.actor.state.name}`,
+    };
   }
 
   function syncKey(sync: SyncKeyOptions): void {
@@ -101,13 +105,13 @@ export function watchChildren(
     const entry = followedAt({ name, key });
     if (entry !== undefined && entry.actor !== current) {
       followed.splice(followed.indexOf(entry), 1);
-      const leaving = childOf(entry);
+      const leavingChild = childOf(entry);
       tell(() => {
-        hooks.left(leaving);
+        hooks.left(leavingChild);
       });
     }
     if (isActor(current) && followedAt({ name, key }) === undefined) {
-      followed.push({ name, map, key, actor: current });
+      followed.push({ mapName: name, map, key, actor: current });
       const part: ObservedPart = { kind: "child", ref: { map: name, key } };
       tell(() => {
         hooks.joined(current, part);
@@ -139,7 +143,7 @@ export function watchChildren(
       }
       unsubscribers.push(map.on("spawn", { fn: listen }));
       unsubscribers.push(map.on("remove", { fn: listen }));
-    } else if (patchOldMaps) {
+    } else if (patchMapsWithoutOn) {
       for (const method of PATCHED_METHODS) patch({ name, map, method });
     }
   }
@@ -148,7 +152,7 @@ export function watchChildren(
   function list(): VizChild[] {
     if (stopped) return [];
     for (const entry of followed.slice()) {
-      syncKey({ name: entry.name, map: entry.map, key: entry.key });
+      syncKey({ name: entry.mapName, map: entry.map, key: entry.key });
     }
     syncEvery();
     const listed: VizChild[] = [];
@@ -159,8 +163,10 @@ export function watchChildren(
       }
     }
     for (const entry of followed) {
-      const seen = listed.some((child) => child.map === entry.name && child.key === entry.key);
-      if (!seen) listed.push(childOf(entry));
+      const isListed = listed.some(
+        (child) => child.map === entry.mapName && child.key === entry.key,
+      );
+      if (!isListed) listed.push(childOf(entry));
     }
     return listed;
   }

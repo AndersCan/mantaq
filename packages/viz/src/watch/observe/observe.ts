@@ -13,7 +13,7 @@ interface Watched {
   part: ObservedPart;
   /** Set for a map child only: `<map>.<state>`, the state `leave` compares against. */
   lastState?: string;
-  leaving: boolean;
+  isLeaving: boolean;
   stopPart: () => void;
 }
 
@@ -27,13 +27,13 @@ export interface Made {
 /** What observing a running machine reports. Each runs at once, inside the core or map listener that heard it. */
 export interface ObserveHooks {
   /** A transition or an error of any part, as a step entry (watchPart, part.ts). */
-  entry(entry: VizLiveStep): void;
+  stepTaken(entry: VizLiveStep): void;
   /** A part is watched from now on. */
   joined(actor: AnyActor<unknown>, part: ObservedPart): void;
   /** A map child left its map (watchChildren, children.ts). */
   left(child: VizChild): void;
   /** The root sent an output. */
-  sent(type: string): void;
+  outputSent(type: string): void;
   /** Core's `change` of a part. */
   changed(): void;
 }
@@ -44,9 +44,9 @@ export interface ObserveOptions {
   /** Gives the root's context in entries and in `where()`. Default `(root) => contextJson(root) ?? null` (parts/parse-json.ts). */
   context?: ContextReader;
   /** Passed to watchChildren (children.ts); default false. */
-  patchOldMaps?: boolean;
+  patchMapsWithoutOn?: boolean;
   /** Passed to watchPart (part.ts) for every part; default false. */
-  replayedErrors?: boolean;
+  replayErrors?: boolean;
 }
 
 /** A machine being observed. */
@@ -74,7 +74,7 @@ export function observe(made: Made, options: ObserveOptions): Observed {
   let stopped = false;
 
   function watch(actor: AnyActor<unknown>, part: ObservedPart): void {
-    const record: Watched = { actor, part, leaving: false, stopPart: noop };
+    const record: Watched = { actor, part, isLeaving: false, stopPart: noop };
     const ref = part.ref;
     if (ref !== undefined && "map" in ref) record.lastState = `${ref.map}.${actor.state.name}`;
     watched.push(record);
@@ -84,15 +84,15 @@ export function observe(made: Made, options: ObserveOptions): Observed {
       hooks: {
         entry(step) {
           record.lastState = step.to;
-          hooks.entry(step);
-          if (record.leaving) drop(record);
+          hooks.stepTaken(step);
+          if (record.isLeaving) drop(record);
         },
         changed() {
           hooks.changed();
         },
       },
       context: readContext,
-      replayedErrors: options.replayedErrors ?? false,
+      replayErrors: options.replayErrors ?? false,
     });
   }
 
@@ -110,12 +110,12 @@ export function observe(made: Made, options: ObserveOptions): Observed {
   }
 
   function leave(child: VizChild): void {
-    const record = watched.find((each) => isRecordOf(each, child) && !each.leaving);
+    const record = watched.find((each) => isRecordOf(each, child) && !each.isLeaving);
     try {
       hooks.left(child);
     } finally {
       if (record !== undefined) {
-        record.leaving = true;
+        record.isLeaving = true;
         if (record.lastState === `${child.map}.${record.actor.state.name}`) drop(record);
       }
     }
@@ -135,12 +135,12 @@ export function observe(made: Made, options: ObserveOptions): Observed {
       joined: attach,
       left: leave,
     },
-    patchOldMaps: options.patchOldMaps ?? false,
+    patchMapsWithoutOn: options.patchMapsWithoutOn ?? false,
   });
   const unsubscribeOutput = root.on("output", {
     fn: (event) => {
       tell(() => {
-        hooks.sent(event.type);
+        hooks.outputSent(event.type);
       });
     },
   });

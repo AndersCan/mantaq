@@ -1,7 +1,7 @@
 export interface KeepReaderOptions {
   /** Draws the panel's content again (it replaces the panel's children). */
   refresh: () => void;
-  /** How many of the oldest steps the arrival dropped (`Arrival` in watched/arrival.ts); 0 or more. */
+  /** How many of the oldest steps the take dropped (`TakeResult` in watched/take-state.ts); 0 or more. */
   dropped: number;
 }
 
@@ -21,7 +21,7 @@ interface RestoreFocusOptions {
 interface ReaderPlan {
   dropped: number;
   scrollTop: number;
-  newestInView: boolean;
+  isNewestInView: boolean;
   anchor: StepAnchor | undefined;
 }
 
@@ -38,14 +38,14 @@ const STEP_ROW = "[data-step]";
  * Redraws `panel` for a step a watched app took (ADR 0007) and keeps the reader's place: the scroll position
  * of the Step list and the focused element. A caller must know that `refresh` runs exactly once.
  */
-export function keepReader(panel: HTMLElement, options: KeepReaderOptions): void {
+export function redrawStepPanel(panel: HTMLElement, options: KeepReaderOptions): void {
   const before = stepList(panel);
   const plan = before === undefined ? undefined : readPlan(before, { dropped: options.dropped });
-  const focused = focusedSignature(panel);
+  const savedFocus = focusedSignature(panel);
   options.refresh();
   const after = stepList(panel);
   if (plan !== undefined && after !== undefined) after.scrollTop = scrolledTop(plan, after);
-  restoreFocus(panel, { signature: focused });
+  restoreFocus(panel, { signature: savedFocus });
 }
 
 function stepList(panel: HTMLElement): HTMLElement | undefined {
@@ -62,7 +62,7 @@ function readPlan(list: HTMLElement, options: ReadPlanOptions): ReaderPlan {
   return {
     dropped: options.dropped,
     scrollTop: list.scrollTop,
-    newestInView: newest === undefined || isInView(newest, list),
+    isNewestInView: newest === undefined || isInView(newest, list),
     anchor: findAnchor(rows, list),
   };
 }
@@ -85,11 +85,11 @@ function findAnchor(rows: HTMLElement[], list: HTMLElement): StepAnchor | undefi
 }
 
 function scrolledTop(plan: ReaderPlan, list: HTMLElement): number {
-  if (plan.newestInView) return list.scrollTop;
+  if (plan.isNewestInView) return list.scrollTop;
   const anchor = plan.anchor;
   if (anchor === undefined) return plan.scrollTop;
-  const wanted = anchor.step - plan.dropped;
-  const row = stepRows(list).find((candidate) => Number(candidate.dataset.step) === wanted);
+  const targetStep = anchor.step - plan.dropped;
+  const row = stepRows(list).find((candidate) => Number(candidate.dataset.step) === targetStep);
   if (row === undefined) return plan.scrollTop;
   const offset = row.getBoundingClientRect().top - list.getBoundingClientRect().top;
   return list.scrollTop + offset - anchor.offset;

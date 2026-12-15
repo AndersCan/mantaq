@@ -8,10 +8,10 @@ function heardFrom(made: ReturnType<typeof pullRequests>) {
   const heard: unknown[] = [];
   const observed = observe(made, {
     hooks: {
-      entry: (entry) => heard.push({ entry }),
+      stepTaken: (entry) => heard.push({ entry }),
       joined: (_actor, part) => heard.push({ joined: part }),
       left: (child) => heard.push({ left: child }),
-      sent: (type) => heard.push({ sent: type }),
+      outputSent: (type) => heard.push({ sent: type }),
       changed: () => heard.push("changed"),
     },
   });

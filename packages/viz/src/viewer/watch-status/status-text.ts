@@ -1,6 +1,6 @@
 import { isNever } from "../../is-never.ts";
 import type { VizActorState, VizDocument, VizMachine, VizWatchMessage } from "../../schema.ts";
-import type { WatchNews } from "../watch/mount-watch.ts";
+import type { WatchNotice } from "../watch/mount-watch.ts";
 import { drawFailedText } from "../watch-texts/texts.ts";
 
 /**
@@ -25,7 +25,7 @@ export interface StatusMemory {
 }
 
 export interface NextStatusOptions {
-  input: VizWatchMessage | WatchNews;
+  input: VizWatchMessage | WatchNotice;
   /** The clock: the time the input came. */
   now: () => Date;
 }
@@ -34,7 +34,7 @@ export interface NextStatusOptions {
  * The status and document after one input of a watch. The clock is read only where the status takes a time, and
  * `before` is never changed. An input the document cannot judge leaves the status as it was.
  */
-export function nextStatus(before: StatusMemory, options: NextStatusOptions): StatusMemory {
+export function nextMemory(before: StatusMemory, options: NextStatusOptions): StatusMemory {
   const input = options.input;
   switch (input.kind) {
     case "open":
@@ -54,7 +54,7 @@ export function nextStatus(before: StatusMemory, options: NextStatusOptions): St
 }
 
 interface NextStatusAfterLossOptions {
-  input: Extract<WatchNews, { kind: "lost" }>;
+  input: Extract<WatchNotice, { kind: "lost" }>;
   now: () => Date;
 }
 
@@ -83,10 +83,10 @@ function nextStatusAfterStep(
   if (machine === undefined) {
     return unchanged;
   }
-  const missing = firstUndrawnState(machine, input.state);
-  if (missing !== undefined) {
+  const undrawnState = firstUndrawnState(machine, input.state);
+  if (undrawnState !== undefined) {
     return {
-      status: { kind: "notDrawn", machine: input.machine, state: missing },
+      status: { kind: "notDrawn", machine: input.machine, state: undrawnState },
       viz: before.viz,
     };
   }

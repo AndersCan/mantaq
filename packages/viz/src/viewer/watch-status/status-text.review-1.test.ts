@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { VizDocument, VizWatchMessage } from "../../schema.ts";
-import { nextStatus } from "./status-text.ts";
+import { nextMemory } from "./status-text.ts";
 import type { StatusMemory } from "./status-text.ts";
 
 const PULL: VizDocument = JSON.parse(
@@ -14,7 +14,7 @@ describe("status line: a machine whose handler threw", () => {
       `{"kind":"step","machine":"pull","last":{"from":"idle","event":"go","to":"__error","outcome":"transition","effects":[],"sent":[],"context":null,"error":"TypeError: boom"},"after":[],"state":{"state":"__error","regions":{},"children":[],"context":null,"payload":null}}`,
     );
     const before: StatusMemory = { status: { kind: "quiet" }, viz: PULL };
-    const after = nextStatus(before, { input: crashed, now: () => new Date(0) });
+    const after = nextMemory(before, { input: crashed, now: () => new Date(0) });
     expect(after.status).toStrictEqual({ kind: "quiet" });
   });
 });

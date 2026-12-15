@@ -6,11 +6,14 @@ interface RenderOptions {
   newest: number;
 }
 
-function render(at: number, options: RenderOptions): { result: HTMLElement[]; calls: number[] } {
+function render(
+  stepsShown: number,
+  options: RenderOptions,
+): { result: HTMLElement[]; calls: number[] } {
   const calls: number[] = [];
   const result = watchControls(document, {
-    at,
-    newest: options.newest,
+    stepsShown,
+    stepsKept: options.newest,
     rewind: (length) => {
       calls.push(length);
     },

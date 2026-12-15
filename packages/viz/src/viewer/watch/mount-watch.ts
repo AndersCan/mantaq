@@ -3,11 +3,11 @@
  */
 import type { VizWatchMessage } from "../../schema.ts";
 import type { VizIssue } from "../../validate.ts";
-import { statusLine } from "../watch-status/status-line.ts";
+import { createStatusLine } from "../watch-status/status-line.ts";
 import { watchScreen } from "./watch-screen.ts";
 
 /** What a transport tells the page besides the app's messages. */
-export type WatchNews =
+export type WatchNotice =
   | { kind: "lost"; retrying: boolean }
   | { kind: "unreadable"; issues: VizIssue[] };
 
@@ -16,7 +16,7 @@ export interface WatchConnection {
   /** Where the messages come from, as the page names it (a URL). */
   source: string;
   /** Starts passing each input to `take`, in order; returns the stop. */
-  connect(take: (input: VizWatchMessage | WatchNews) => void): () => void;
+  connect(receive: (input: VizWatchMessage | WatchNotice) => void): () => void;
 }
 
 export interface MountWatchOptions {
@@ -32,10 +32,10 @@ export interface MountWatchOptions {
  */
 export function mountWatch(root: HTMLElement, options: MountWatchOptions): () => void {
   const { connection } = options;
-  const status = statusLine(root, { source: connection.source, now: options.now });
+  const status = createStatusLine(root, { source: connection.source, now: options.now });
   const take = watchScreen(root, {
     mounted: () => status.place(),
-    failed: (failure) => status.failed(failure),
+    failed: (failure) => status.showDrawFailure(failure),
   });
   status.place();
   return connection.connect((input) => {

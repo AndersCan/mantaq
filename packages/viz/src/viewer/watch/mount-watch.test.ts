@@ -5,7 +5,7 @@ import { edgeOf, machineOf, stateOf } from "../groups/shop-machines.ts";
 import { VIZ_SCHEMA_VERSION } from "../../schema.ts";
 import { fakeConnection } from "./fake-connection.ts";
 import { mountWatch } from "./mount-watch.ts";
-import type { WatchNews } from "./mount-watch.ts";
+import type { WatchNotice } from "./mount-watch.ts";
 
 function pullMachine(id: string): VizMachine {
   return {
@@ -75,7 +75,7 @@ const CLOCK = new Date(2026, 11, 13, 14, 2, 11);
 
 interface Mounted {
   root: HTMLElement;
-  feed: (input: VizWatchMessage | WatchNews) => void;
+  feed: (input: VizWatchMessage | WatchNotice) => void;
   stop: () => void;
   stopped: () => boolean;
 }
@@ -91,7 +91,7 @@ function mounted(source = "/watch"): Mounted {
       fake.feed(input);
     },
     stop,
-    stopped: () => fake.stopped(),
+    stopped: () => fake.isStopped(),
   };
 }
 

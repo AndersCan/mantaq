@@ -2,7 +2,7 @@ import { describe, expect, test } from "vite-plus/test";
 import type { VizWatchMessage } from "../../schema.ts";
 import type { FakeEventSources } from "./fake-event-source.ts";
 import { fakeEventSources } from "./fake-event-source.ts";
-import type { WatchNews } from "./mount-watch.ts";
+import type { WatchNotice } from "./mount-watch.ts";
 import { sseConnect, WATCH_MAX_MESSAGE_CHARS } from "./sse-connect.ts";
 
 const CONNECTING = 0;
@@ -17,7 +17,7 @@ const door: VizWatchMessage = {
   state: { state: "closed", regions: {}, children: [], context: {}, payload: null },
 };
 
-type Taken = VizWatchMessage | WatchNews;
+type Taken = VizWatchMessage | WatchNotice;
 
 interface StartOptions {
   url?: string;
@@ -148,7 +148,7 @@ describe("sseConnect", () => {
     const sources = fakeEventSources();
     const { stop, source } = start(sources);
     stop();
-    expect(source.closed).toBe(true);
+    expect(source.isClosed).toBe(true);
   });
 
   test("the stop called again does nothing: close() is called once", () => {

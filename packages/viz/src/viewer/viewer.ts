@@ -16,7 +16,7 @@ import { explorePanel } from "./explore.ts";
 import type { FocusMove } from "./mount/focus.ts";
 import { html } from "./dom.ts";
 import { WATCH_DETAILS_HINT } from "./watch-texts/texts.ts";
-import { keepReader } from "./watched/keep-reader.ts";
+import { redrawStepPanel } from "./watched/redraw-step-panel.ts";
 import { markDiagram } from "./mount/diagram-marks.ts";
 import { realMachineOf } from "./groups/fold-groups.ts";
 import { renderPanel } from "./panel.ts";
@@ -155,7 +155,7 @@ function drawMachine(machine: VizMachine, context: DrawContext): void {
     keepCurrentInView(root, { focus: focus(), view });
   }
   context.redraws.redraw = view.watched
-    ? (dropped: number) => keepReader(panel, { refresh, dropped })
+    ? (dropped: number) => redrawStepPanel(panel, { refresh, dropped })
     : follow;
   function walked(sent?: ViewState["sent"]): void {
     view.sent = sent;

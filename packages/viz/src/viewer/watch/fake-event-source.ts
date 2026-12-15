@@ -4,7 +4,7 @@ import type { WatchEventSource } from "./sse-connect.ts";
 interface FakeEventSource extends WatchEventSource {
   readonly url: string;
   /** True once `close()` was called. */
-  readonly closed: boolean;
+  readonly isClosed: boolean;
   /** Sends a "message" event with this `data` to every "message" listener. */
   message(data: unknown): void;
   /** Sets `readyState`, then sends an "error" event to every "error" listener. */
@@ -33,7 +33,7 @@ export function fakeEventSources(): FakeEventSources {
   const made: FakeEventSource[] = [];
   class Source implements FakeEventSource {
     readyState = 0;
-    closed = false;
+    isClosed = false;
     readonly url: string;
     readonly #registered: Registration[] = [];
     constructor(url: string) {
@@ -45,7 +45,7 @@ export function fakeEventSources(): FakeEventSources {
       this.#registered.push({ type, listener });
     }
     close(): void {
-      this.closed = true;
+      this.isClosed = true;
       this.readyState = 2;
     }
     message(data: unknown): void {
