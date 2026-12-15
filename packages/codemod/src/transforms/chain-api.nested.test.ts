@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { HEADER, machine, run } from "../fixture.ts";
+import { HEADER, machine, run, withoutNotes } from "../fixture.ts";
 import { chainApi } from "./chain-api.ts";
 
 describe("chain-api on a link that nests another builder call", () => {
@@ -7,14 +7,14 @@ describe("chain-api on a link that nests another builder call", () => {
     const text =
       machine(`    m.on(idle, { event: go, to: [busy], handler: () => ({ state: busy }) })
       .on(busy, { event: stop, to: [done], handler: () => { m.effect(done); return { state: done }; } });`);
-    expect(run(text, [chainApi])).toBe(text);
+    expect(withoutNotes(run(text, [chainApi]))).toBe(text);
   });
 
   test("leaves a statement-form single-link chain unchanged when its handler nests a builder call", () => {
     const text = machine(
       `    m.on(idle, { event: go, to: [busy], handler: () => { m.effect(done); return { state: busy }; } });`,
     );
-    expect(run(text, [chainApi])).toBe(text);
+    expect(withoutNotes(run(text, [chainApi]))).toBe(text);
   });
 
   test("leaves a single-link expression-position chain unchanged when its handler nests a builder call", () => {
@@ -25,6 +25,6 @@ describe("chain-api on a link that nests another builder call", () => {
   setup: (m) => m.on(idle, { event: go, to: [done], handler: () => { m.effect(done); return { state: done }; } }),
 });
 `;
-    expect(run(text, [chainApi])).toBe(text);
+    expect(withoutNotes(run(text, [chainApi]))).toBe(text);
   });
 });
