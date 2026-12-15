@@ -26,7 +26,7 @@ handler errors (`packages/inspect/src/fuzz/run.ts:117-178`). It imports only viz
 ## Rejected options
 
 - **viz imports core and runs actors.** viz stops being a pure reader and gains a core dependency.
-- **Recorded traces or journeys.** Rejected in #303 and already removed (#305).
+- **Recorded traces or journeys.** Rejected in #303 and already removed (#305). Amended by ADR 0007, which records a watched run as a trace.
 - **Mutable in-place stepping with an undo stack.** A second state model; replay is exact and the log
   is already the shareable form.
 

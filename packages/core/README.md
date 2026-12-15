@@ -8,7 +8,7 @@ State machine library. Small API surface. Cook the primitives, not the framework
 npm install @mantaq/core
 ```
 
-**Using an AI agent?** Install the mantaq skill: `npx skills add AndersCan/mantaq`.
+**Using an AI agent?** Install the mantaq skill: `npx skills add AndersCan/mantaq -y`.
 
 ## See your machine
 
