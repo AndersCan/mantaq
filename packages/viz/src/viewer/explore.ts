@@ -111,8 +111,9 @@ function timersSection(
     { "data-group": "timers" },
     context.state.timers.map((timer: VizLiveTimer) => {
       const remaining = Math.max(0, timer.deadline - now);
+      const eventName = timer.eventName ?? timer.id;
       return html(doc, "li", { "data-timer": timer.id }, [
-        button(doc, [`advance ${remaining} ms → ${timer.eventName ?? timer.id}`], {
+        button(doc, [`advance ${durationText(remaining)} → ${eventName}`], {
           onClick: () => context.send({ kind: "advance", ms: remaining }),
           attrs: { "data-advance-timer": timer.id },
         }),
@@ -270,7 +271,7 @@ function waitingSection(doc: Document, options: LivePartsOptions): HTMLElement[]
     const listed = answers.flatMap((event, index) => {
       const ms = timeouts.find((each) => each.event === event)?.ms;
       const separator = index === 0 ? "" : index === answers.length - 1 ? " or " : ", ";
-      return [separator, code(doc, event), ms === undefined ? "" : ` (after ${ms} ms)`];
+      return [separator, code(doc, event), ms === undefined ? "" : ` (after ${durationText(ms)})`];
     });
     const text = answers.length === 0 ? first : [...first, " Click its answer: ", ...listed, "."];
     return html(doc, "li", { "data-waiting": name }, text);
