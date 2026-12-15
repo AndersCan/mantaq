@@ -136,8 +136,8 @@ try {
       return box.left >= canvas.left && box.right <= canvas.right;
     });
   if (!inside) failures.push("pool: the run opens with the waiting box off the canvas");
-} catch {
-  failures.push("pool: the run does not open live");
+} catch (error: unknown) {
+  failures.push(`pool: the run does not open live (${String(error)})`);
 }
 await pool.close();
 
