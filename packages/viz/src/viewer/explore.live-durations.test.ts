@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { VIZ_SCHEMA_VERSION } from "../schema.ts";
-import type { VizDriver, VizLiveState, VizMachine, VizState, VizStep } from "../schema.ts";
+import type { VizDriver, VizLiveState, VizMachine, VizState } from "../schema.ts";
 import { describe, expect, test } from "vite-plus/test";
 import { mountViewer } from "./embed.ts";
 
@@ -155,15 +155,15 @@ describe("Step tab timer advance button", () => {
 describe("Step tab waiting effect label", () => {
   test("a timeout of 120000 ms reads its length in minutes", () => {
     const root = mount(live({ effectMode: "held", waiting: ["charge"] }));
-    expect(root.querySelector("[data-waiting='charge']")?.textContent).toContain(
-      "paymentTimeout (after 2 min)",
+    expect(root.querySelector("[data-waiting='charge']")?.textContent).toBe(
+      "charge waits, not run on this page. Click its answer: paymentTimeout (after 2 min) or retry (after 800 ms).",
     );
   });
 
   test("a timeout of 800 ms stays in milliseconds", () => {
     const root = mount(live({ effectMode: "held", waiting: ["charge"] }));
-    expect(root.querySelector("[data-waiting='charge']")?.textContent).toContain(
-      "retry (after 800 ms)",
+    expect(root.querySelector("[data-waiting='charge']")?.textContent).toBe(
+      "charge waits, not run on this page. Click its answer: paymentTimeout (after 2 min) or retry (after 800 ms).",
     );
   });
 });
