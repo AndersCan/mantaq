@@ -46,3 +46,8 @@ export function run(text: string, transforms?: readonly Transform[]): string {
 export function squash(text: string): string {
   return text.replace(/\s+/g, "");
 }
+
+/** Text without the `/* codemod: unresolved ... *\/` notes a transform leaves before a call it skips. */
+export function withoutNotes(text: string): string {
+  return text.replace(/\/\* codemod: unresolved [^*]*\*\/ /g, "");
+}

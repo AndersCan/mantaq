@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { HEADER, machine, run, squash } from "../fixture.ts";
+import { HEADER, machine, run, squash, withoutNotes } from "../fixture.ts";
 import { chainApi } from "./chain-api.ts";
 import ts from "typescript";
 
@@ -44,7 +44,7 @@ describe("chain-api on an expression-position chain with several links", () => {
   setup: (m) => m.on(idle, { event: go, to: [busy], handler: () => ({ state: busy }) }).on(busy, { event: stop, to: [done], handler: () => { m.effect(done); return { state: done }; } }),
 });
 `;
-    const out = run(text, [chainApi]);
+    const out = withoutNotes(run(text, [chainApi]));
     expect(out).toBe(text);
   });
 
@@ -84,7 +84,7 @@ describe("chain-api on a lone statement-form link that nests a builder call", ()
       [chainApi],
     );
     expect(syntaxErrors(out)).toBe(0);
-    expect(squash(out).split("setup:(m)=>{")[1]).toBe(
+    expect(squash(withoutNotes(out)).split("setup:(m)=>{")[1]).toBe(
       "m.on(idle,{event:go,to:[busy],handler:()=>{m.state(busy).on(stop,{to:[done],handler:()=>({state:done})});return{state:busy};}});},});",
     );
   });
@@ -99,7 +99,7 @@ describe("chain-api on a lone expression-position link that nests a builder call
   setup: (m) => m.on(idle, { event: go, to: [busy], handler: () => { m.on(busy, { event: stop, to: [done], handler: () => ({ state: done }) }); return { state: busy }; } }),
 });
 `;
-    expect(squash(run(text, [chainApi])).split("setup:(m)=>")[1]).toBe(
+    expect(squash(withoutNotes(run(text, [chainApi]))).split("setup:(m)=>")[1]).toBe(
       "m.on(idle,{event:go,to:[busy],handler:()=>{m.state(busy).on(stop,{to:[done],handler:()=>({state:done})});return{state:busy};}}),});",
     );
   });
