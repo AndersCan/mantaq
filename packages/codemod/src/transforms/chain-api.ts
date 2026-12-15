@@ -81,9 +81,10 @@ function commentsOf(text: string): string[] {
 /** Comments on lines of their own before `pos`. */
 function leadingComments(pos: number, options: Scope): string[] {
   const text = options.file.text;
-  return (ts.getLeadingCommentRanges(text, pos) ?? []).map((range) =>
+  const comments = (ts.getLeadingCommentRanges(text, pos) ?? []).map((range) =>
     text.slice(range.pos, range.end),
   );
+  return comments.filter((comment) => comment !== NESTED_NOTE);
 }
 
 /** Comments between two links: same-line trailing ones, then the ones on later lines. */
@@ -225,6 +226,12 @@ function nestedNote(start: number, file: ts.SourceFile): Edit[] {
   return [{ start, end: start, text: `${NESTED_NOTE} ` }];
 }
 
+/** Removes the note before a call the transform now migrates: its output compiles there. */
+function droppedNote(start: number, file: ts.SourceFile): Edit[] {
+  if (!file.text.slice(0, start).endsWith(`${NESTED_NOTE} `)) return [];
+  return [{ start: start - NESTED_NOTE.length - 1, end: start, text: "" }];
+}
+
 /** True for an old-API statement the guard skips because a builder call nests in its arguments. */
 function skipsNestedStatement(statement: ts.Statement, options: Scope): boolean {
   if (!ts.isExpressionStatement(statement)) return false;
@@ -326,7 +333,10 @@ function runEdits(statements: readonly ts.Statement[], options: Scope): Edit[] {
     }
   }
   return [
-    ...runs.map((run) => emitRun(run, options)),
+    ...runs.flatMap((run) => [
+      emitRun(run, options),
+      ...droppedNote(run[0].statement.getStart(options.file), options.file),
+    ]),
     ...directives.map((member) => emitDirective(member, options)),
     ...notes,
   ];
@@ -397,7 +407,7 @@ function expressionEdits(options: Scope): Edit[] {
     }
     if (chain.calls.length > 1) {
       const edit = expressionChainEdit({ node, chain, scope: options });
-      if (edit !== undefined) edits.push(edit);
+      if (edit !== undefined) edits.push(edit, ...droppedNote(node.getStart(file), file));
       continue;
     }
     const [only] = chain.calls;
@@ -408,6 +418,7 @@ function expressionEdits(options: Scope): Edit[] {
       end: only.node.end,
       text: `${receiverText}.${link.head}${link.text}`,
     });
+    edits.push(...droppedNote(node.getStart(file), file));
   }
   return edits;
 }
