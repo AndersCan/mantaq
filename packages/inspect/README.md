@@ -125,7 +125,7 @@ const json = serializeViz(vizDocument([machine]));
 npx mantaq-viz src/pr-tracker.ts > viz.json
 ```
 
-`mantaq-viz <files...>` writes one viz document of every machine the files export: the same text `vite build` with `mantaqViz` writes to `viz.json`. The files load with plain `import()`. Only the document goes to standard output; what the machine files print goes to standard error. Exit codes: 0 written, 1 a file is missing, fails to load or exports no machine (nothing is written), 2 usage (no file, or any flag). Draw the document with `pageHtml` and `@mantaq/viz/page.js`, or watch the running machines with [`@mantaq/watch`](../watch/README.md).
+`mantaq-viz <files...>` writes one viz document of every machine the files export: the same text `vite build` with `mantaqViz` writes to `viz.json`. The files load with plain `import()`. Only the document goes to standard output; what the machine files print goes to standard error. Exit codes: 0 written, 1 a file is missing, fails to load or exports no machine (nothing is written), 2 usage (no file, or any flag). Draw the document with `pageHtml` and `@mantaq/viz/page.js`, or watch the running machines with [`watch()`](../viz/README.md#watch-a-running-app).
 
 ## Screen preview
 

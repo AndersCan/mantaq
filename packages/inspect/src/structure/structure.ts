@@ -1,5 +1,11 @@
 import { eventTypes } from "../fuzz/run.ts";
-import { actorMapsOf, isActor, otherActorsOf, regionActors } from "@mantaq/watch/internal";
+import {
+  type ActorMapLike,
+  actorMapsOf,
+  isActor,
+  otherActorsOf,
+  regionActors,
+} from "@mantaq/viz/internal";
 import {
   INITIAL_NODE_ID,
   buildGraph,
@@ -8,11 +14,16 @@ import {
   type GraphEdge,
   type GraphNode,
 } from "@mantaq/traversal";
-import type { VizDocument, VizEdge, VizEvent, VizMachine, VizState } from "@mantaq/viz";
-import type { ActorMapLike } from "@mantaq/watch/internal";
+import {
+  VIZ_SCHEMA_VERSION,
+  type VizDocument,
+  type VizEdge,
+  type VizEvent,
+  type VizMachine,
+  type VizState,
+} from "@mantaq/viz";
 import type { AnyActor } from "@mantaq/core";
 import { Either } from "@mantaq/utils";
-import { VIZ_SCHEMA_VERSION } from "@mantaq/viz";
 
 export interface VizInput {
   id: string;

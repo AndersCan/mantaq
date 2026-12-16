@@ -12,8 +12,8 @@ Actor maps announce nothing, so the driver patches `spawn` and `kill` to see chi
 
 ## Decision
 
-1. One way to watch an actor. `observe` in `@mantaq/watch` subscribes to core's `on` for each part (root, regions,
-   other actors, map children). The live driver and `watch()` are both built on it, and inspect depends on watch.
+1. One way to watch an actor. `observe` in `@mantaq/viz` subscribes to core's `on` for each part (root, regions,
+   other actors, map children). The live driver and `watch()` are both built on it, and inspect uses it from viz.
 2. Actor maps announce `spawn` and `remove` through `on`, the way an actor announces its own changes. Nothing patches
    an app's objects.
 3. `watch({ viz, machines })` turns what it sees into messages: `open` (the document), then one `step` for each

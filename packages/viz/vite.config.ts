@@ -7,6 +7,7 @@ export default defineConfig({
     {
       entry: {
         index: "src/index.ts",
+        internal: "src/internal.ts",
         viewer: "src/viewer/embed.ts",
         page: "src/viewer/page.ts",
         watch: "src/viewer/watch/mount-watch.ts",

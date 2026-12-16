@@ -5,7 +5,7 @@ import type { VizJson, VizStep } from "@mantaq/viz";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { afterEach, expect } from "vite-plus/test";
-import { messageOf, otherActorsOf } from "@mantaq/watch/internal";
+import { messageOf, otherActorsOf } from "@mantaq/viz/internal";
 import type { FuzzTarget } from "../fuzz/run.ts";
 import { replaySteps } from "../live-page/replay.ts";
 import { heldSteps, normalizeRun, RUN_DROPPED } from "./runs.ts";

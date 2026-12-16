@@ -1,6 +1,5 @@
 import { createServer, type Server } from "node:http";
-import { pageHtml } from "@mantaq/viz";
-import { type Share, sseText, vizJson, type Watch } from "@mantaq/watch";
+import { pageHtml, type Share, sseText, vizJson, type Watch } from "@mantaq/viz";
 
 /** The tracker's counts leave the process; error text, which can quote what the code host replied, does not. */
 export const share: Share = (value, at) => (at.field === "context" ? vizJson(value) : null);

@@ -8,8 +8,8 @@ import {
   otherActorsOf,
   regionActors,
   withActors,
-} from "@mantaq/watch/internal";
-import type { ActorMapLike } from "@mantaq/watch/internal";
+} from "@mantaq/viz/internal";
+import type { ActorMapLike } from "@mantaq/viz/internal";
 import { matches } from "../gate/expectations.ts";
 import type { CheckedExpectation } from "../gate/expectations.ts";
 

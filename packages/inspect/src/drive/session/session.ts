@@ -1,8 +1,12 @@
 import type { AnyActor } from "@mantaq/core";
-import type { VizLiveState, VizLiveStep, VizRemovedChild } from "@mantaq/viz";
-import type { ObservedPart } from "@mantaq/watch";
-import { observe } from "@mantaq/watch";
-import type { ActorMapLike } from "@mantaq/watch/internal";
+import {
+  observe,
+  type ObservedPart,
+  type VizLiveState,
+  type VizLiveStep,
+  type VizRemovedChild,
+} from "@mantaq/viz";
+import type { ActorMapLike } from "@mantaq/viz/internal";
 
 /** What a driver session hears from the machine it runs, and what it lends the watch. */
 export interface SessionOptions {

@@ -2,8 +2,7 @@
 import type { AnyActor } from "@mantaq/core";
 import { Actor, event, state, VirtualClock } from "@mantaq/core";
 import { createActorMap } from "@mantaq/sugar";
-import type { VizLiveStep } from "@mantaq/viz";
-import type { ObservedPart } from "@mantaq/watch";
+import type { ObservedPart, VizLiveStep } from "@mantaq/viz";
 import { expect, test } from "vite-plus/test";
 import { type SessionOptions, watchSession } from "./session.ts";
 

@@ -1,4 +1,5 @@
 import type {
+  ObservedPart,
   VizActorRef,
   VizDriver,
   VizLiveState,
@@ -6,9 +7,8 @@ import type {
   VizMessage,
   VizStep,
 } from "@mantaq/viz";
-import type { ObservedPart } from "@mantaq/watch";
-import type { ActorMapLike } from "@mantaq/watch/internal";
-import { contextJson, jsonOf, regionActors } from "@mantaq/watch/internal";
+import type { ActorMapLike } from "@mantaq/viz/internal";
+import { contextJson, jsonOf, regionActors } from "@mantaq/viz/internal";
 import { applyStep, contextText, eventCatalog, targetOf } from "../fuzz/run.ts";
 import type { AnyActor, VirtualClock } from "@mantaq/core";
 import { Either } from "@mantaq/utils";
