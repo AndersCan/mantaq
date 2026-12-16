@@ -24,14 +24,15 @@ const EVENT_SOURCE_CLOSED = 2;
 export function sseConnect(url: string, options: SseConnectOptions): WatchConnection {
   return {
     source: url,
-    connect(take) {
+    connect(receive) {
       const source = new options.EventSource(url);
       let isStopped = false;
       source.addEventListener("message", (event) => {
-        if (!isStopped) take(readMessage(event.data));
+        if (!isStopped) receive(readMessage(event.data));
       });
       source.addEventListener("error", () => {
-        if (!isStopped) take({ kind: "lost", retrying: source.readyState !== EVENT_SOURCE_CLOSED });
+        if (isStopped) return;
+        receive({ kind: "lost", retrying: source.readyState !== EVENT_SOURCE_CLOSED });
       });
       return () => {
         if (isStopped) return;

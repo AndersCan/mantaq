@@ -1,4 +1,4 @@
-export interface KeepReaderOptions {
+export interface RedrawStepPanelOptions {
   /** Draws the panel's content again (it replaces the panel's children). */
   refresh: () => void;
   /** How many of the oldest steps the take dropped (`TakeResult` in watched/take-state.ts); 0 or more. */
@@ -38,7 +38,7 @@ const STEP_ROW = "[data-step]";
  * Redraws `panel` for a step a watched app took (ADR 0007) and keeps the reader's place: the scroll position
  * of the Step list and the focused element. A caller must know that `refresh` runs exactly once.
  */
-export function redrawStepPanel(panel: HTMLElement, options: KeepReaderOptions): void {
+export function redrawStepPanel(panel: HTMLElement, options: RedrawStepPanelOptions): void {
   const before = stepList(panel);
   const plan = before === undefined ? undefined : readPlan(before, { dropped: options.dropped });
   const savedFocus = focusedSignature(panel);

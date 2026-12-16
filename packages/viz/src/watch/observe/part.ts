@@ -44,7 +44,7 @@ interface StepFields {
 }
 
 /**
- * Reports a part's transitions, errors and changes to `options`, through core's `on` hooks, and returns the function that stops it. A hook runs inside core's listener, so a caller gets each entry before `send` returns; an error or change already held when watched is not reported (an error only with `replayedErrors`).
+ * Reports a part's transitions, errors and changes to `options`, through core's `on` hooks, and returns the function that stops it. A hook runs inside core's listener, so a caller gets each entry before `send` returns; an error or change already held when watched is not reported (an error only with `replayErrors`).
  */
 export function watchPart(actor: AnyActor<unknown>, options: WatchPartOptions): () => void {
   const { part, hooks, root } = options;

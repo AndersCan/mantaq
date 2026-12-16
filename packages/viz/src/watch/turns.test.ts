@@ -105,7 +105,7 @@ describe("machineTurns", () => {
     expect(watch.messages).toHaveLength(2);
   });
 
-  test("now() reports the state as a step that took nothing and sends nothing", () => {
+  test("snapshot() reports the state as a step that took nothing and sends nothing", () => {
     const watch = startWatch();
     expect(watch.turns.snapshot()).toStrictEqual({
       kind: "step",

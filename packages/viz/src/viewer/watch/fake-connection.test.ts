@@ -9,7 +9,7 @@ describe("fakeConnection", () => {
     expect(fakeConnection("/watch").connection.source).toBe("/watch");
   });
 
-  test("feeds the connected taker in order", () => {
+  test("feeds the connected receiver in order", () => {
     const fake = fakeConnection("/watch");
     const taken: unknown[] = [];
     fake.connection.connect((input) => taken.push(input));
@@ -33,7 +33,7 @@ describe("fakeConnection", () => {
     expect(fake.feed(lost)).toBe(false);
   });
 
-  test("a second connect replaces the first taker", () => {
+  test("a second connect replaces the first receiver", () => {
     const fake = fakeConnection("/watch");
     const first: unknown[] = [];
     const second: unknown[] = [];

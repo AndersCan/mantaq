@@ -10,15 +10,15 @@ export interface FakeConnection {
   isStopped(): boolean;
 }
 
-/** One fake connection named `source`; a second `connect` replaces the first taker. */
+/** One fake connection named `source`; a second `connect` replaces the first receiver. */
 export function fakeConnection(source: string): FakeConnection {
   let take: ((input: VizWatchMessage | WatchNotice) => void) | undefined;
   let stopped = false;
   return {
     connection: {
       source,
-      connect(taker) {
-        take = taker;
+      connect(receive) {
+        take = receive;
         stopped = false;
         return () => {
           take = undefined;

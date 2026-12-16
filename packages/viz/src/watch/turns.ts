@@ -37,7 +37,7 @@ function nullLast(): StepMessage["last"] {
 
 /**
  * Watches one machine and sends one step message per synchronous turn that changes it, deferred to the turn's end.
- * A hook heard while a message is being passed starts no turn; `stop()` ends sending, and `now()` still reads state.
+ * A hook heard while a message is being passed starts no turn; `stop()` ends sending, and `snapshot()` still reads state.
  */
 export function machineTurns(made: Made, options: TurnOptions): MachineTurns {
   let currentTurn: Turn | undefined;
