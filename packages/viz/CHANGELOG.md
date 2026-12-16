@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.46.0
+
+<sub>2026-12-16</sub>
+
+- _(minor)_
+  Types for watching a running app (ADR 0007): `VizActorState` (what anyone can see of an actor; `VizLiveState` extends it), `VizChild`, `VizWatchMessage`, `VizDriver.watched`, and `parseWatchMessage(text)` to read one message from untrusted JSON.
+- _(minor)_
+  `@mantaq/viz/watch` adds `sseConnect(url, { EventSource })`, a connection over server-sent events, and `mountWatch` takes a clock (`now`). A status line at the top of the watch says when the page waits for the app, lost it, reconnected, could not read a message, or sees a state its diagram lacks. A watch's Step tab offers Back and Now instead of Back and Reset, and its texts say what the page shows rather than what a click sends.
+- _(minor)_
+  New `@mantaq/viz/watch` entry: `mountWatch(root, { connection })` shows the machines a running app reports over any transport, read only. One machine opens in the viewer, several on the flow board. The page keeps the last 500 steps of each machine; Back reads earlier steps without touching the app.
+- _(minor)_
+  `watch({ viz, machines, share })` watches running machines and gives each connection `VizWatchMessage`s: the document first (without its runs and fuzz results), where each machine is, then one step for each synchronous turn of a machine. `share` decides which context, payload and error text leaves the process; by default none does, and event payloads never do. `vizJson` turns any value into JSON for `share`, and `sseText` writes a message as a server-sent event.
+- _(minor)_
+  New `observe(made, hooks)` reports what a running machine does: each transition and error of its actor, regions, other actors and actor map children, the root's outputs, and children joining and leaving. `where()` gives where it is now. The live driver in `@mantaq/inspect` is built on it, and hears map children through the map's `spawn` and `remove` events where sugar has them.
+- _(minor)_
+  `@mantaq/viz/page.js` is one browser file, every dependency inside it and no CSS, that any server can send: it draws a viz document (`data-viz`) or watches a running app's server-sent events (`data-watch`). `pageHtml({ source, script, css, title })` writes the page for it, with the script as a URL or inlined, and replaces `livePageHtml`. The page's root now names its document with `data-viz` instead of `data-src`.
+- _(patch)_
+  A flow board requested at a narrow width with a back handoff now fits that width: the gap beside a column narrows below its usual minimum when the width is too tight for it.
+- _(patch)_ In diagram-only mode, the hover title of an arrow's `?` now says what its label says: why the arrow sends nothing.
+- _(patch)_ The Step tab reads a timer's elapsed time in the largest whole unit (`15 min`) instead of raw milliseconds.
+- _(patch)_
+  The Step tab shows timer durations in the largest whole unit everywhere: the timer advance button and the waiting effect's "(after N)" label now read "2 min" instead of "120000 ms", as the time passed line already did.
+
 ## 0.45.1
 
 <sub>2026-12-11</sub>

@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.2.0
+
+<sub>2026-12-16</sub>
+
+- _(minor)_
+  Actor maps report children joining and leaving: `map.on("spawn" | "remove", { fn: (key) => … })`. `ActorMap` has the new `on` member, so a hand-written `ActorMap` must add it. `createActorMap` takes a named `ActorMapOptions`.
+- _(patch)_
+  [user]: Fix reach checks reporting every state as unreachable when @mantaq/core is installed as a second copy. @mantaq/core must be installed alongside these packages.
+
 ## 3.1.2
 
 <sub>2026-12-11</sub>

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+
+<sub>2026-12-16</sub>
+
+- _(minor)_ [user]: Added trappedNodes(graph) to list states that can never reach a final state.
+- _(patch)_
+  [user]: Fix reach checks reporting every state as unreachable when @mantaq/core is installed as a second copy. @mantaq/core must be installed alongside these packages.
+- _(patch)_ `trappedNodes` no longer lists states that reach a final state through an `onAny` edge.
+
 ## 0.4.3
 
 <sub>2026-12-11</sub>

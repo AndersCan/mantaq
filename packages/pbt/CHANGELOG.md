@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.6
+
+<sub>2026-12-16</sub>
+
+- _(patch)_
+  An invalid `MANTAQ_SEED` (not an integer) now throws when `@mantaq/pbt` loads, as the README says, instead of falling back to a random seed.
+- _(patch)_
+  parseSeed rejects seeds outside the safe integer range and non-decimal or padded numeric strings; they now return an invalid-seed error.
+
 ## 0.0.5
 
 <sub>2026-11-07</sub>
