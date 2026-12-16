@@ -87,7 +87,7 @@ describe("watchChildren contract", () => {
     ]);
   });
 
-  test("a map with on is not patched, even with patchOldMaps true", () => {
+  test("a map with on is not patched, even with patchMapsWithoutOn true", () => {
     const clock = VirtualClock();
     const prs = createActorMap(() => pullRequest(clock));
     // oxlint-disable typescript/unbound-method -- identity checks only; nothing is called
@@ -96,7 +96,7 @@ describe("watchChildren contract", () => {
     const killBefore = prs.kill;
     // oxlint-enable typescript/unbound-method
     const { hooks } = recorder();
-    watchChildren({ prs }, { hooks, patchOldMaps: true });
+    watchChildren({ prs }, { hooks, patchMapsWithoutOn: true });
     expect([
       prs.spawn === spawnBefore,
       prs.ensure === ensureBefore,
@@ -104,12 +104,12 @@ describe("watchChildren contract", () => {
     ]).toEqual([true, true, true]);
   });
 
-  test("patchOldMaps true: spawn, ensure and kill of a map without on sync their key", () => {
+  test("patchMapsWithoutOn true: spawn, ensure and kill of a map without on sync their key", () => {
     const clock = VirtualClock();
     const inner = createActorMap(() => pullRequest(clock));
     const old = withoutEvents(inner);
     const { calls, hooks } = recorder();
-    watchChildren({ prs: old }, { hooks, patchOldMaps: true });
+    watchChildren({ prs: old }, { hooks, patchMapsWithoutOn: true });
     old.spawn("a");
     old.send("a", approved.create());
     old.ensure("b");
@@ -121,7 +121,7 @@ describe("watchChildren contract", () => {
     ]);
   });
 
-  test("patchOldMaps true: a throw from the original propagates, and nothing is synced", () => {
+  test("patchMapsWithoutOn true: a throw from the original propagates, and nothing is synced", () => {
     const clock = VirtualClock();
     const inner = createActorMap(() => pullRequest(clock));
     const old = withoutEvents(inner);
@@ -130,12 +130,12 @@ describe("watchChildren contract", () => {
       JSON.parse("{");
     };
     const { calls, hooks } = recorder();
-    watchChildren({ prs: old }, { hooks, patchOldMaps: true });
+    watchChildren({ prs: old }, { hooks, patchMapsWithoutOn: true });
     expect(() => old.spawn("a")).toThrow(SyntaxError);
     expect(calls).toEqual([]);
   });
 
-  test("patchOldMaps true: a throw from a hook is caught there and never reaches the caller", () => {
+  test("patchMapsWithoutOn true: a throw from a hook is caught there and never reaches the caller", () => {
     const clock = VirtualClock();
     const inner = createActorMap(() => pullRequest(clock));
     const old = withoutEvents(inner);
@@ -149,12 +149,12 @@ describe("watchChildren contract", () => {
         calls.push("left");
       },
     };
-    watchChildren({ prs: old }, { hooks, patchOldMaps: true });
+    watchChildren({ prs: old }, { hooks, patchMapsWithoutOn: true });
     expect(() => old.ensure("a")).not.toThrow();
     expect([inner.keys(), calls]).toEqual([["a"], ["joined"]]);
   });
 
-  test("patchOldMaps false: a map without on is not patched, and only list() syncs it", () => {
+  test("patchMapsWithoutOn false: a map without on is not patched, and only list() syncs it", () => {
     const clock = VirtualClock();
     const inner = createActorMap(() => pullRequest(clock));
     const old = withoutEvents(inner);
@@ -243,7 +243,7 @@ describe("watchChildren contract", () => {
     const ensureBefore = old.ensure;
     const killBefore = old.kill;
     const { hooks } = recorder();
-    const watch = watchChildren({ prs: old }, { hooks, patchOldMaps: true });
+    const watch = watchChildren({ prs: old }, { hooks, patchMapsWithoutOn: true });
     watch.stop();
     expect([
       old.spawn === spawnBefore,
@@ -258,7 +258,7 @@ describe("watchChildren contract", () => {
     const old = withoutEvents(inner);
     const spawnBefore = old.spawn;
     const { hooks } = recorder();
-    const watch = watchChildren({ prs: old }, { hooks, patchOldMaps: true });
+    const watch = watchChildren({ prs: old }, { hooks, patchMapsWithoutOn: true });
     function mine(key: string): void {
       inner.ensure(key);
     }
@@ -273,14 +273,14 @@ describe("watchChildren contract", () => {
     const old = withoutEvents(inner);
     const spawnBefore = old.spawn;
     const { calls, hooks } = recorder();
-    const watch = watchChildren({ prs: old }, { hooks, patchOldMaps: true });
+    const watch = watchChildren({ prs: old }, { hooks, patchMapsWithoutOn: true });
     watch.stop();
     watch.stop();
     old.spawn("a");
     expect([old.spawn === spawnBefore, calls]).toEqual([true, []]);
   });
 
-  test("patchOldMaps false: the call syncs a map without on, and later changes wait for list()", () => {
+  test("patchMapsWithoutOn false: the call syncs a map without on, and later changes wait for list()", () => {
     const clock = VirtualClock();
     const inner = createActorMap(() => pullRequest(clock));
     inner.ensure("a");

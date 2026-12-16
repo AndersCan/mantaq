@@ -19,13 +19,13 @@ export function contextJson(actor: AnyActor<unknown>): VizJson | undefined {
 /** `value` as JSON; undefined when it is undefined, holds a function, or cannot be written (a cycle, a BigInt). */
 export function jsonOf(value: unknown): VizJson | undefined {
   if (value === undefined) return undefined;
-  let holdsFunction = false;
+  let hasFunction = false;
   const text = Either.from(() =>
     JSON.stringify(value, (_key, each: unknown) => {
-      if (typeof each === "function") holdsFunction = true;
+      if (typeof each === "function") hasFunction = true;
       return each;
     }),
   );
-  if (holdsFunction || Either.isLeft(text)) return undefined;
+  if (hasFunction || Either.isLeft(text)) return undefined;
   return text[1] === undefined ? undefined : readJson(text[1]);
 }

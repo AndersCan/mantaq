@@ -2,7 +2,7 @@ import { decodeLiveSteps, encodeLiveStep } from "../../moves.ts";
 import type { NavigatedBy, ViewerOptions } from "./viewer-options.ts";
 import type { VizDriver, VizLiveState, VizLiveStep, VizMachine, VizStep } from "../../schema.ts";
 import { encodePayloads } from "../send/payloads.ts";
-import { arrival, droppedSince } from "../watched/arrival.ts";
+import { droppedSince, takeState } from "../watched/take-state.ts";
 import { focusTokens } from "./focus.ts";
 import type { ViewState } from "./view-state.ts";
 
@@ -72,12 +72,12 @@ export interface WatchDriverOptions {
   redraw: (dropped: number) => void;
 }
 
-/** An effect result that arrives later replaces the live state; a watched driver's state is taken as `arrival` says, or the view replays what it watched. */
+/** An effect result that arrives later replaces the live state; a watched driver's state is taken as `takeState` says, or the view replays what it watched. */
 export function watchDriver(view: ViewState, context: WatchDriverOptions): void {
   const { driver } = context;
   driver?.listen?.((state) => {
     if (driver.watched !== undefined) {
-      const arrived = arrival(view, { state });
+      const arrived = takeState(view, { reportedState: state });
       if (arrived.kind === "taken") {
         context.redraw(arrived.dropped);
         return;

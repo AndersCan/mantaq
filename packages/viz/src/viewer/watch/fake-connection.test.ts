@@ -1,15 +1,15 @@
 import { describe, expect, test } from "vite-plus/test";
-import type { WatchNews } from "./mount-watch.ts";
+import type { WatchNotice } from "./mount-watch.ts";
 import { fakeConnection } from "./fake-connection.ts";
 
-const lost: WatchNews = { kind: "lost", retrying: true };
+const lost: WatchNotice = { kind: "lost", retrying: true };
 
 describe("fakeConnection", () => {
   test("names its source", () => {
     expect(fakeConnection("/watch").connection.source).toBe("/watch");
   });
 
-  test("feeds the connected taker in order", () => {
+  test("feeds the connected receiver in order", () => {
     const fake = fakeConnection("/watch");
     const taken: unknown[] = [];
     fake.connection.connect((input) => taken.push(input));
@@ -27,13 +27,13 @@ describe("fakeConnection", () => {
   test("the stop disconnects and is reported", () => {
     const fake = fakeConnection("/watch");
     const stop = fake.connection.connect(() => undefined);
-    expect(fake.stopped()).toBe(false);
+    expect(fake.isStopped()).toBe(false);
     stop();
-    expect(fake.stopped()).toBe(true);
+    expect(fake.isStopped()).toBe(true);
     expect(fake.feed(lost)).toBe(false);
   });
 
-  test("a second connect replaces the first taker", () => {
+  test("a second connect replaces the first receiver", () => {
     const fake = fakeConnection("/watch");
     const first: unknown[] = [];
     const second: unknown[] = [];

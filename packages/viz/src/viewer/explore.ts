@@ -466,7 +466,11 @@ export function explorePanel(doc: Document, context: ExploreContext): ExplorePar
               }),
             ]),
           ]
-        : watchControls(doc, { at: length, newest: live.newest, rewind: context.rewind })),
+        : watchControls(doc, {
+            stepsShown: length,
+            stepsKept: live.newest,
+            rewind: context.rewind,
+          })),
     ],
   );
   const unshared = live.newest !== undefined && live.state.context === null;

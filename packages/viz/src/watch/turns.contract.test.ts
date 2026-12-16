@@ -62,7 +62,7 @@ function startWatch(options: HarnessOptions) {
         counts.defers += 1;
         later.defer(run);
       },
-      turnStarted: () => {
+      turnSender: () => {
         counts.starts += 1;
         if (options.throwOnStart) JSON.parse("{");
         return (message) => {
@@ -262,7 +262,7 @@ describe("machineTurns contract", () => {
 
   test("now() gives the current state with last null and after [], starts no turn and sends nothing", () => {
     const watch = startWatch({});
-    const now = watch.turns.now();
+    const now = watch.turns.snapshot();
     watch.later.flush();
     expect({
       now,
@@ -280,7 +280,7 @@ describe("machineTurns contract", () => {
   test("now() leaves a started turn as it is: the turn still sends its own message", () => {
     const watch = startWatch({});
     watch.actor.send(approved.create());
-    const now = watch.turns.now();
+    const now = watch.turns.snapshot();
     watch.later.flush();
     expect({ now, starts: watch.counts.starts, messages: watch.messages }).toEqual({
       now: { kind: "step", machine: "pr", last: nil, after: [], state: readyState },
@@ -305,7 +305,7 @@ describe("machineTurns contract", () => {
     });
   });
 
-  test("a throw from turnStarted is caught: neither the transition nor the deferred run lets it out, and no message is sent", () => {
+  test("a throw from turnSender is caught: neither the transition nor the deferred run lets it out, and no message is sent", () => {
     const watch = startWatch({ throwOnStart: true });
     expect(() => watch.actor.send(approved.create())).not.toThrow();
     expect(() => watch.later.flush()).not.toThrow();

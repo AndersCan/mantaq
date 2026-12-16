@@ -11,7 +11,7 @@ export interface LiveChildren {
 
 export interface LiveChildrenOptions {
   /** The children the app sent, where each is now. */
-  now: ReadonlyArray<VizChild>;
+  sentChildren: ReadonlyArray<VizChild>;
   /** The page's step count when they were sent. */
   at: number;
 }
@@ -26,12 +26,12 @@ export function liveChildren(before: LiveChildren, options: LiveChildrenOptions)
   for (const child of before.children) {
     sinceByChild.set(childIdentity(child), child.since);
   }
-  const nowIdentities = new Set<string>();
+  const sentIdentities = new Set<string>();
   const children: VizLiveChild[] = [];
-  for (const child of options.now) {
+  for (const child of options.sentChildren) {
     const identity = childIdentity(child);
-    if (nowIdentities.has(identity)) continue;
-    nowIdentities.add(identity);
+    if (sentIdentities.has(identity)) continue;
+    sentIdentities.add(identity);
     children.push({
       map: child.map,
       key: child.key,
@@ -41,7 +41,7 @@ export function liveChildren(before: LiveChildren, options: LiveChildrenOptions)
   }
   const removed: VizRemovedChild[] = before.removed.map((entry) => ({ ...entry }));
   for (const child of before.children) {
-    if (nowIdentities.has(childIdentity(child))) continue;
+    if (sentIdentities.has(childIdentity(child))) continue;
     removed.push({
       map: child.map,
       key: child.key,
@@ -62,7 +62,7 @@ export interface DroppedOldestOptions {
  * Moves every step index down by `count` after the oldest `count` kept steps are dropped. Entries whose removal
  * was itself dropped are gone from `removed`. Indexes never go below 0. Returns new arrays and entries.
  */
-export function droppedOldest(before: LiveChildren, options: DroppedOldestOptions): LiveChildren {
+export function shiftAfterDrop(before: LiveChildren, options: DroppedOldestOptions): LiveChildren {
   const children: VizLiveChild[] = before.children.map((child) => ({
     ...child,
     since: shiftedStep(child.since, options),

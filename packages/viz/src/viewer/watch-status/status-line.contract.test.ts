@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { describe, expect, test } from "vite-plus/test";
-import { statusLine } from "./status-line.ts";
+import { createStatusLine } from "./status-line.ts";
 import type { VizDocument, VizWatchMessage } from "../../schema.ts";
 import { VIZ_SCHEMA_VERSION } from "../../schema.ts";
 import { edgeOf, machineOf, stateOf } from "../groups/shop-machines.ts";
-import type { WatchNews } from "../watch/mount-watch.ts";
+import type { WatchNotice } from "../watch/mount-watch.ts";
 
 const SOURCE = "https://app.example.test/watch";
 const AT = new Date(2026, 11, 13, 9, 5, 7);
@@ -25,9 +25,9 @@ const shop = machineOf({
 const doc: VizDocument = { schemaVersion: VIZ_SCHEMA_VERSION, machines: [shop] };
 const open: VizWatchMessage = { kind: "open", viz: doc };
 
-const lostRetrying: WatchNews = { kind: "lost", retrying: true };
-const lostGaveUp: WatchNews = { kind: "lost", retrying: false };
-const unreadable: WatchNews = { kind: "unreadable", issues: [] };
+const lostRetrying: WatchNotice = { kind: "lost", retrying: true };
+const lostGaveUp: WatchNotice = { kind: "lost", retrying: false };
+const unreadable: WatchNotice = { kind: "unreadable", issues: [] };
 
 interface StepOptions {
   machine?: string;
@@ -52,7 +52,7 @@ interface SetupOptions {
 function setup(clock: Clock, options: SetupOptions = {}) {
   const root = document.createElement("div");
   document.body.append(root);
-  const line = statusLine(root, { source: options.source ?? SOURCE, now: () => clock.at });
+  const line = createStatusLine(root, { source: options.source ?? SOURCE, now: () => clock.at });
   return { root, line };
 }
 
@@ -72,8 +72,8 @@ function lineWith(text: string) {
   return { tag: "P", cls: "run-notice", role: "status", watch: true, text, inside: 0 };
 }
 
-describe("statusLine", () => {
-  test("statusLine itself changes nothing in root", () => {
+describe("createStatusLine", () => {
+  test("createStatusLine itself changes nothing in root", () => {
     const { root } = setup({ at: AT });
     expect(shown(root)).toEqual([]);
   });
@@ -209,14 +209,14 @@ describe("statusLine", () => {
   test("failed() shows that the machine could not be drawn, with the message", () => {
     const { root, line } = setup({ at: AT });
     line.take(open);
-    line.failed({ machine: "shop", message: "boom" });
+    line.showDrawFailure({ machine: "shop", message: "boom" });
     expect(shown(root)).toEqual([lineWith("This page could not draw shop: boom.")]);
   });
 
   test("failed() keeps the document: a later step is judged against it", () => {
     const { root, line } = setup({ at: AT });
     line.take(open);
-    line.failed({ machine: "shop", message: "boom" });
+    line.showDrawFailure({ machine: "shop", message: "boom" });
     line.take(step("refunded"));
     expect(shown(root)).toEqual([
       lineWith(

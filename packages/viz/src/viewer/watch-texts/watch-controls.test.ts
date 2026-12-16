@@ -5,8 +5,8 @@ import { watchControls } from "./watch-controls.ts";
 describe("watchControls", () => {
   test("an enabled button has no disabled attribute and a disabled one has it", () => {
     const [controls] = watchControls(document, {
-      at: 1,
-      newest: 3,
+      stepsShown: 1,
+      stepsKept: 3,
       rewind: () => {},
     });
     const buttons = Array.from(controls?.querySelectorAll("button") ?? []);
@@ -15,8 +15,8 @@ describe("watchControls", () => {
 
   test("the note is left out when the reader is at the newest step", () => {
     const result = watchControls(document, {
-      at: 4,
-      newest: 4,
+      stepsShown: 4,
+      stepsKept: 4,
       rewind: () => {},
     });
     expect(result.length).toBe(1);

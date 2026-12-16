@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { VizDocument, VizWatchMessage } from "../../schema.ts";
-import type { WatchNews } from "../watch/mount-watch.ts";
-import { nextStatus, statusText } from "./status-text.ts";
+import type { WatchNotice } from "../watch/mount-watch.ts";
+import { nextMemory, statusText } from "./status-text.ts";
 import type { StatusMemory } from "./status-text.ts";
 
 const DOCUMENT_TEXT = `{"schemaVersion":20,"machines":[{"id":"pull","initial":"idle","regions":[],"maps":[],"actors":[],"states":[{"id":"idle"},{"id":"busy"}],"events":[],"outputs":[],"partOutputs":{}}]}`;
@@ -14,11 +14,11 @@ function clock(): () => Date {
   return () => LATER;
 }
 
-describe("nextStatus", () => {
+describe("nextMemory", () => {
   test("lost, retrying, with a viz and a quiet status: lost at now()", () => {
     const before: StatusMemory = { status: { kind: "quiet" }, viz: DOCUMENT };
-    const input: WatchNews = { kind: "lost", retrying: true };
-    expect(nextStatus(before, { input, now: clock() })).toEqual({
+    const input: WatchNotice = { kind: "lost", retrying: true };
+    expect(nextMemory(before, { input, now: clock() })).toEqual({
       status: { kind: "lost", at: LATER },
       viz: DOCUMENT,
     });
@@ -26,8 +26,8 @@ describe("nextStatus", () => {
 
   test("unreadable: the viz is kept, whatever the status was", () => {
     const before: StatusMemory = { status: { kind: "reconnected", at: TIME }, viz: undefined };
-    const input: WatchNews = { kind: "unreadable", issues: [] };
-    expect(nextStatus(before, { input, now: clock() })).toEqual({
+    const input: WatchNotice = { kind: "unreadable", issues: [] };
+    expect(nextMemory(before, { input, now: clock() })).toEqual({
       status: { kind: "unreadable" },
       viz: undefined,
     });
@@ -42,7 +42,7 @@ describe("nextStatus", () => {
       after: [],
       state: { state: "idle", regions: {}, children: [], context: {}, payload: null },
     };
-    expect(nextStatus(before, { input, now: clock() })).toEqual({
+    expect(nextMemory(before, { input, now: clock() })).toEqual({
       status: { kind: "quiet" },
       viz: DOCUMENT,
     });

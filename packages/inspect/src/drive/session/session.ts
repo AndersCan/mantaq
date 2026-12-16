@@ -50,7 +50,7 @@ export function watchSession(made: unknown, options: SessionOptions): WatchedSes
   const madeWithRoot = Object.assign({}, made, { actor: options.root });
   const observed = observe(madeWithRoot, {
     hooks: {
-      entry: (entry) => {
+      stepTaken: (entry) => {
         options.record(entry);
       },
       joined: (actor, part) => {
@@ -74,14 +74,14 @@ export function watchSession(made: unknown, options: SessionOptions): WatchedSes
         sinceOf.delete(id);
         notify();
       },
-      sent: (type) => {
+      outputSent: (type) => {
         options.log.at(-1)?.sent.push(type);
         notify();
       },
       changed: () => {},
     },
-    patchOldMaps: true,
-    replayedErrors: true,
+    patchMapsWithoutOn: true,
+    replayErrors: true,
   });
 
   function view(): SessionView {

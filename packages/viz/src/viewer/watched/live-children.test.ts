@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import {
-  droppedOldest,
+  shiftAfterDrop,
   liveChildren,
   type LiveChildren,
   WATCH_KEPT_REMOVED,
@@ -8,7 +8,7 @@ import {
 
 describe("liveChildren edges", () => {
   test("no children before and none now gives nothing", () => {
-    expect(liveChildren({ children: [], removed: [] }, { now: [], at: 4 })).toEqual({
+    expect(liveChildren({ children: [], removed: [] }, { sentChildren: [], at: 4 })).toEqual({
       children: [],
       removed: [],
     });
@@ -20,7 +20,7 @@ describe("liveChildren edges", () => {
       removed: [],
     };
     const result = liveChildren(before, {
-      now: [
+      sentChildren: [
         { map: "a", key: "1", state: "s.first" },
         { map: "a", key: "1", state: "s.second" },
       ],
@@ -37,7 +37,10 @@ describe("liveChildren edges", () => {
       children: [{ map: "a", key: "1", state: "s.x", since: 0 }],
       removed: [],
     };
-    const result = liveChildren(before, { now: [{ map: "a", key: "1", state: "s.x" }], at: 8 });
+    const result = liveChildren(before, {
+      sentChildren: [{ map: "a", key: "1", state: "s.x" }],
+      at: 8,
+    });
     expect(result.children).toEqual([{ map: "a", key: "1", state: "s.x", since: 0 }]);
   });
 
@@ -46,7 +49,10 @@ describe("liveChildren edges", () => {
       children: [{ map: "a", key: "1", state: "s.x", since: 2 }],
       removed: [],
     };
-    const result = liveChildren(before, { now: [{ map: "b", key: "1", state: "s.x" }], at: 6 });
+    const result = liveChildren(before, {
+      sentChildren: [{ map: "b", key: "1", state: "s.x" }],
+      at: 6,
+    });
     expect(result).toEqual({
       children: [{ map: "b", key: "1", state: "s.x", since: 6 }],
       removed: [{ map: "a", key: "1", state: "s.x", since: 2, until: 6 }],
@@ -64,7 +70,7 @@ describe("liveChildren edges", () => {
         until: 1,
       })),
     };
-    const result = liveChildren(before, { now: [], at: 3 });
+    const result = liveChildren(before, { sentChildren: [], at: 3 });
     expect(result.removed).toHaveLength(WATCH_KEPT_REMOVED);
     expect(result.removed[0]).toEqual({ map: "m", key: "k1", state: "s.idle", since: 0, until: 1 });
     expect(result.removed.at(-1)).toEqual({
@@ -77,13 +83,13 @@ describe("liveChildren edges", () => {
   });
 });
 
-describe("droppedOldest edges", () => {
+describe("shiftAfterDrop edges", () => {
   test("an entry with until one above count is kept with until 1", () => {
     const before: LiveChildren = {
       children: [],
       removed: [{ map: "a", key: "1", state: "s.x", since: 0, until: 4 }],
     };
-    expect(droppedOldest(before, { count: 3 })).toEqual({
+    expect(shiftAfterDrop(before, { count: 3 })).toEqual({
       children: [],
       removed: [{ map: "a", key: "1", state: "s.x", since: 0, until: 1 }],
     });
@@ -97,14 +103,14 @@ describe("droppedOldest edges", () => {
       ],
       removed: [],
     };
-    expect(droppedOldest(before, { count: 3 }).children).toEqual([
+    expect(shiftAfterDrop(before, { count: 3 }).children).toEqual([
       { map: "a", key: "1", state: "s.x", since: 0 },
       { map: "b", key: "2", state: "t.y", since: 0 },
     ]);
   });
 
   test("an empty before gives an empty result", () => {
-    expect(droppedOldest({ children: [], removed: [] }, { count: 2 })).toEqual({
+    expect(shiftAfterDrop({ children: [], removed: [] }, { count: 2 })).toEqual({
       children: [],
       removed: [],
     });

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { VizJson, VizLiveState, VizLiveStep, VizStep } from "../../schema.ts";
 import { initialView, type ViewState } from "../mount/view-state.ts";
-import { arrival, droppedSince } from "./arrival.ts";
+import { droppedSince, takeState } from "./take-state.ts";
 
 const NONE: VizJson = JSON.parse("null");
 const NO_LAST: VizLiveState["last"] = JSON.parse("null");
@@ -67,14 +67,14 @@ const afterOne: VizLiveStep[] = [liveStep("x1")];
 const afterTwo: VizLiveStep[] = [liveStep("x2")];
 const afterY: VizLiveStep[] = [liveStep("y")];
 
-describe("arrival edges", () => {
+describe("takeState edges", () => {
   test("takes a same-length state without dropping when its first step is the view's first step", () => {
     const view = viewOf(liveOf([aStep, bStep]), {
       afters: [afterOne, afterTwo],
       lasts: [lastOne, lastTwo],
     });
     const state = liveOf([aStep, cStep], { last: lastThree, after: afterY });
-    expect(arrival(view, { state })).toEqual({ kind: "taken", dropped: 0 });
+    expect(takeState(view, { reportedState: state })).toEqual({ kind: "taken", dropped: 0 });
     expect(view).toEqual(
       viewOf(state, { afters: [afterOne, afterY], lasts: [lastOne, lastThree] }),
     );
@@ -82,22 +82,22 @@ describe("arrival edges", () => {
 
   test("stores the state's after and last entries as the view's newest entries", () => {
     const view = viewOf(liveOf([aStep]), { afters: [afterOne], lasts: [lastOne] });
-    const state = liveOf([aStep, bStep], { last: lastThree, after: afterY });
-    expect(arrival(view, { state })).toEqual({ kind: "taken", dropped: 0 });
+    const reportedState = liveOf([aStep, bStep], { last: lastThree, after: afterY });
+    expect(takeState(view, { reportedState })).toEqual({ kind: "taken", dropped: 0 });
     expect(view.afters[1]).toBe(afterY);
   });
 
   test("pushes a null last and keeps the view's entries when a grown state has no last step", () => {
     const view = viewOf(liveOf([aStep]), { afters: [afterOne], lasts: [lastOne] });
     const state = liveOf([aStep, bStep], { after: afterY });
-    expect(arrival(view, { state })).toEqual({ kind: "taken", dropped: 0 });
+    expect(takeState(view, { reportedState: state })).toEqual({ kind: "taken", dropped: 0 });
     expect(view).toEqual(viewOf(state, { afters: [afterOne, afterY], lasts: [lastOne, NO_LAST] }));
   });
 
   test("a same-length state with no steps and a last step leaves the view with no lasts", () => {
     const view = viewOf(liveOf([]), { afters: [], lasts: [] });
-    const state = liveOf([], { last: lastThree });
-    expect(arrival(view, { state })).toEqual({ kind: "taken", dropped: 0 });
+    const reportedState = liveOf([], { last: lastThree });
+    expect(takeState(view, { reportedState })).toEqual({ kind: "taken", dropped: 0 });
     expect(view.lasts).toStrictEqual([]);
   });
 
@@ -107,27 +107,27 @@ describe("arrival edges", () => {
       lasts: [lastOne, lastTwo],
     });
     const state = liveOf([bStep], { last: lastThree, after: afterY });
-    expect(arrival(view, { state })).toEqual({ kind: "taken", dropped: 1 });
+    expect(takeState(view, { reportedState: state })).toEqual({ kind: "taken", dropped: 1 });
     expect(view).toEqual(viewOf(state, { afters: [afterY], lasts: [lastThree] }));
   });
 
   test("leaves lasts empty when a same-length state has a last step but the view has no lasts", () => {
     const view = viewOf(liveOf([aStep]), { afters: [afterOne], lasts: [] });
-    const state = liveOf([aStep], { last: lastThree, after: afterY });
-    expect(arrival(view, { state })).toEqual({ kind: "taken", dropped: 0 });
+    const reportedState = liveOf([aStep], { last: lastThree, after: afterY });
+    expect(takeState(view, { reportedState })).toEqual({ kind: "taken", dropped: 0 });
     expect(Object.keys(view.lasts)).toEqual([]);
   });
 
   test("replays when the state's first step is not among the view's steps, even if the view has steps", () => {
     const view = viewOf(liveOf([aStep]), { afters: [afterOne], lasts: [lastOne] });
-    expect(arrival(view, { state: liveOf([dStep]) })).toEqual({ kind: "replay" });
+    expect(takeState(view, { reportedState: liveOf([dStep]) })).toEqual({ kind: "replay" });
     expect(view).toEqual(viewOf(liveOf([aStep]), { afters: [afterOne], lasts: [lastOne] }));
   });
 
   test("takes a state one step long into a view with no steps and no afters", () => {
     const view = viewOf(liveOf([]), { afters: [], lasts: [] });
     const state = liveOf([aStep]);
-    expect(arrival(view, { state })).toEqual({ kind: "taken", dropped: 0 });
+    expect(takeState(view, { reportedState: state })).toEqual({ kind: "taken", dropped: 0 });
     expect(view).toEqual(viewOf(state, { afters: [[]], lasts: [NO_LAST] }));
   });
 });

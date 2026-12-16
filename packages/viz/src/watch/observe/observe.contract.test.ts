@@ -30,7 +30,7 @@ function recorder() {
   const sent: string[] = [];
   const changes: number[] = [];
   const hooks: ObserveHooks = {
-    entry: (entry) => {
+    stepTaken: (entry) => {
       entries.push(entry);
     },
     joined: (_actor, part) => {
@@ -39,7 +39,7 @@ function recorder() {
     left: (child) => {
       left.push(child);
     },
-    sent: (type) => {
+    outputSent: (type) => {
       sent.push(type);
     },
     changed: () => {
@@ -137,14 +137,14 @@ describe("observe", () => {
     seen.stop();
   });
 
-  test("an error the root already holds at the call is not reported unless replayedErrors", () => {
+  test("an error the root already holds at the call is not reported unless replayErrors", () => {
     const clock = VirtualClock();
     const made = { actor: machine(clock) };
     made.actor.send(boom.create());
     const quiet = recorder();
     const quietSeen = observe(made, { hooks: quiet.hooks, context });
     const loud = recorder();
-    const loudSeen = observe(made, { hooks: loud.hooks, context, replayedErrors: true });
+    const loudSeen = observe(made, { hooks: loud.hooks, context, replayErrors: true });
     expect({ quiet: quiet.entries.length, loud: loud.entries.length }).toEqual({
       quiet: 0,
       loud: 1,

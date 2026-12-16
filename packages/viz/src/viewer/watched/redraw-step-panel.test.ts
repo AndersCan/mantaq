@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, expect, test } from "vite-plus/test";
-import { keepReader } from "./keep-reader.ts";
+import { redrawStepPanel } from "./redraw-step-panel.ts";
 
 const LIST_TOP = 100;
 const LIST_BOTTOM = 200;
@@ -46,7 +46,7 @@ test("the anchor offset is restored on the row that moved up by one dropped step
       { step: 3, top: 200 },
     ]),
   ]);
-  keepReader(panel, {
+  redrawStepPanel(panel, {
     refresh: () => {
       panel.replaceChildren(buildList([{ step: 1, top: 130 }]));
     },
@@ -63,7 +63,7 @@ test("an anchor whose step was dropped below 1 leaves the old scrollTop", () => 
   ]);
   old.scrollTop = 15;
   const panel = mountPanel([old]);
-  keepReader(panel, {
+  redrawStepPanel(panel, {
     refresh: () => {
       panel.replaceChildren(buildList([{ step: 1, top: 110 }]));
     },
@@ -75,7 +75,7 @@ test("an anchor whose step was dropped below 1 leaves the old scrollTop", () => 
 
 test("an empty old list with a new list keeps the scrollTop refresh left", () => {
   const panel = mountPanel([buildList([])]);
-  keepReader(panel, {
+  redrawStepPanel(panel, {
     refresh: () => {
       const next = buildList([{ step: 1, top: 110 }]);
       next.scrollTop = 9;
@@ -103,7 +103,7 @@ function openButton(tagName: string, options: OpenButtonOptions): HTMLElement {
 function focusAfterRefresh(next: HTMLElement): Element | undefined {
   const panel = mountPanel([openButton("button", { action: "open", text: "Open" })]);
   panel.querySelector<HTMLElement>("button")?.focus();
-  keepReader(panel, {
+  redrawStepPanel(panel, {
     refresh: () => {
       panel.replaceChildren(next);
     },
@@ -143,7 +143,7 @@ test("focus outside the panel is not moved onto a matching element inside it", (
   document.body.append(outside);
   const panel = mountPanel([buildList([{ step: 1, top: 110 }])]);
   outside.focus();
-  keepReader(panel, {
+  redrawStepPanel(panel, {
     refresh: () => {
       panel.replaceChildren(openButton("button", { action: "open", text: "Open" }));
     },

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { VizJson, VizLiveState, VizLiveStep, VizStep } from "../../schema.ts";
 import { initialView, type ViewState } from "../mount/view-state.ts";
-import { arrival, droppedSince } from "./arrival.ts";
+import { droppedSince, takeState } from "./take-state.ts";
 
 const NONE: VizJson = JSON.parse("null");
 const NO_LAST: VizLiveState["last"] = JSON.parse("null");
@@ -71,10 +71,10 @@ const afterTwo: VizLiveStep[] = [liveStep("x2")];
 const afterThree: VizLiveStep[] = [liveStep("x3")];
 const afterY: VizLiveStep[] = [liveStep("y")];
 
-describe("arrival", () => {
+describe("takeState", () => {
   test("replays when the view has no live state", () => {
     const view = viewOf(null, { afters: [], lasts: [] });
-    expect(arrival(view, { state: liveOf([aStep]) })).toEqual({ kind: "replay" });
+    expect(takeState(view, { reportedState: liveOf([aStep]) })).toEqual({ kind: "replay" });
     expect(view).toEqual(viewOf(null, { afters: [], lasts: [] }));
   });
 
@@ -83,7 +83,7 @@ describe("arrival", () => {
       afters: [afterOne, afterTwo],
       lasts: [lastOne, lastTwo],
     });
-    expect(arrival(view, { state: liveOf([cStep, dStep]) })).toEqual({ kind: "replay" });
+    expect(takeState(view, { reportedState: liveOf([cStep, dStep]) })).toEqual({ kind: "replay" });
     expect(view).toEqual(
       viewOf(liveOf([aStep, bStep]), { afters: [afterOne, afterTwo], lasts: [lastOne, lastTwo] }),
     );
@@ -94,7 +94,9 @@ describe("arrival", () => {
       afters: [afterOne, afterTwo],
       lasts: [lastOne, lastTwo],
     });
-    expect(arrival(view, { state: liveOf([step("a"), cStep]) })).toEqual({ kind: "replay" });
+    expect(takeState(view, { reportedState: liveOf([step("a"), cStep]) })).toEqual({
+      kind: "replay",
+    });
     expect(view).toEqual(
       viewOf(liveOf([aStep, bStep]), { afters: [afterOne, afterTwo], lasts: [lastOne, lastTwo] }),
     );
@@ -105,7 +107,7 @@ describe("arrival", () => {
       afters: [afterOne, afterTwo],
       lasts: [lastOne, lastTwo],
     });
-    expect(arrival(view, { state: liveOf([]) })).toEqual({ kind: "replay" });
+    expect(takeState(view, { reportedState: liveOf([]) })).toEqual({ kind: "replay" });
     expect(view).toEqual(
       viewOf(liveOf([aStep, bStep]), { afters: [afterOne, afterTwo], lasts: [lastOne, lastTwo] }),
     );
@@ -113,13 +115,15 @@ describe("arrival", () => {
 
   test("replays when the state is more than one step past the view", () => {
     const view = viewOf(liveOf([aStep]), { afters: [afterOne], lasts: [lastOne] });
-    expect(arrival(view, { state: liveOf([aStep, bStep, cStep]) })).toEqual({ kind: "replay" });
+    expect(takeState(view, { reportedState: liveOf([aStep, bStep, cStep]) })).toEqual({
+      kind: "replay",
+    });
     expect(view).toEqual(viewOf(liveOf([aStep]), { afters: [afterOne], lasts: [lastOne] }));
   });
 
   test("replays when the view has no steps and the state has more than one", () => {
     const view = viewOf(liveOf([]), { afters: [], lasts: [] });
-    expect(arrival(view, { state: liveOf([aStep, bStep]) })).toEqual({ kind: "replay" });
+    expect(takeState(view, { reportedState: liveOf([aStep, bStep]) })).toEqual({ kind: "replay" });
     expect(view).toEqual(viewOf(liveOf([]), { afters: [], lasts: [] }));
   });
 
@@ -128,7 +132,7 @@ describe("arrival", () => {
       afters: [afterOne, afterTwo, afterThree],
       lasts: [lastOne, lastTwo, lastThree],
     });
-    expect(arrival(view, { state: liveOf([bStep, cStep, dStep, eStep]) })).toEqual({
+    expect(takeState(view, { reportedState: liveOf([bStep, cStep, dStep, eStep]) })).toEqual({
       kind: "replay",
     });
     expect(view).toEqual(
@@ -145,7 +149,7 @@ describe("arrival", () => {
       lasts: [lastOne, lastTwo],
     });
     const state = liveOf([aStep, cStep], { last: lastThree, after: afterY });
-    expect(arrival(view, { state })).toEqual({ kind: "taken", dropped: 0 });
+    expect(takeState(view, { reportedState: state })).toEqual({ kind: "taken", dropped: 0 });
     expect(view).toEqual(
       viewOf(state, { afters: [afterOne, afterY], lasts: [lastOne, lastThree] }),
     );
@@ -157,14 +161,14 @@ describe("arrival", () => {
       lasts: [lastOne, lastTwo],
     });
     const state = liveOf([aStep, cStep], { after: afterY });
-    expect(arrival(view, { state })).toEqual({ kind: "taken", dropped: 0 });
+    expect(takeState(view, { reportedState: state })).toEqual({ kind: "taken", dropped: 0 });
     expect(view).toEqual(viewOf(state, { afters: [afterOne, afterY], lasts: [lastOne, lastTwo] }));
   });
 
   test("leaves the afters empty when the view has no afters", () => {
     const view = viewOf(liveOf([aStep, bStep]), { afters: [], lasts: [lastOne, lastTwo] });
     const state = liveOf([aStep, cStep], { last: lastThree });
-    expect(arrival(view, { state })).toEqual({ kind: "taken", dropped: 0 });
+    expect(takeState(view, { reportedState: state })).toEqual({ kind: "taken", dropped: 0 });
     expect(view).toEqual(viewOf(state, { afters: [], lasts: [lastOne, lastThree] }));
   });
 
@@ -174,7 +178,7 @@ describe("arrival", () => {
       lasts: [lastOne, lastTwo],
     });
     const state = liveOf([aStep, bStep, cStep], { last: lastThree, after: afterY });
-    expect(arrival(view, { state })).toEqual({ kind: "taken", dropped: 0 });
+    expect(takeState(view, { reportedState: state })).toEqual({ kind: "taken", dropped: 0 });
     expect(view).toEqual(
       viewOf(state, { afters: [afterOne, afterTwo, afterY], lasts: [lastOne, lastTwo, lastThree] }),
     );
@@ -186,7 +190,7 @@ describe("arrival", () => {
       lasts: [lastOne, lastTwo],
     });
     const state = liveOf([aStep, bStep, cStep], { after: afterY });
-    expect(arrival(view, { state })).toEqual({ kind: "taken", dropped: 0 });
+    expect(takeState(view, { reportedState: state })).toEqual({ kind: "taken", dropped: 0 });
     expect(view).toEqual(
       viewOf(state, { afters: [afterOne, afterTwo, afterY], lasts: [lastOne, lastTwo, NO_LAST] }),
     );
@@ -195,14 +199,14 @@ describe("arrival", () => {
   test("takes a state one step long into a view with no steps", () => {
     const view = viewOf(liveOf([]), { afters: [], lasts: [] });
     const state = liveOf([cStep], { last: lastThree, after: afterY });
-    expect(arrival(view, { state })).toEqual({ kind: "taken", dropped: 0 });
+    expect(takeState(view, { reportedState: state })).toEqual({ kind: "taken", dropped: 0 });
     expect(view).toEqual(viewOf(state, { afters: [afterY], lasts: [lastThree] }));
   });
 
   test("takes a state with no steps into a view with no steps", () => {
     const view = viewOf(liveOf([]), { afters: [], lasts: [] });
     const state = liveOf([]);
-    expect(arrival(view, { state })).toEqual({ kind: "taken", dropped: 0 });
+    expect(takeState(view, { reportedState: state })).toEqual({ kind: "taken", dropped: 0 });
     expect(view).toEqual(viewOf(state, { afters: [], lasts: [] }));
   });
 
@@ -212,7 +216,7 @@ describe("arrival", () => {
       lasts: [lastOne, lastTwo, lastThree],
     });
     const state = liveOf([bStep, cStep, dStep], { last: lastFour, after: afterY });
-    expect(arrival(view, { state })).toEqual({ kind: "taken", dropped: 1 });
+    expect(takeState(view, { reportedState: state })).toEqual({ kind: "taken", dropped: 1 });
     expect(view).toEqual(
       viewOf(state, {
         afters: [afterTwo, afterThree, afterY],
@@ -227,7 +231,7 @@ describe("arrival", () => {
       lasts: [lastOne, lastTwo, lastThree],
     });
     const state = liveOf([bStep, cStep], { last: lastFour, after: afterY });
-    expect(arrival(view, { state })).toEqual({ kind: "taken", dropped: 1 });
+    expect(takeState(view, { reportedState: state })).toEqual({ kind: "taken", dropped: 1 });
     expect(view).toEqual(viewOf(state, { afters: [afterTwo, afterY], lasts: [lastTwo, lastFour] }));
   });
 
@@ -237,7 +241,7 @@ describe("arrival", () => {
       lasts: [lastOne, lastTwo, lastThree],
     });
     const state = liveOf([bStep, dStep], { last: lastFour, after: afterY });
-    expect(arrival(view, { state })).toEqual({ kind: "taken", dropped: 1 });
+    expect(takeState(view, { reportedState: state })).toEqual({ kind: "taken", dropped: 1 });
     expect(view).toEqual(viewOf(state, { afters: [afterTwo, afterY], lasts: [lastTwo, lastFour] }));
   });
 
@@ -252,7 +256,7 @@ describe("arrival", () => {
       viewport: { scale: 2, tool: "select", sizing: "fitted" },
     };
     const state = liveOf([aStep, cStep], { last: lastThree, after: afterY });
-    expect(arrival(view, { state })).toEqual({ kind: "taken", dropped: 0 });
+    expect(takeState(view, { reportedState: state })).toEqual({ kind: "taken", dropped: 0 });
     expect(view).toEqual({
       ...viewOf(state, { afters: [afterOne, afterY], lasts: [lastOne, lastThree] }),
       tab: "details",

@@ -1,7 +1,7 @@
 import { decodePayloads, legacyPayloads } from "../send/payloads.ts";
 import type { VizEvent, VizJson, VizLiveState, VizLiveStep } from "../../schema.ts";
 import { decodeValues } from "../fill.ts";
-import { followedGone } from "../watch-texts/watch-notes.ts";
+import { nextGoneChild } from "../watch-texts/watch-notes.ts";
 import type { FocusStep } from "./focus.ts";
 import type { HeldViewport } from "../viewport/viewport.ts";
 import type { Payloads } from "../send/payloads.ts";
@@ -55,7 +55,7 @@ export interface ViewState {
   viewport: HeldViewport;
   /** The driver reports a run it does not control (`VizDriver.watched`): the page shows it and sends nothing. */
   watched: boolean;
-  /** In a watch: the followed child the app removed, and what the Step tab says about it (see `followedGone`). */
+  /** In a watch: the followed child the app removed, and what the Step tab says about it (see `nextGoneChild`). */
   gone: GoneChild | undefined;
   /** The canvas height at the fitted width, in CSS pixels, where the height follows the drawing; a zoom out keeps at least this. Unset inside a capped canvas. */
   canvasFloor: number | undefined;
@@ -99,7 +99,7 @@ export function dropGonePick(view: ViewState): void {
   const there = view.live?.children.some(
     (child) => child.map === picked?.map && child.key === picked.key,
   );
-  if (view.watched) view.gone = followedGone(view);
+  if (view.watched) view.gone = nextGoneChild(view);
   if (picked !== null && there !== true) view.picked = null;
 }
 

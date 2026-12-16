@@ -31,12 +31,12 @@ export function regionActors(
   options: RegionActorsOptions = {},
 ): PathActor[] {
   const prefix = options.prefix ?? "";
-  const found: PathActor[] = [];
+  const actorsByName: PathActor[] = [];
   for (const [name, region] of Object.entries(actor.regions)) {
     const path = `${prefix}${name}`;
-    found.push({ path, actor: region }, ...regionActors(region, { prefix: `${path}.` }));
+    actorsByName.push({ path, actor: region }, ...regionActors(region, { prefix: `${path}.` }));
   }
-  return found.sort(byPath);
+  return actorsByName.sort(byPath);
 }
 
 /**
@@ -54,11 +54,11 @@ export function otherActorsOf(
   const found: Record<string, AnyActor<unknown>> = {};
   for (const name of names) {
     const part: unknown = Reflect.get(made, name);
-    const taken =
+    const isTaken =
       name === "actor" ||
       part === root ||
       regions.some((each) => each.actor === part || each.path === name);
-    if (isActor(part) && !taken) found[name] = part;
+    if (isActor(part) && !isTaken) found[name] = part;
   }
   return found;
 }

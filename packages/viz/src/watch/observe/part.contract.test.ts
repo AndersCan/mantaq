@@ -296,7 +296,7 @@ describe("watchPart: replays while subscribing", () => {
     expect({ entries: rec.entries, changes: rec.changes() }).toEqual({ entries: [], changes: 0 });
   });
 
-  test("an error already held is not reported without replayedErrors", () => {
+  test("an error already held is not reported without replayErrors", () => {
     const actor = machine();
     actor.send(broken.create());
     const rec = recorder();
@@ -304,7 +304,7 @@ describe("watchPart: replays while subscribing", () => {
     expect({ entries: rec.entries, changes: rec.changes() }).toEqual({ entries: [], changes: 0 });
   });
 
-  test("with replayedErrors, an error already held is reported once, inside the call, as an error entry", () => {
+  test("with replayErrors, an error already held is reported once, inside the call, as an error entry", () => {
     const actor = machine();
     actor.send(broken.create());
     const rec = recorder();
@@ -313,7 +313,7 @@ describe("watchPart: replays while subscribing", () => {
       part: root,
       hooks: rec.hooks,
       context: () => ({}),
-      replayedErrors: true,
+      replayErrors: true,
     });
     expect({ entries: rec.entries, changes: rec.changes() }).toEqual({
       entries: [

@@ -22,7 +22,7 @@ export interface WatchScreenOptions {
   failed: (failure: WatchFailure) => void;
 }
 
-interface AttemptOptions {
+interface DrawOptions {
   machine: string;
   render: () => void;
 }
@@ -43,10 +43,10 @@ interface ScreenState {
   failed: (failure: WatchFailure) => void;
   mounted: () => void;
   drivers: Map<string, WatchedDriver>;
-  stale: Set<string>;
-  doc: VizDocument | undefined;
+  staleMachines: Set<string>;
+  viewedDocument: VizDocument | undefined;
   order: Map<string, number>;
-  viewing: string | undefined;
+  viewedMachine: string | undefined;
 }
 
 /**
@@ -64,10 +64,10 @@ export function watchScreen(
     failed: options.failed,
     mounted: options.mounted,
     drivers: new Map<string, WatchedDriver>(),
-    stale: new Set<string>(),
-    doc: undefined,
+    staleMachines: new Set<string>(),
+    viewedDocument: undefined,
     order: new Map<string, number>(),
-    viewing: undefined,
+    viewedMachine: undefined,
   };
   return (message) => {
     if (message.kind === "open") {
@@ -78,7 +78,7 @@ export function watchScreen(
   };
 }
 
-function attempt(state: ScreenState, attemptOptions: AttemptOptions): boolean {
+function tryDraw(state: ScreenState, attemptOptions: DrawOptions): boolean {
   let ok = true;
   try {
     attemptOptions.render();
@@ -104,7 +104,7 @@ function mountBoard(state: ScreenState, board: BoardOptions): void {
   if (board.focusMachine !== undefined) {
     boardOptions.focusMachine = board.focusMachine;
   }
-  attempt(state, {
+  tryDraw(state, {
     machine: idsOf(board.viewed),
     render: () => {
       mountFlowBoard(state.root, boardOptions);
@@ -112,26 +112,26 @@ function mountBoard(state: ScreenState, board: BoardOptions): void {
   });
 }
 
-function back(state: ScreenState, left: MachineOptions): void {
+function backToBoard(state: ScreenState, left: MachineOptions): void {
   const driver = state.drivers.get(left.machine);
   if (driver !== undefined) {
     driver.listen(() => undefined);
     driver.toNewest();
   }
-  state.viewing = undefined;
+  state.viewedMachine = undefined;
   mountBoard(state, { viewed: left.viewed, focusMachine: left.machine });
 }
 
 function showMachine(state: ScreenState, shown: MachineOptions): void {
   const { viewed, machine } = shown;
-  state.viewing = machine;
+  state.viewedMachine = machine;
   const viewerOptions: ViewerOptions = {};
   if (viewed.machines.length > 1) {
     viewerOptions.machine = machine;
     viewerOptions.flow = {
       order: state.order.get(machine),
       back: () => {
-        back(state, { viewed, machine });
+        backToBoard(state, { viewed, machine });
       },
     };
   }
@@ -139,39 +139,39 @@ function showMachine(state: ScreenState, shown: MachineOptions): void {
   if (driver !== undefined) {
     viewerOptions.driver = driver;
   }
-  const ok = attempt(state, {
+  const isDrawn = tryDraw(state, {
     machine,
     render: () => {
       mountViewer(state.root, viewed, viewerOptions);
     },
   });
-  if (ok) {
-    state.stale.delete(machine);
+  if (isDrawn) {
+    state.staleMachines.delete(machine);
   } else {
-    state.stale.add(machine);
+    state.staleMachines.add(machine);
   }
 }
 
 function open(state: ScreenState, viewed: VizDocument): void {
-  const previous = state.viewing;
-  state.doc = viewed;
+  const previousMachine = state.viewedMachine;
+  state.viewedDocument = viewed;
   state.drivers.clear();
-  state.stale.clear();
+  state.staleMachines.clear();
   state.order = flowOrderOf(viewed.machines, {});
   const [only] = viewed.machines;
   if (viewed.machines.length > 1) {
-    const kept = viewed.machines.find((machine) => machine.id === previous);
+    const kept = viewed.machines.find((machine) => machine.id === previousMachine);
     if (kept !== undefined) {
       showMachine(state, { viewed, machine: kept.id });
     } else {
-      state.viewing = undefined;
+      state.viewedMachine = undefined;
       mountBoard(state, { viewed, focusMachine: undefined });
     }
   } else if (only !== undefined) {
     showMachine(state, { viewed, machine: only.id });
   } else {
-    state.viewing = undefined;
-    attempt(state, {
+    state.viewedMachine = undefined;
+    tryDraw(state, {
       machine: "",
       render: () => {
         mountViewer(state.root, viewed, {});
@@ -181,7 +181,7 @@ function open(state: ScreenState, viewed: VizDocument): void {
 }
 
 function step(state: ScreenState, message: WatchStepMessage): void {
-  const current = state.doc;
+  const current = state.viewedDocument;
   if (current === undefined) {
     return;
   }
@@ -192,13 +192,13 @@ function step(state: ScreenState, message: WatchStepMessage): void {
   const driver = state.drivers.get(machine);
   if (driver === undefined) {
     state.drivers.set(machine, watchedDriver(message));
-    if (state.viewing === machine) {
+    if (state.viewedMachine === machine) {
       showMachine(state, { viewed: current, machine });
     }
     return;
   }
   driver.take(message);
-  if (state.viewing === machine && state.stale.has(machine)) {
+  if (state.viewedMachine === machine && state.staleMachines.has(machine)) {
     showMachine(state, { viewed: current, machine });
   }
 }

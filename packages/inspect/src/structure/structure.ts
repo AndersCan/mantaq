@@ -149,7 +149,7 @@ export function mapWarnings(made: unknown): string[] {
       const probed = probeChild(name, map);
       return Either.isLeft(probed) ? [probed[0]] : [];
     }),
-    ...found.old.map(
+    ...found.mapsWithoutGet.map(
       (name) =>
         `${name} looks like an actor map from an older @mantaq/sugar (no get): update @mantaq/sugar to draw its children`,
     ),

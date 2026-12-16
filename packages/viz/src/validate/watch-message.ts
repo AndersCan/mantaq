@@ -81,7 +81,7 @@ function readStep(reader: Reader, record: JsonObject): Either<VizIssue[], VizWat
   const after = readList(reader, { record, key: "after", path: "$" }, (stepRecord, path) =>
     readLiveStep(reader, { record: stepRecord, path }),
   );
-  const state = readState(reader, record);
+  const state = readActorState(reader, record);
   if (state === undefined || reader.issues.length > 0) return Either.left(reader.issues);
   const message: VizWatchMessage = { kind: "step", machine, last, after, state };
   return Either.right(message);
@@ -167,7 +167,7 @@ function readDropped(reader: Reader, at: Field): VizMessage["dropped"] {
   return null;
 }
 
-function readState(reader: Reader, record: JsonObject): VizActorState | undefined {
+function readActorState(reader: Reader, record: JsonObject): VizActorState | undefined {
   const stateValue = record["state"];
   if (!isRecord(stateValue)) {
     report(reader, { path: "$.state", message: "expected object" });

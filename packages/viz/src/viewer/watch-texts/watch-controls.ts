@@ -1,8 +1,8 @@
 export interface WatchControlsOptions {
   /** How many steps the reader is after: the length of the step list shown. */
-  at: number;
+  stepsShown: number;
   /** How many steps the page kept when the tab was drawn (`VizDriver.watched().length`); at least `at`. */
-  newest: number;
+  stepsKept: number;
   /** Shows the first `length` kept steps; a `length` past the last shows them all (mount/walk.ts `rewindView`). */
   rewind: (length: number) => void;
 }
@@ -38,17 +38,17 @@ export function watchControls(doc: Document, options: WatchControlsOptions): HTM
     controlButton(doc, {
       label: "Back",
       action: "back",
-      disabled: options.at === 0,
-      onClick: () => options.rewind(options.at - 1),
+      disabled: options.stepsShown === 0,
+      onClick: () => options.rewind(options.stepsShown - 1),
     }),
     controlButton(doc, {
       label: "Now",
       action: "now",
-      disabled: options.at >= options.newest,
+      disabled: options.stepsShown >= options.stepsKept,
       onClick: () => options.rewind(Number.POSITIVE_INFINITY),
     }),
   );
-  if (options.at >= options.newest) {
+  if (options.stepsShown >= options.stepsKept) {
     return [controls];
   }
   const note = doc.createElement("p");

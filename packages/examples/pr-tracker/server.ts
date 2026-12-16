@@ -2,7 +2,7 @@ import { createServer, type Server } from "node:http";
 import { pageHtml, type Share, sseText, vizJson, type Watch } from "@mantaq/viz";
 
 /** The tracker's counts leave the process; error text, which can quote what the code host replied, does not. */
-export const share: Share = (value, at) => (at.field === "context" ? vizJson(value) : null);
+export const share: Share = (value, origin) => (origin.field === "context" ? vizJson(value) : null);
 
 export interface TrackerServerOptions {
   watched: Watch;

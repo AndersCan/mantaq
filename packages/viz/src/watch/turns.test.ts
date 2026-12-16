@@ -28,7 +28,7 @@ function startWatch(overrides: Partial<TurnOptions> = {}, options: StartWatchOpt
   const turns = machineTurns(made, {
     machine: "pr",
     defer: later.defer,
-    turnStarted: () => {
+    turnSender: () => {
       starts += 1;
       return (message) => {
         messages.push(message);
@@ -105,9 +105,9 @@ describe("machineTurns", () => {
     expect(watch.messages).toHaveLength(2);
   });
 
-  test("now() reports the state as a step that took nothing and sends nothing", () => {
+  test("snapshot() reports the state as a step that took nothing and sends nothing", () => {
     const watch = startWatch();
-    expect(watch.turns.now()).toStrictEqual({
+    expect(watch.turns.snapshot()).toStrictEqual({
       kind: "step",
       machine: "pr",
       last: nil,
@@ -166,9 +166,9 @@ describe("machineTurns", () => {
     expect(watch.later.pending()).toBe(0);
   });
 
-  test("a throw from turnStarted still ends the turn, and the next change starts a new one", () => {
+  test("a throw from turnSender still ends the turn, and the next change starts a new one", () => {
     const watch = startWatch({
-      turnStarted: () => {
+      turnSender: () => {
         throw new Error("pr start failed");
       },
     });
@@ -181,7 +181,7 @@ describe("machineTurns", () => {
 
   test("a throw from the message's function is caught and does not leave the turn open", () => {
     const watch = startWatch({
-      turnStarted: () => () => {
+      turnSender: () => () => {
         throw new Error("pr pass failed");
       },
     });

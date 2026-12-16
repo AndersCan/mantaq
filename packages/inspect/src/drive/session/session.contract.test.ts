@@ -296,7 +296,7 @@ test("regions: view() gives each region path its current full state id", () => {
   expect(session.view().regions).toStrictEqual({ r: "r.idle" });
 });
 
-test("patchOldMaps: a child spawned through a map without events is joined", () => {
+test("patchMapsWithoutOn: a child spawned through a map without events is joined", () => {
   const { actor, prs } = tracker(VirtualClock());
   const { options, parts } = listen({ root: actor });
   const made = { actor, prs: withoutEvents(prs) };

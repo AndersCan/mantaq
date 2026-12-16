@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { VizWatchMessage } from "../../schema.ts";
 import { fakeEventSources } from "./fake-event-source.ts";
-import type { WatchNews } from "./mount-watch.ts";
+import type { WatchNotice } from "./mount-watch.ts";
 import { sseConnect } from "./sse-connect.ts";
 
 const door: VizWatchMessage = {
@@ -15,7 +15,7 @@ const door: VizWatchMessage = {
 describe("sseConnect", () => {
   test("a message string that is invalid JSON takes unreadable with the parser's issues", () => {
     const sources = fakeEventSources();
-    const taken: (VizWatchMessage | WatchNews)[] = [];
+    const taken: (VizWatchMessage | WatchNotice)[] = [];
     sseConnect("/watch", { EventSource: sources.EventSource }).connect((input) =>
       taken.push(input),
     );
@@ -30,7 +30,7 @@ describe("sseConnect", () => {
 
   test("a message that is an array takes unreadable with expected object", () => {
     const sources = fakeEventSources();
-    const taken: (VizWatchMessage | WatchNews)[] = [];
+    const taken: (VizWatchMessage | WatchNotice)[] = [];
     sseConnect("/watch", { EventSource: sources.EventSource }).connect((input) =>
       taken.push(input),
     );
@@ -42,7 +42,7 @@ describe("sseConnect", () => {
 
   test("a valid message is taken whole, not wrapped", () => {
     const sources = fakeEventSources();
-    const taken: (VizWatchMessage | WatchNews)[] = [];
+    const taken: (VizWatchMessage | WatchNotice)[] = [];
     sseConnect("/watch", { EventSource: sources.EventSource }).connect((input) =>
       taken.push(input),
     );
@@ -52,7 +52,7 @@ describe("sseConnect", () => {
 
   test("an error after stop is not taken, and stop closes the source once", () => {
     const sources = fakeEventSources();
-    const taken: (VizWatchMessage | WatchNews)[] = [];
+    const taken: (VizWatchMessage | WatchNotice)[] = [];
     const stop = sseConnect("/watch", { EventSource: sources.EventSource }).connect((input) =>
       taken.push(input),
     );
@@ -60,6 +60,6 @@ describe("sseConnect", () => {
     stop();
     stop();
     source.error(0);
-    expect({ taken, closed: source.closed }).toEqual({ taken: [], closed: true });
+    expect({ taken, closed: source.isClosed }).toEqual({ taken: [], closed: true });
   });
 });

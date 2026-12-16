@@ -88,7 +88,7 @@ function recorder(options: RecorderOptions = {}) {
   const left: VizChild[] = [];
   const log: string[] = [];
   const hooks: ObserveHooks = {
-    entry: (entry) => {
+    stepTaken: (entry) => {
       entries.push(entry);
       log.push(`entry:${entry.to}`);
     },
@@ -101,7 +101,7 @@ function recorder(options: RecorderOptions = {}) {
       log.push("left");
       options.onLeft?.(child);
     },
-    sent: () => {},
+    outputSent: () => {},
     changed: () => {},
   };
   return { hooks, entries, joined, left, log };

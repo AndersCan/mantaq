@@ -19,6 +19,6 @@ export { observe } from "./watch/observe/observe.ts";
 export type { Made, Observed, ObserveHooks, ObserveOptions } from "./watch/observe/observe.ts";
 export type { ContextReader, ObservedPart } from "./watch/observe/part.ts";
 export { vizJson } from "./watch/share.ts";
-export type { Share, Shared } from "./watch/share.ts";
+export type { Share, ShareOrigin } from "./watch/share.ts";
 export { sseText, watch } from "./watch/watch.ts";
 export type { Watch, WatchOptions } from "./watch/watch.ts";

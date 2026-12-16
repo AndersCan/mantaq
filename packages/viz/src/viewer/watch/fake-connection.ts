@@ -1,24 +1,24 @@
-import type { WatchConnection, WatchNews } from "./mount-watch.ts";
+import type { WatchConnection, WatchNotice } from "./mount-watch.ts";
 import type { VizWatchMessage } from "../../schema.ts";
 
 /** A connection a test feeds by hand. */
 export interface FakeConnection {
   connection: WatchConnection;
   /** Passes `input` to the page's `take`; false when nothing is connected, and the input is dropped. */
-  feed(input: VizWatchMessage | WatchNews): boolean;
+  feed(input: VizWatchMessage | WatchNotice): boolean;
   /** True once the page called the stop `connect` returned. */
-  stopped(): boolean;
+  isStopped(): boolean;
 }
 
-/** One fake connection named `source`; a second `connect` replaces the first taker. */
+/** One fake connection named `source`; a second `connect` replaces the first receiver. */
 export function fakeConnection(source: string): FakeConnection {
-  let take: ((input: VizWatchMessage | WatchNews) => void) | undefined;
+  let take: ((input: VizWatchMessage | WatchNotice) => void) | undefined;
   let stopped = false;
   return {
     connection: {
       source,
-      connect(taker) {
-        take = taker;
+      connect(receive) {
+        take = receive;
         stopped = false;
         return () => {
           take = undefined;
@@ -31,6 +31,6 @@ export function fakeConnection(source: string): FakeConnection {
       take(input);
       return true;
     },
-    stopped: () => stopped,
+    isStopped: () => stopped,
   };
 }

@@ -1,7 +1,7 @@
 import { Either } from "@mantaq/utils";
 import type { VizWatchMessage } from "../../schema.ts";
 import { parseWatchMessage } from "../../validate/watch-message.ts";
-import type { WatchConnection, WatchNews } from "./mount-watch.ts";
+import type { WatchConnection, WatchNotice } from "./mount-watch.ts";
 
 /** The longest `data` a page reads, in UTF-16 code units (`string.length`); a longer one is not parsed. */
 export const WATCH_MAX_MESSAGE_CHARS = 1_000_000;
@@ -24,25 +24,26 @@ const EVENT_SOURCE_CLOSED = 2;
 export function sseConnect(url: string, options: SseConnectOptions): WatchConnection {
   return {
     source: url,
-    connect(take) {
+    connect(receive) {
       const source = new options.EventSource(url);
-      let stopped = false;
+      let isStopped = false;
       source.addEventListener("message", (event) => {
-        if (!stopped) take(readMessage(event.data));
+        if (!isStopped) receive(readMessage(event.data));
       });
       source.addEventListener("error", () => {
-        if (!stopped) take({ kind: "lost", retrying: source.readyState !== EVENT_SOURCE_CLOSED });
+        if (isStopped) return;
+        receive({ kind: "lost", retrying: source.readyState !== EVENT_SOURCE_CLOSED });
       });
       return () => {
-        if (stopped) return;
-        stopped = true;
+        if (isStopped) return;
+        isStopped = true;
         source.close();
       };
     },
   };
 }
 
-function readMessage(data: unknown): VizWatchMessage | WatchNews {
+function readMessage(data: unknown): VizWatchMessage | WatchNotice {
   if (typeof data !== "string") return unreadable("expected text");
   if (data.length > WATCH_MAX_MESSAGE_CHARS) {
     return unreadable(`longer than ${WATCH_MAX_MESSAGE_CHARS} characters`);
@@ -52,6 +53,6 @@ function readMessage(data: unknown): VizWatchMessage | WatchNews {
   return parsed[1];
 }
 
-function unreadable(message: string): WatchNews {
+function unreadable(message: string): WatchNotice {
   return { kind: "unreadable", issues: [{ path: "$", message }] };
 }

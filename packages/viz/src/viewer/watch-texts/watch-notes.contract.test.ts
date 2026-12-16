@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { VizJson, VizLiveChild, VizLiveState, VizRemovedChild } from "../../schema.ts";
 import type { ViewState } from "../mount/view-state.ts";
-import { followedGone } from "./watch-notes.ts";
+import { nextGoneChild } from "./watch-notes.ts";
 
 const NO_LIVE: ViewState["live"] = JSON.parse("null");
 const NO_PICK: ViewState["picked"] = JSON.parse("null");
@@ -43,31 +43,31 @@ function removedP1(state: string, options: RemovedP1Options): VizRemovedChild {
 
 const childP1: VizLiveChild = { map: "photos", key: "p1", state: "photos.idle", since: 0 };
 
-describe("followedGone: no live state", () => {
+describe("nextGoneChild: no live state", () => {
   test("keeps view.gone when view.live is null, even with a picked child", () => {
-    expect(followedGone({ live: NO_LIVE, picked: followed, gone })).toEqual(gone);
+    expect(nextGoneChild({ live: NO_LIVE, picked: followed, gone })).toEqual(gone);
   });
 
   test("gives undefined when view.live is null and view.gone is unset", () => {
-    expect(followedGone({ live: NO_LIVE, picked: followed, gone: undefined })).toBeUndefined();
+    expect(nextGoneChild({ live: NO_LIVE, picked: followed, gone: undefined })).toBeUndefined();
   });
 });
 
-describe("followedGone: the child is there again", () => {
+describe("nextGoneChild: the child is there again", () => {
   test("gives undefined when view.gone's map and key are a live child", () => {
-    expect(followedGone({ live: liveOf([childP1]), picked: NO_PICK, gone })).toBeUndefined();
+    expect(nextGoneChild({ live: liveOf([childP1]), picked: NO_PICK, gone })).toBeUndefined();
   });
 
   test("matches map and key together: the same key in another map is not there", () => {
     const other: VizLiveChild = { map: "other", key: "p1", state: "other.idle", since: 0 };
-    expect(followedGone({ live: liveOf([other]), picked: NO_PICK, gone })).toEqual(gone);
+    expect(nextGoneChild({ live: liveOf([other]), picked: NO_PICK, gone })).toEqual(gone);
   });
 });
 
-describe("followedGone: the picked child was removed", () => {
+describe("nextGoneChild: the picked child was removed", () => {
   test("names the removed picked child, with its last state's local name", () => {
     expect(
-      followedGone({
+      nextGoneChild({
         live: liveOf([], { removed: [removedP1("photos.sendingPhoto", { until: 3 })] }),
         picked: followed,
         gone: undefined,
@@ -81,7 +81,7 @@ describe("followedGone: the picked child was removed", () => {
 
   test("uses the last removed entry for the picked child", () => {
     expect(
-      followedGone({
+      nextGoneChild({
         live: liveOf([], {
           removed: [
             removedP1("photos.uploading", { until: 2 }),
@@ -108,7 +108,7 @@ describe("followedGone: the picked child was removed", () => {
       until: 1,
     };
     expect(
-      followedGone({
+      nextGoneChild({
         live: liveOf([], { removed: [protoRemoved] }),
         picked: protoPick,
         gone: undefined,
@@ -123,7 +123,7 @@ describe("followedGone: the picked child was removed", () => {
   test("ignores a live child in another map with the picked key", () => {
     const other: VizLiveChild = { map: "other", key: "p1", state: "other.idle", since: 0 };
     expect(
-      followedGone({
+      nextGoneChild({
         live: liveOf([other], { removed: [removedP1("photos.sendingPhoto", { until: 3 })] }),
         picked: followed,
         gone: undefined,
@@ -136,7 +136,7 @@ describe("followedGone: the picked child was removed", () => {
   });
 });
 
-describe("followedGone: both rules hold", () => {
+describe("nextGoneChild: both rules hold", () => {
   test("the picked child's rule wins over a gone child that is live again", () => {
     const removedP2: VizRemovedChild = {
       map: "photos",
@@ -146,7 +146,7 @@ describe("followedGone: both rules hold", () => {
       until: 3,
     };
     expect(
-      followedGone({
+      nextGoneChild({
         live: liveOf([childP1], { removed: [removedP2] }),
         picked: { map: "photos", key: "p2" },
         gone,
@@ -159,21 +159,21 @@ describe("followedGone: both rules hold", () => {
   });
 });
 
-describe("followedGone: otherwise view.gone is unchanged", () => {
+describe("nextGoneChild: otherwise view.gone is unchanged", () => {
   test("keeps view.gone when nothing is picked and the child is absent", () => {
-    expect(followedGone({ live: liveOf([]), picked: NO_PICK, gone })).toEqual(gone);
+    expect(nextGoneChild({ live: liveOf([]), picked: NO_PICK, gone })).toEqual(gone);
   });
 
   test("gives undefined when view.gone is unset and nothing is picked", () => {
-    expect(followedGone({ live: liveOf([]), picked: NO_PICK, gone: undefined })).toBeUndefined();
+    expect(nextGoneChild({ live: liveOf([]), picked: NO_PICK, gone: undefined })).toBeUndefined();
   });
 
   test("keeps view.gone when live.removed is absent", () => {
-    expect(followedGone({ live: liveOf([]), picked: followed, gone })).toEqual(gone);
+    expect(nextGoneChild({ live: liveOf([]), picked: followed, gone })).toEqual(gone);
   });
 
   test("keeps view.gone when live.removed is an empty list", () => {
-    expect(followedGone({ live: liveOf([], { removed: [] }), picked: followed, gone })).toEqual(
+    expect(nextGoneChild({ live: liveOf([], { removed: [] }), picked: followed, gone })).toEqual(
       gone,
     );
   });
@@ -187,7 +187,7 @@ describe("followedGone: otherwise view.gone is unchanged", () => {
       until: 3,
     };
     expect(
-      followedGone({ live: liveOf([], { removed: [otherKey] }), picked: followed, gone }),
+      nextGoneChild({ live: liveOf([], { removed: [otherKey] }), picked: followed, gone }),
     ).toEqual(gone);
   });
 
@@ -200,7 +200,7 @@ describe("followedGone: otherwise view.gone is unchanged", () => {
       until: 3,
     };
     expect(
-      followedGone({ live: liveOf([], { removed: [otherMap] }), picked: followed, gone }),
+      nextGoneChild({ live: liveOf([], { removed: [otherMap] }), picked: followed, gone }),
     ).toEqual(gone);
   });
 });

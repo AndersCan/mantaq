@@ -19,11 +19,11 @@ export interface ActorMapLike {
 /** The actor maps a factory returned, by name, and the names of maps from a sugar version without `get`. */
 export interface FoundMaps {
   maps: Record<string, ActorMapLike>;
-  old: string[];
+  mapsWithoutGet: string[];
 }
 
 const MAP_METHODS = ["keys", "get", "spawn", "ensure", "kill", "snapshot", "dispose"];
-const OLD_MAP_METHODS = ["keys", "spawn", "snapshot", "send"];
+const MAP_WITHOUT_GET_METHODS = ["keys", "spawn", "snapshot", "send"];
 
 function hasFunctions(value: unknown, names: ReadonlyArray<string>): boolean {
   if (typeof value !== "object" || value === null) return false;
@@ -34,8 +34,8 @@ function isMapLike(value: unknown): value is ActorMapLike {
   return hasFunctions(value, MAP_METHODS);
 }
 
-function isOldMap(value: unknown): boolean {
-  if (!hasFunctions(value, OLD_MAP_METHODS)) return false;
+function isMapWithoutGet(value: unknown): boolean {
+  if (!hasFunctions(value, MAP_WITHOUT_GET_METHODS)) return false;
   return !hasFunctions(value, ["get"]);
 }
 
@@ -45,14 +45,14 @@ function isOldMap(value: unknown): boolean {
  * version without `get`.
  */
 export function actorMapsOf(made: unknown): FoundMaps {
-  const found: FoundMaps = { maps: {}, old: [] };
+  const found: FoundMaps = { maps: {}, mapsWithoutGet: [] };
   if (typeof made !== "object" || made === null) return found;
   const names = Object.keys(made).sort();
   for (const name of names) {
     const part: unknown = Reflect.get(made, name);
     if (name === "actor") continue;
     if (isMapLike(part)) found.maps[name] = part;
-    if (isOldMap(part)) found.old.push(name);
+    if (isMapWithoutGet(part)) found.mapsWithoutGet.push(name);
   }
   return found;
 }

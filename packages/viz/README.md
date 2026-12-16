@@ -93,7 +93,7 @@ const [issues, viz] = parseViz(read("./viz.json"));
 if (viz === undefined) throw new Error(`viz.json: ${issues[0]?.message}`);
 const made = prTracker.create(); // the app sends to made.actor as before
 // The tracker's counts leave the process; error text, which can quote the code host's replies, does not.
-const share: Share = (value, at) => (at.field === "context" ? vizJson(value) : null);
+const share: Share = (value, origin) => (origin.field === "context" ? vizJson(value) : null);
 const [refused, watched] = watch({ viz, machines: { prTracker: made }, share });
 if (watched === undefined) throw new Error(refused[0]?.message);
 const css = { text: PAGE_STYLESHEETS.map(read).join("\n") };
@@ -123,7 +123,7 @@ The full example, with a test that runs it end to end, is [`packages/examples/pr
 
 Always: the diagram of the watched machines (without runs and fuzz results), state, event, effect and output names, and actor map keys.
 
-Only through `share(value, at)`: a context, a state's payload, an error's text. `at` is `{ machine, actor?, field: "context" | "payload" | "error" }`. Return the JSON to send, or `null` to send nothing. `vizJson(value)` turns any value into JSON, so `share: (value) => vizJson(value)` shares everything. Without `share`, nothing is shared: the page shows states and steps, and an error reads "The app does not share error text.".
+Only through `share(value, origin)`: a context, a state's payload, an error's text. `origin` is `{ machine, actor?, field: "context" | "payload" | "error" }`. Return the JSON to send, or `null` to send nothing. `vizJson(value)` turns any value into JSON, so `share: (value) => vizJson(value)` shares everything. Without `share`, nothing is shared: the page shows states and steps, and an error reads "The app does not share error text.".
 
 Never: event payloads.
 
