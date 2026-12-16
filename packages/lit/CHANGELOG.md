@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0
+
+<sub>2026-12-16</sub>
+
+- _(minor)_ Updated dependency `@mantaq/core` v0.12.0
+
 ## 0.6.0
 
 <sub>2026-12-11</sub>

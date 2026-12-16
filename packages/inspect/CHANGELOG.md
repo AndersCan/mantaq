@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.56.0
+
+<sub>2026-12-16</sub>
+
+- _(minor)_
+  Breaking: a machine's `create` always returns `{ actor, ...extras }`; a bare actor is a type error. `machine("x", { create: ({ clock }) => Actor({ ... }) })` becomes `create: ({ clock }) => ({ actor: Actor({ ... }) })`, and `const actor = x.create()` becomes `const { actor } = x.create()`. Inspect reads every factory result as `{ actor, ... }`.
+- _(minor)_
+  `mantaq-viz <files...> > viz.json` writes the viz document of the machines the files export without Vite: the files load with plain `import()`, and the document is the same text `vite build` with `mantaqViz` writes to `viz.json`. It takes no flags.
+- _(patch)_ A `@group` tag on a state in an actor map now warns that the state is not drawn in the group.
+- _(patch)_
+  [user]: Fix reach checks reporting every state as unreachable when @mantaq/core is installed as a second copy. @mantaq/core must be installed alongside these packages.
+- _(patch)_
+  [user]: a timer payload JSON would change (a Set, NaN, an undefined field) now fails the replay instead of being written in as different data
+- _(patch)_
+  A child actor returned by the root factory is now listed in the machine's `regions`, so a child whose state names contain dots is still drawn as a region.
+- _(patch)_
+  An untagged state in an actor map no longer gets the map `@group` warning when a state outside any map has the same name, since the tag belongs to that state.
+- _(patch)_
+  New `observe(made, hooks)` reports what a running machine does: each transition and error of its actor, regions, other actors and actor map children, the root's outputs, and children joining and leaving. `where()` gives where it is now. The live driver in `@mantaq/inspect` is built on it, and hears map children through the map's `spawn` and `remove` events where sugar has them.
+- _(patch)_
+  `@mantaq/viz/page.js` is one browser file, every dependency inside it and no CSS, that any server can send: it draws a viz document (`data-viz`) or watches a running app's server-sent events (`data-watch`). `pageHtml({ source, script, css, title })` writes the page for it, with the script as a URL or inlined, and replaces `livePageHtml`. The page's root now names its document with `data-viz` instead of `data-src`.
+- _(patch)_
+  `openViz` no longer deletes the folder a `makeTempDir` option returns; it removes only the temporary folder it made itself, on close and on failure.
+
 ## 0.55.1
 
 <sub>2026-12-11</sub>

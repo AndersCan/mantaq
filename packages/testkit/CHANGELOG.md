@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.2.0
+
+<sub>2026-12-16</sub>
+
+- _(minor)_
+  Breaking: `wasStateVisited` takes only `{ stateName }`, like `assertStateVisited`; the bare-string form is gone. Replace `wasStateVisited("payment")` with `wasStateVisited({ stateName: "payment" })`.
+- _(patch)_
+  `assertMatchesModel` rejects a `payloads` key that is not a model input, like it already does for `events`, instead of ignoring it.
+- _(patch)_
+  `assertAllStatesVisited` and `assertAllTransitionsVisited` skip the any-state node and count an `onAny` transition as covered once its event fired from a state in its scope, matching `coverage()`. Before, they could never pass for a machine using `m.any()`.
+- _(patch)_
+  An `onAny` edge counts as covered only by a transition that went to its target, so a state's own handler for the same event no longer covers it.
+- _(patch)_
+  [user]: Fix reach checks reporting every state as unreachable when @mantaq/core is installed as a second copy. @mantaq/core must be installed alongside these packages.
+- _(patch)_
+  An `onAny` edge declared without `to` is covered by its event firing from a state in its scope, so `assertAllTransitionsVisited` and `coverage()` no longer report it as unvisited.
+- _(patch)_
+  An `onAny` edge fired from a top-level state whose name contains a dot is now counted as covered by `assertAllTransitionsVisited` and `coverage()`, instead of being reported as unvisited.
+- _(patch)_
+  An `onAny` edge declared without `to` is no longer reported as visited when its event only fired inside a region, so `assertAllTransitionsVisited` and `coverage()` report the root edge as unvisited.
+
 ## 2.1.7
 
 <sub>2026-12-11</sub>

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.12.0
+
+<sub>2026-12-16</sub>
+
+- _(minor)_
+  Breaking: a machine's `create` always returns `{ actor, ...extras }`; a bare actor is a type error. `machine("x", { create: ({ clock }) => Actor({ ... }) })` becomes `create: ({ clock }) => ({ actor: Actor({ ... }) })`, and `const actor = x.create()` becomes `const { actor } = x.create()`. Inspect reads every factory result as `{ actor, ... }`.
+- _(patch)_
+  `send()` of an event declared only in `internal` puts the actor in its error state (`unhandled`), as an internal event with no handler does; `inject()` still delivers one.
+- _(patch)_
+  An `m.any()` handler's emitted events are now handled before the events of the effect of the state it enters, matching a state handler.
+- _(patch)_ API reference: the machine example and TransitionResult type now match the shipped create and emit shapes.
+- _(patch)_
+  A self-transition that carries a new payload now emits a `change` notification, so `change` subscribers and `watch` see the updated payload.
+
 ## 0.11.0
 
 <sub>2026-12-11</sub>
