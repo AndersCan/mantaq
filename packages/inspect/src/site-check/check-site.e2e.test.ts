@@ -72,6 +72,8 @@ beforeAll(async () => {
     "machines.astro": overviewPage({ "": [retry, orphan], deaf: [deaf], gone: [linked] }),
   });
   if (config.fullSweep) {
+    empty = mkdtempSync(join(tmpdir(), "check-site-empty-"));
+    roots.push(empty);
     quiet = await makeSite([stay], {
       "index.astro": viewerPage(
         stay,
