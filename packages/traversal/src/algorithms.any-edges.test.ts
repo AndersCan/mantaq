@@ -62,4 +62,35 @@ describe("trappedNodes with onAny edges", () => {
     };
     expect(trappedNodes(graph)).toEqual(["other"]);
   });
+
+  test("keeps a state of a nested dotted region trapped when a parent region onAny edge exists", () => {
+    const graph: ActorGraph = {
+      nodes: [
+        { id: "a.idle", label: "idle", isActive: true, isFinal: false },
+        { id: "a.done", label: "done", isActive: false, isFinal: true },
+        { id: "a.*", label: "any state", isActive: false, isFinal: false, isAny: true },
+        { id: "a.b.stuck", label: "stuck", isActive: false, isFinal: false },
+        { id: "__initial__", label: "", isActive: false, isFinal: false },
+      ],
+      edges: [
+        {
+          id: "any-go-done",
+          source: "a.*",
+          target: "a.done",
+          label: "GO",
+          isActive: false,
+          contexts: [],
+        },
+        {
+          id: "init-idle",
+          source: "__initial__",
+          target: "a.idle",
+          label: "",
+          isActive: true,
+          contexts: [],
+        },
+      ],
+    };
+    expect(trappedNodes(graph)).toEqual(["a.b.stuck"]);
+  });
 });
