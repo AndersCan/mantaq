@@ -15,10 +15,15 @@ permissions:
   contents: read
 
 jobs:
-  ready:
+  # `vp run ready` split into parts that run side by side; the `ready` job below is the required check.
+  ready-part:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    timeout-minutes: 21
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [core, inspect, docs]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 (tag resolves to this SHA, verified 2026-12-07)
       - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1 (annotated tag 8a7496fd, peeled to this SHA, verified 2026-12-07)
@@ -38,17 +43,26 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: node_modules/.vite/task-cache
-          key: vite-task-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: vite-task-${{ matrix.part }}-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            vite-task-${{ runner.os }}-${{ runner.arch }}-
-      - run: vp run ready
+            vite-task-${{ matrix.part }}-${{ runner.os }}-${{ runner.arch }}-
+      - run: vp run ready:${{ matrix.part }}
       - name: Save Vite Task cache
         if: success()
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: node_modules/.vite/task-cache
           key: ${{ steps.vite-task-cache.outputs.cache-primary-key }}
-      - run: node scripts/pack-smoke.ts
+      - if: matrix.part == 'core'
+        run: node scripts/pack-smoke.ts
+
+  ready:
+    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    needs: ready-part
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "${{ needs.ready-part.result }}" = success
 
   mutation-core:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft

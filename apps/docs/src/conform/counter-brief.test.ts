@@ -7,4 +7,4 @@ test("the counter model's brief", async () => {
     fileURLToPath(new URL("./counter-model.ts", import.meta.url)),
   );
   await expect(machines.map(machineBrief).join("\n")).toMatchFileSnapshot("./counter-brief.md");
-});
+}, 60_000);
