@@ -31,7 +31,23 @@ jobs:
           git status --porcelain
           test -z "$(git status --porcelain)"
       - run: vp exec -F @mantaq/inspect playwright install --with-deps chromium
+      # Vite Task cache from earlier runs: the key is per run, the prefix restores the newest entry,
+      # so a task whose inputs did not change replays instead of running again.
+      - name: Restore Vite Task cache
+        id: vite-task-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: node_modules/.vite/task-cache
+          key: vite-task-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            vite-task-${{ runner.os }}-${{ runner.arch }}-
       - run: vp run ready
+      - name: Save Vite Task cache
+        if: success()
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: node_modules/.vite/task-cache
+          key: ${{ steps.vite-task-cache.outputs.cache-primary-key }}
       - run: node scripts/pack-smoke.ts
 
   mutation-core:
