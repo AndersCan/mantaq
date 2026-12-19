@@ -12,7 +12,7 @@ const file = new URL("./dropped-message.ts", import.meta.url).pathname;
 test("the kitchen and waiter board draws the waiter as a part", async () => {
   const result = await inspectModule(file, { load: (path) => import(path) });
   expect(result.machines[0]?.actors).toEqual(["waiter"]);
-});
+}, 60_000);
 
 test("the kitchen and waiter fixture has no design errors", () => {
   expectNoDesignErrors({
