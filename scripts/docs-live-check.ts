@@ -19,6 +19,7 @@ import { VISUALIZER_GUIDE, visualizerWalkFailures } from "./lib/next-labels.ts";
 import type { Browser } from "./lib/next-labels.ts";
 import { clickFailures } from "./lib/viewer-sweep.ts";
 import { toolbarFailures } from "./lib/toolbar-check.ts";
+import { firstLine, guardedFailures } from "./lib/failure-lines.ts";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -119,35 +120,53 @@ for (const page of pages) {
 }
 
 const pool = await browser.newPage();
-await pool.goto(
-  `${origin}${base}sugar/pool/?machine=teamInbox&run=Four%20items%2C%20three%20workers`,
-);
-try {
-  await pool.locator(".viz g.state.current").first().waitFor({ timeout: 10_000 });
-  const inside = await pool
-    .locator(".viz")
-    .first()
-    .evaluate((viz) => {
-      const canvasEl = viz.querySelector(".canvas");
-      const boxEl = viz.querySelector('g[data-node-id="workWaiting"]');
-      if (canvasEl === null || boxEl === null) throw new TypeError("missing canvas or waiting box");
-      const canvas = canvasEl.getBoundingClientRect();
-      const box = boxEl.getBoundingClientRect();
-      return box.left >= canvas.left && box.right <= canvas.right;
-    });
-  if (!inside) failures.push("pool: the run opens with the waiting box off the canvas");
-} catch (error: unknown) {
-  failures.push(`pool: the run does not open live (${String(error)})`);
-}
+const poolFailures = await pool
+  .goto(`${origin}${base}sugar/pool/?machine=teamInbox&run=Four%20items%2C%20three%20workers`)
+  .then(() => pool.locator(".viz g.state.current").first().waitFor({ timeout: 10_000 }))
+  .then(() =>
+    pool
+      .locator(".viz")
+      .first()
+      .evaluate((viz) => {
+        const canvasEl = viz.querySelector(".canvas");
+        const boxEl = viz.querySelector('g[data-node-id="workWaiting"]');
+        if (canvasEl === null || boxEl === null) {
+          throw new TypeError("missing canvas or waiting box");
+        }
+        const canvas = canvasEl.getBoundingClientRect();
+        const box = boxEl.getBoundingClientRect();
+        return box.left >= canvas.left && box.right <= canvas.right;
+      }),
+  )
+  .then((inside) => (inside ? [] : ["pool: the run opens with the waiting box off the canvas"]))
+  .catch((error: unknown) => [`pool: the run does not open live (${firstLine(error)})`]);
+failures.push(...poolFailures);
 await pool.close();
 
-failures.push(...(await toolbarFailures({ browser, origin, base })));
-failures.push(...(await groupWalkFailures({ browser, origin, base })));
-failures.push(...(await visualizerWalkFailures({ browser, origin, base })));
+failures.push(
+  ...(await guardedFailures({
+    name: "toolbar",
+    check: () => toolbarFailures({ browser, origin, base }),
+  })),
+);
+failures.push(
+  ...(await guardedFailures({
+    name: "group walk",
+    check: () => groupWalkFailures({ browser, origin, base }),
+  })),
+);
+failures.push(
+  ...(await guardedFailures({
+    name: "visualizer walk",
+    check: () => visualizerWalkFailures({ browser, origin, base }),
+  })),
+);
 
 const mustSweep = [...pages, GROUP_GUIDE, ...GROUP_GUIDE_ENTERED];
 const mustClick = ["hand", "zoomIn", "zoomOut"].map((tool) => `button.viz-tool "${tool}"`);
-const clicks = await clickFailures({ browser, origin, base, dist, mustSweep, mustClick });
+const clicks = await clickFailures({ browser, origin, base, dist, mustSweep, mustClick }).catch(
+  (error: unknown) => ({ failures: [`click sweep: ${firstLine(error)}`], summary: "" }),
+);
 failures.push(...clicks.failures);
 
 await browser.close();
