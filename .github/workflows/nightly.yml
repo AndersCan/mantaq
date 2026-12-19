@@ -1,0 +1,30 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  corpus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 (tag resolves to this SHA, verified 2026-12-07)
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1 (annotated tag 8a7496fd, peeled to this SHA, verified 2026-12-07)
+        with:
+          node-version: "24"
+          cache: true
+      - run: vp install
+      - name: install leaves tree clean
+        run: |
+          git status --porcelain
+          test -z "$(git status --porcelain)"
+      - run: vp exec -F @mantaq/inspect playwright install --with-deps chromium
+      - name: full affordance corpus sweep
+        env:
+          VITE_FULL_TEST_SUITE: "1"
+        run: vp exec -F @mantaq/inspect vp test run src/affordance/corpus.test.ts
