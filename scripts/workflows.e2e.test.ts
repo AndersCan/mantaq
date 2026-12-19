@@ -91,6 +91,8 @@ interface ClassifyOptions {
   after: string;
   /** Default true: the PR is `bumpy version` output, so it deletes its bump file. */
   consumed?: boolean;
+  /** Name of the bump file the PR deletes. Default "feat.md". */
+  bumpFile?: string;
 }
 
 /**
@@ -98,13 +100,13 @@ interface ClassifyOptions {
  * that range, and returns "changed" or "unchanged".
  */
 function classify(before: string, options: ClassifyOptions): string {
-  const { after, consumed = true } = options;
+  const { after, consumed = true, bumpFile = "feat.md" } = options;
   const dir = mkdtempSync(join(tmpdir(), "wf-test-"));
   try {
     execFileSync("git", ["init", "-q", dir]);
     if (consumed) {
       mkdirSync(join(dir, ".bumpy"));
-      writeFileSync(join(dir, ".bumpy", "feat.md"), '---\n"demo": minor\n---\n\nfeat\n');
+      writeFileSync(join(dir, ".bumpy", bumpFile), '---\n"demo": minor\n---\n\nfeat\n');
     }
     const base = commitPackageJson({ dir, body: before, message: "base" });
     if (consumed) rmSync(join(dir, ".bumpy"), { recursive: true, force: true });
@@ -157,6 +159,54 @@ void test("a tab-indented root version bump counts as a version change", () => {
   const before = '{\n\t"name": "demo",\n\t"version": "1.0.0",\n\t"private": true\n}\n';
   const after = '{\n\t"name": "demo",\n\t"version": "1.0.1",\n\t"private": true\n}\n';
   assert.equal(classify(before, { after }), "changed");
+});
+
+void test("deleting only the bumpy README does not count as consuming a bump file", () => {
+  assert.equal(
+    classify(pkg(), { after: pkg({ version: "1.0.1" }), bumpFile: "README.md" }),
+    "unchanged",
+  );
+});
+
+void test("a version bump in the working tree with its bump file deleted passes the single-argument check", () => {
+  const dir = mkdtempSync(join(tmpdir(), "wf-test-"));
+  try {
+    execFileSync("git", ["init", "-q", dir]);
+    mkdirSync(join(dir, ".bumpy"));
+    writeFileSync(join(dir, ".bumpy", "feat.md"), '---\n"demo": minor\n---\n\nfeat\n');
+    commitPackageJson({ dir, body: pkg(), message: "base" });
+    writeFileSync(join(dir, "package.json"), pkg({ version: "1.0.1" }));
+    rmSync(join(dir, ".bumpy"), { recursive: true, force: true });
+    const script = `${gateFns()}\nif version_changed "$1" && bump_files_consumed "$1"; then echo changed; else echo unchanged; fi\n`;
+    const result = execFileSync("bash", ["-c", script, "bash", "HEAD"], {
+      cwd: dir,
+      encoding: "utf8",
+    }).trim();
+    assert.equal(result, "changed");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+void test("a version bump with no shared history with the base does not count", () => {
+  const dir = mkdtempSync(join(tmpdir(), "wf-test-"));
+  function git(...args: string[]) {
+    execFileSync("git", args, { cwd: dir, stdio: "pipe" });
+  }
+  try {
+    git("init", "-q", "-b", "main");
+    const base = commitPackageJson({ dir, body: pkg(), message: "base" });
+    git("checkout", "-q", "--orphan", "unrelated");
+    const head = commitPackageJson({ dir, body: pkg({ version: "1.0.1" }), message: "bump" });
+    const script = `${gateFns()}\nif version_changed "$1" "$2"; then echo changed; else echo unchanged; fi\n`;
+    const result = execFileSync("bash", ["-c", script, "bash", base, head], {
+      cwd: dir,
+      encoding: "utf8",
+    }).trim();
+    assert.equal(result, "unchanged");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 void test("a version bump merged to main after the PR branched does not count", () => {
