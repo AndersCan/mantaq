@@ -30,3 +30,12 @@ void test("flags major bumps, quoted or not, and nothing else", () => {
   assert.deepEqual(findMajorBumps(source), ["@mantaq/core", "@mantaq/test"]);
   assert.deepEqual(findMajorBumps('---\n"@mantaq/core": patch\n---\n'), []);
 });
+
+void test("reads a closing fence with trailing whitespace", () => {
+  assert.deepEqual(findMajorBumps('---\n"@mantaq/core": major\n--- \n\nbreaking\n'), [
+    "@mantaq/core",
+  ]);
+  assert.deepEqual(extractBumpNames('---\n"@mantaq/core": minor\n---\t\n\nfeature\n'), [
+    "@mantaq/core",
+  ]);
+});
