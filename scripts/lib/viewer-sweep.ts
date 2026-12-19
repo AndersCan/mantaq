@@ -26,7 +26,7 @@ const SIGHT = {
 const TAIL_MS = 50;
 
 /** Tabs open at the same time. */
-const TABS = 12;
+const TABS = 6;
 
 /** Where the built pages are, and which one to count. */
 interface HostsOptions {
