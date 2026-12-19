@@ -50,23 +50,62 @@ void test("every workflow file parses and declares jobs", () => {
   }
 });
 
+function bumpCheckRun(): string {
+  const step = load("release.yml").jobs?.check?.steps?.find((s) =>
+    s.name?.startsWith("bumpy check"),
+  );
+  assert.ok(step?.run, "bumpy check step not found in release.yml");
+  return step.run;
+}
+
 /**
  * The release check runs bash functions that decide whether a PR is a
  * version bump. The test runs those exact functions against a real git history.
  */
 function gateFns(): string {
-  const step = load("release.yml").jobs?.check?.steps?.find((s) =>
-    s.name?.startsWith("bumpy check"),
-  );
-  assert.ok(step?.run, "bumpy check step not found in release.yml");
+  const run = bumpCheckRun();
   const fns: string[] = [];
   for (const name of ["version_changed", "bump_files_consumed"]) {
     const pattern = new RegExp(`^${name}\\(\\) \\{\\n[\\s\\S]*?^\\}$`, "m");
-    const match = pattern.exec(step.run);
+    const match = pattern.exec(run);
     assert.ok(match, `${name} function not found in release.yml`);
     fns.push(match[0]);
   }
   return fns.join("\n");
+}
+
+/**
+ * The `if` conditions that gate the bypass, in file order: the PR-range gate,
+ * then the working-tree fallback. Tests run these exact conditions, so editing
+ * either line in release.yml changes what the tests observe.
+ */
+function gateConditions(): string[] {
+  const lines = bumpCheckRun()
+    .split("\n")
+    .map((line) => line.trim());
+  const gateLines = lines.filter((line) => /^if .*version_changed/.test(line));
+  const conditions = gateLines.map((line) => line.replace(/^if /, "").replace(/; then$/, ""));
+  assert.equal(conditions.length, 2, "expected two version_changed gate lines in release.yml");
+  return conditions;
+}
+
+interface RunGateOptions {
+  condition: string;
+  /** Base and head revs, exposed as `base` and `head` as in the workflow. */
+  args?: string[];
+}
+
+/**
+ * Runs one gate condition with the gate functions defined, and returns
+ * "changed" or "unchanged".
+ */
+function runGate(dir: string, options: RunGateOptions): string {
+  const { condition, args = [] } = options;
+  const script = `${gateFns()}\nbase="$1" head="$2"\nif ${condition}; then echo changed; else echo unchanged; fi\n`;
+  return execFileSync("bash", ["-c", script, "bash", ...args], {
+    cwd: dir,
+    encoding: "utf8",
+  }).trim();
 }
 
 interface CommitOptions {
@@ -111,11 +150,7 @@ function classify(before: string, options: ClassifyOptions): string {
     const base = commitPackageJson({ dir, body: before, message: "base" });
     if (consumed) rmSync(join(dir, ".bumpy"), { recursive: true, force: true });
     const head = commitPackageJson({ dir, body: after, message: "head" });
-    const script = `${gateFns()}\nif version_changed "$1" "$2" && bump_files_consumed "$1" "$2"; then echo changed; else echo unchanged; fi\n`;
-    return execFileSync("bash", ["-c", script, "bash", base, head], {
-      cwd: dir,
-      encoding: "utf8",
-    }).trim();
+    return runGate(dir, { condition: gateConditions()[0], args: [base, head] });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -231,4 +266,49 @@ void test("a version bump merged to main after the PR branched does not count", 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+/**
+ * Builds a repo whose base commit has a bump file, with origin/main at that
+ * base, applies `change`, and runs the working-tree fallback gate.
+ */
+function fallbackResult(change: (dir: string) => void): string {
+  const dir = mkdtempSync(join(tmpdir(), "wf-test-"));
+  try {
+    execFileSync("git", ["init", "-q", dir]);
+    mkdirSync(join(dir, ".bumpy"));
+    writeFileSync(join(dir, ".bumpy", "feat.md"), '---\n"demo": minor\n---\n\nfeat\n');
+    const base = commitPackageJson({ dir, body: pkg(), message: "base" });
+    execFileSync("git", ["update-ref", "refs/remotes/origin/main", base], { cwd: dir });
+    change(dir);
+    return runGate(dir, { condition: gateConditions()[1] });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+void test("the fallback gate does not pass an uncommitted version bump that keeps its bump file", () => {
+  assert.equal(
+    fallbackResult((dir) => writeFileSync(join(dir, "package.json"), pkg({ version: "1.0.1" }))),
+    "unchanged",
+  );
+});
+
+void test("the fallback gate does not pass a committed version bump that keeps its bump file", () => {
+  assert.equal(
+    fallbackResult((dir) => {
+      commitPackageJson({ dir, body: pkg({ version: "1.0.1" }), message: "hand edit" });
+    }),
+    "unchanged",
+  );
+});
+
+void test("the fallback gate passes a committed version bump that deletes its bump file", () => {
+  assert.equal(
+    fallbackResult((dir) => {
+      rmSync(join(dir, ".bumpy"), { recursive: true, force: true });
+      commitPackageJson({ dir, body: pkg({ version: "1.0.1" }), message: "bump" });
+    }),
+    "changed",
+  );
 });
