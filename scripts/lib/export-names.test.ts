@@ -28,3 +28,8 @@ void test("an exported const is named", () => {
   const names = exportedNames("export const InternalY = 1;\n");
   assert.deepEqual([...names], ["InternalY"]);
 });
+
+void test("a namespace re-export is named by its alias", () => {
+  const names = exportedNames('export * as InternalNs from "./ns.ts";\n');
+  assert.deepEqual([...names], ["InternalNs"]);
+});
