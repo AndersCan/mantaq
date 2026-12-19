@@ -129,6 +129,15 @@ describe("durationText", () => {
     expect(durationText(3600000)).toBe("1 h");
   });
 
+  test("a whole number of days reads in days", () => {
+    expect(durationText(86400000)).toBe("1 day");
+    expect(durationText(172800000)).toBe("2 days");
+  });
+
+  test("a duration past a whole day but not a whole number of days reads in hours", () => {
+    expect(durationText(90000000)).toBe("25 h");
+  });
+
   test("a duration with no whole unit, or under a second, stays in milliseconds", () => {
     expect(durationText(800)).toBe("800 ms");
     expect(durationText(1500)).toBe("1500 ms");
