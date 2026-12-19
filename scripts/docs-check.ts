@@ -35,6 +35,7 @@ import {
   snippetChains,
   walkFiles,
 } from "./lib/docs-extract.ts";
+import { snippetName } from "./lib/snippet-name.ts";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const DOCS_DIR = join(ROOT, "apps/docs/src/content/docs");
@@ -194,7 +195,7 @@ interface SnippetOrigin {
 const snippetOrigin = new Map<string, SnippetOrigin>();
 let skipped = 0;
 for (const readme of readmes) {
-  const slug = relative(ROOT, readme).replace(/[^\w]+/g, "_");
+  const slug = snippetName(relative(ROOT, readme));
   for (const block of extractTsBlocks(read(readme))) {
     const nodeName = readme.startsWith(SKILL_DIR) ? nodeOnlyName(block.code) : undefined;
     if (nodeName) {
@@ -223,7 +224,7 @@ function resolve(from: string) {
 symlinkSync(join(DOCS_DIR, "checkout.ts"), join(SNIPPET_DIR, "checkout.ts"));
 let pageBlocks = 0;
 for (const page of pages) {
-  const slug = relative(ROOT, page).replace(/[^\w]+/g, "_");
+  const slug = snippetName(relative(ROOT, page));
   const blocks = extractTsBlocks(read(page));
   skipped += blocks.filter((block) => block.skip).length;
   for (const [index, chain] of snippetChains(blocks).entries()) {
