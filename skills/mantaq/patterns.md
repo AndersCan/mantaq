@@ -7,7 +7,7 @@ Proven recipes. Code is a sketch. Start from the shape, then check signatures ag
 State enters "working", effect runs the async job, emits internal event, transition completes.
 
 ```ts
-import { Actor, VirtualClock, event, state } from "@mantaq/core";
+import { Actor, event, machine, state } from "@mantaq/core";
 import { withTimeout } from "@mantaq/sugar";
 
 const submit = event("SUBMIT")();
@@ -16,25 +16,32 @@ const submitting = state("submitting")();
 const submitted = state("submitted")().final();
 const submittingDone = event("SUBMITTING_DONE")();
 
-Actor({
-  inputs: [submit],
-  internal: [submittingDone],
-  states: [fillingForm, submitting, submitted],
-  initial: fillingForm,
-  clock: VirtualClock(),
-  setup: (m) => {
-    m.state(fillingForm).on(submit, { to: [submitting], handler: () => ({ state: submitting }) });
-    m.state(submitting)
-      .effect({
-        name: "startSubmitTimeout",
-        sends: [submittingDone],
-        fn: (input) => withTimeout(800, { input, event: () => submittingDone.create() }),
-      })
-      .on(submittingDone, {
-        to: [submitted],
-        handler: () => ({ state: submitted }),
-      });
-  },
+export const submitForm = machine("submitForm", {
+  create: ({ clock }) => ({
+    actor: Actor({
+      inputs: [submit],
+      internal: [submittingDone],
+      states: [fillingForm, submitting, submitted],
+      initial: fillingForm,
+      clock,
+      setup: (m) => {
+        m.state(fillingForm).on(submit, {
+          to: [submitting],
+          handler: () => ({ state: submitting }),
+        });
+        m.state(submitting)
+          .effect({
+            name: "startSubmitTimeout",
+            sends: [submittingDone],
+            fn: (input) => withTimeout(800, { input, event: () => submittingDone.create() }),
+          })
+          .on(submittingDone, {
+            to: [submitted],
+            handler: () => ({ state: submitted }),
+          });
+      },
+    }),
+  }),
 });
 ```
 
@@ -80,7 +87,11 @@ Independent sub-behaviors as child actors. Parent + children in one snapshot; `m
 <!-- docs-check: skip -->
 
 ```ts
-Actor({ regions: { health: healthMonitor, movement: movementActor }, ... });
+export const parallel = machine("parallel", {
+  create: () => ({
+    actor: Actor({ regions: { health: healthMonitor, movement: movementActor }, ... }),
+  }),
+});
 ```
 
 - Child output events reach the parent automatically. The parent must declare the event in its `internal` (or `inputs`) to handle it.
@@ -104,7 +115,7 @@ m.any().on(toggleEvent, {
 If a machine has more than about 12 states, and some of them are one step of the journey (one way in, few ways out), tag each state of that step with `@group <name>` in its JSDoc (`@mantaq/inspect` 0.49 and `@mantaq/viz` 0.42 or later). The viewer draws the group as one node. The reader clicks `enter` on it to see its states, and `?focus=@payment` links there. Only the drawing changes: one actor, one context, one walk, and every arrow from the current state still sends.
 
 ```ts
-import { Actor, event, state } from "@mantaq/core";
+import { Actor, event, machine, state } from "@mantaq/core";
 
 const reviewingOrder = state("reviewingOrder")();
 /** The card provider charges the card. @group payment */
@@ -118,29 +129,33 @@ const declined = event("declined")();
 const retryCard = event("retryCard")();
 const charged = event("charged")();
 
-Actor({
-  inputs: [placeOrder, declined, retryCard, charged],
-  states: [reviewingOrder, chargingCard, cardDeclined, packingParcel],
-  initial: reviewingOrder,
-  setup: (m) => {
-    m.state(reviewingOrder).on(placeOrder, {
-      to: [chargingCard],
-      handler: () => ({ state: chargingCard }),
-    });
-    m.state(chargingCard)
-      .on(declined, {
-        to: [cardDeclined],
-        handler: () => ({ state: cardDeclined }),
-      })
-      .on(charged, {
-        to: [packingParcel],
-        handler: () => ({ state: packingParcel }),
-      });
-    m.state(cardDeclined).on(retryCard, {
-      to: [chargingCard],
-      handler: () => ({ state: chargingCard }),
-    });
-  },
+export const order = machine("order", {
+  create: () => ({
+    actor: Actor({
+      inputs: [placeOrder, declined, retryCard, charged],
+      states: [reviewingOrder, chargingCard, cardDeclined, packingParcel],
+      initial: reviewingOrder,
+      setup: (m) => {
+        m.state(reviewingOrder).on(placeOrder, {
+          to: [chargingCard],
+          handler: () => ({ state: chargingCard }),
+        });
+        m.state(chargingCard)
+          .on(declined, {
+            to: [cardDeclined],
+            handler: () => ({ state: cardDeclined }),
+          })
+          .on(charged, {
+            to: [packingParcel],
+            handler: () => ({ state: packingParcel }),
+          });
+        m.state(cardDeclined).on(retryCard, {
+          to: [chargingCard],
+          handler: () => ({ state: chargingCard }),
+        });
+      },
+    }),
+  }),
 });
 ```
 
