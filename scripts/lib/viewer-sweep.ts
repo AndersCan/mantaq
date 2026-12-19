@@ -22,6 +22,9 @@ const SIGHT = {
   outlineOnly: OUTLINE_ONLY,
 };
 
+/** Time after a change shows, for a late page error (a console error or broken state) to land before the check reads the page. */
+const TAIL_MS = 50;
+
 /** Tabs open at the same time. */
 const TABS = 12;
 
@@ -217,6 +220,10 @@ async function sightAfterChange(options: {
   let after = await options.tab.evaluate(inPage, SIGHT);
   while (after.sight === options.before && Date.now() < deadline) {
     await options.tab.waitForTimeout(10);
+    after = await options.tab.evaluate(inPage, SIGHT);
+  }
+  if (after.sight !== options.before) {
+    await options.tab.waitForTimeout(TAIL_MS);
     after = await options.tab.evaluate(inPage, SIGHT);
   }
   return after;
