@@ -35,6 +35,7 @@ function overlayHost(
     getSourceFile: (path, language, onError) => {
       const text = files.get(path);
       if (text !== undefined) return ts.createSourceFile(path, text, language, true);
+      if (!path.includes("/node_modules/")) return disk.getSourceFile(path, language, onError);
       const cached = diskSourceFiles.get(path);
       if (cached?.languageVersion === language) return cached;
       const file = disk.getSourceFile(path, language, onError);
