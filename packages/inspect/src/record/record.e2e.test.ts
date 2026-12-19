@@ -1,3 +1,4 @@
+import { config } from "../config.ts";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -92,7 +93,7 @@ describe("recordRuns", () => {
     ]);
   });
 
-  test("with CI set a tampered file fails with a clear message", () => {
+  test.skipIf(!config.fullSweep)("with CI set a tampered file fails with a clear message", () => {
     const dir = join(SCRATCH, "tamper");
     const file = testFile(dir, PASSING);
     run(dir, {});
@@ -102,7 +103,7 @@ describe("recordRuns", () => {
     expect(result.output).toContain("is out of date");
   });
 
-  test("a non-JSON payload is not recorded and warns", () => {
+  test.skipIf(!config.fullSweep)("a non-JSON payload is not recorded and warns", () => {
     const dir = join(SCRATCH, "payload");
     const file = testFile(
       dir,
@@ -116,22 +117,25 @@ describe("recordRuns", () => {
     expect(() => readFileSync(file, "utf8")).toThrow();
   });
 
-  test("a factory called in beforeEach is recorded under the test's name", () => {
-    const dir = join(SCRATCH, "hook");
-    const file = testFile(
-      dir,
-      `import { beforeEach } from "vitest";
+  test.skipIf(!config.fullSweep)(
+    "a factory called in beforeEach is recorded under the test's name",
+    () => {
+      const dir = join(SCRATCH, "hook");
+      const file = testFile(
+        dir,
+        `import { beforeEach } from "vitest";
 let actor: ReturnType<typeof make.create>;
 beforeEach(() => { actor = make.create().actor; });
 test("hooked", () => { actor.send({ type: "start" }); });`,
-    );
-    const result = run(dir, {});
-    expect(result.ok).toBe(true);
-    const recorded = JSON.parse(readFileSync(file, "utf8")) as { timed: { name: string }[] };
-    expect(recorded.timed.map((each) => each.name)).toEqual(["hooked"]);
-  });
+      );
+      const result = run(dir, {});
+      expect(result.ok).toBe(true);
+      const recorded = JSON.parse(readFileSync(file, "utf8")) as { timed: { name: string }[] };
+      expect(recorded.timed.map((each) => each.name)).toEqual(["hooked"]);
+    },
+  );
 
-  test("a retried test is recorded once under its plain name", () => {
+  test.skipIf(!config.fullSweep)("a retried test is recorded once under its plain name", () => {
     const dir = join(SCRATCH, "retry");
     const file = testFile(
       dir,
@@ -147,21 +151,24 @@ test("flaky", { retry: 2 }, () => {
     expect(recorded.timed.map((each) => each.name)).toEqual(["flaky"]);
   });
 
-  test("a Map payload is not recorded and warns, an empty object is kept", () => {
-    const dir = join(SCRATCH, "lossy");
-    const file = testFile(
-      dir,
-      `test("map", () => { make.create().actor.send({ type: "start", payload: new Map() } as never); });
+  test.skipIf(!config.fullSweep)(
+    "a Map payload is not recorded and warns, an empty object is kept",
+    () => {
+      const dir = join(SCRATCH, "lossy");
+      const file = testFile(
+        dir,
+        `test("map", () => { make.create().actor.send({ type: "start", payload: new Map() } as never); });
 test("empty", () => { make.create().actor.send({ type: "start", payload: {} } as never); });`,
-    );
-    const result = run(dir, {});
-    expect(result.output).toContain('"map" not recorded, payload is not JSON');
-    const recorded = JSON.parse(readFileSync(file, "utf8")) as {
-      timed: { name: string; steps: { payload: unknown }[] }[];
-    };
-    expect(recorded.timed.map((each) => each.name)).toEqual(["empty"]);
-    expect(recorded.timed[0]?.steps[0]?.payload).toEqual({});
-  });
+      );
+      const result = run(dir, {});
+      expect(result.output).toContain('"map" not recorded, payload is not JSON');
+      const recorded = JSON.parse(readFileSync(file, "utf8")) as {
+        timed: { name: string; steps: { payload: unknown }[] }[];
+      };
+      expect(recorded.timed.map((each) => each.name)).toEqual(["empty"]);
+      expect(recorded.timed[0]?.steps[0]?.payload).toEqual({});
+    },
+  );
 
   test("an injected effect answer is recorded and replays to the same end", () => {
     const dir = join(SCRATCH, "answer");
@@ -208,7 +215,7 @@ test("empty", () => { make.create().actor.send({ type: "start", payload: {} } as
     expect(normalizeRun(target, walk)).toEqual(Either.right(walk.steps));
   });
 
-  test("inspect shows the recorded runs on the fixture", async () => {
+  test.skipIf(!config.fullSweep)("inspect shows the recorded runs on the fixture", async () => {
     const { machines } = await inspectModule(
       join(EXAMPLE_ROOT, "packages/inspect/src/fixtures/timed.ts"),
       { load: (path) => import(path), fuzz: { iterations: 0 } },
@@ -224,27 +231,30 @@ describe("recordRuns replays a test that passes options", () => {
   };
   const unlocked = `test("unlocked", () => { const { actor } = make.create({ clock: VirtualClock() }); actor.send({ type: "pushDoor" }); expect(actor.state.name).toBe("openedDoor"); });`;
 
-  test("ends elsewhere on the defaults: the test fails and the run is not recorded", () => {
-    const dir = join(SCRATCH, "replay-differs");
-    const file = testFile(
-      dir,
-      `test("locked", () => { const { actor } = make.create({ clock: VirtualClock(), locked: true }); actor.send({ type: "pushDoor" }); expect(actor.state.name).toBe("lockedOut"); });
+  test.skipIf(!config.fullSweep)(
+    "ends elsewhere on the defaults: the test fails and the run is not recorded",
+    () => {
+      const dir = join(SCRATCH, "replay-differs");
+      const file = testFile(
+        dir,
+        `test("locked", () => { const { actor } = make.create({ clock: VirtualClock(), locked: true }); actor.send({ type: "pushDoor" }); expect(actor.state.name).toBe("lockedOut"); });
 ${unlocked}`,
-      door,
-    );
-    const result = run(dir, {});
-    expect(result.ok).toBe(false);
-    expect(result.output).toContain(
-      'recordRuns: run "locked" dropped: replays to openedDoor, the test ended in lockedOut.',
-    );
-    expect(result.output).toContain("This test passed: locked.");
-    const recorded = JSON.parse(readFileSync(file, "utf8")) as {
-      lockedDoor: { name: string }[];
-    };
-    expect(recorded.lockedDoor.map((each) => each.name)).toEqual(["unlocked"]);
-  });
+        door,
+      );
+      const result = run(dir, {});
+      expect(result.ok).toBe(false);
+      expect(result.output).toContain(
+        'recordRuns: run "locked" dropped: replays to openedDoor, the test ended in lockedOut.',
+      );
+      expect(result.output).toContain("This test passed: locked.");
+      const recorded = JSON.parse(readFileSync(file, "utf8")) as {
+        lockedDoor: { name: string }[];
+      };
+      expect(recorded.lockedDoor.map((each) => each.name)).toEqual(["unlocked"]);
+    },
+  );
 
-  test("same end on the defaults: recorded as today", () => {
+  test.skipIf(!config.fullSweep)("same end on the defaults: recorded as today", () => {
     const dir = join(SCRATCH, "replay-same");
     const file = testFile(
       dir,
@@ -259,11 +269,13 @@ ${unlocked}`,
 describe("recordRuns on a machine(...) value", () => {
   const timed = { fixture: join(HERE, "../fixtures/machine-values.ts"), factory: "deadline" };
 
-  test("records the events and the clock advance from create({ clock }) and create()", () => {
-    const dir = join(SCRATCH, "machine-value");
-    const file = testFile(
-      dir,
-      `test("with a clock", () => {
+  test.skipIf(!config.fullSweep)(
+    "records the events and the clock advance from create({ clock }) and create()",
+    () => {
+      const dir = join(SCRATCH, "machine-value");
+      const file = testFile(
+        dir,
+        `test("with a clock", () => {
   const clock = VirtualClock();
   const { actor } = make.create({ clock });
   actor.send({ type: "start" });
@@ -276,84 +288,94 @@ test("without one", () => {
   expect(actor.clock.now()).toBe(0);
   expect(actor.state.name).toBe("waiting");
 });`,
-      timed,
-    );
-    const result = run(dir, {});
-    expect(result.ok).toBe(true);
-    const recorded = JSON.parse(readFileSync(file, "utf8")) as {
-      deadline: { name: string; end: string; steps: unknown[] }[];
-    };
-    expect(recorded.deadline.map((each) => [each.name, each.end])).toEqual([
-      ["with a clock", "error"],
-      ["without one", "waiting"],
-    ]);
-    expect(recorded.deadline[0]?.steps).toEqual([
-      { kind: "event", event: "start", payload: {} },
-      { kind: "advance", ms: 800 },
-      { kind: "event", event: "expired", payload: {} },
-    ]);
-  });
+        timed,
+      );
+      const result = run(dir, {});
+      expect(result.ok).toBe(true);
+      const recorded = JSON.parse(readFileSync(file, "utf8")) as {
+        deadline: { name: string; end: string; steps: unknown[] }[];
+      };
+      expect(recorded.deadline.map((each) => [each.name, each.end])).toEqual([
+        ["with a clock", "error"],
+        ["without one", "waiting"],
+      ]);
+      expect(recorded.deadline[0]?.steps).toEqual([
+        { kind: "event", event: "start", payload: {} },
+        { kind: "advance", ms: 800 },
+        { kind: "event", event: "expired", payload: {} },
+      ]);
+    },
+  );
 
-  test("a test that passes a port is replayed on create({ clock }) alone", () => {
-    const dir = join(SCRATCH, "machine-port");
-    const file = testFile(
-      dir,
-      `test("greets", () => {
+  test.skipIf(!config.fullSweep)(
+    "a test that passes a port is replayed on create({ clock }) alone",
+    () => {
+      const dir = join(SCRATCH, "machine-port");
+      const file = testFile(
+        dir,
+        `test("greets", () => {
   const { actor } = make.create({ greet: () => "yo" });
   expect(actor.context.greeting).toBe("yo");
   actor.send({ type: "wake" });
   expect(actor.state.name).toBe("awake");
 });`,
-      { fixture: join(HERE, "../fixtures/machine-values.ts"), factory: "sleeper" },
-    );
-    expect(run(dir, {}).ok).toBe(true);
-    const recorded = JSON.parse(readFileSync(file, "utf8")) as { sleeper: { end: string }[] };
-    expect(recorded.sleeper.map((each) => each.end)).toEqual(["awake"]);
-  });
+        { fixture: join(HERE, "../fixtures/machine-values.ts"), factory: "sleeper" },
+      );
+      expect(run(dir, {}).ok).toBe(true);
+      const recorded = JSON.parse(readFileSync(file, "utf8")) as { sleeper: { end: string }[] };
+      expect(recorded.sleeper.map((each) => each.end)).toEqual(["awake"]);
+    },
+  );
 
-  test("a run that only passes with the port is dropped, naming the port", () => {
-    const dir = join(SCRATCH, "machine-gated");
-    testFile(
-      dir,
-      `test("opens", () => {
+  test.skipIf(!config.fullSweep)(
+    "a run that only passes with the port is dropped, naming the port",
+    () => {
+      const dir = join(SCRATCH, "machine-gated");
+      testFile(
+        dir,
+        `test("opens", () => {
   const { actor } = make.create({ open: true });
   actor.send({ type: "wake" });
   expect(actor.state.name).toBe("awake");
 });`,
-      { fixture: join(HERE, "../fixtures/machine-gated.ts"), factory: "gated" },
-    );
-    const result = run(dir, {});
-    expect(result.output).toContain("This test passed: open.");
-  });
+        { fixture: join(HERE, "../fixtures/machine-gated.ts"), factory: "gated" },
+      );
+      const result = run(dir, {});
+      expect(result.output).toContain("This test passed: open.");
+    },
+  );
 
-  test("the wrapped machine keeps its id", () => {
+  test.skipIf(!config.fullSweep)("the wrapped machine keeps its id", () => {
     expect(recordRuns(deadline).id).toBe("deadline");
   });
 
-  test("steps on the other machines the factory returns are recorded with their region", () => {
-    const dir = join(SCRATCH, "parts");
-    const file = testFile(
-      dir,
-      `test("pay", () => {
+  test.skipIf(!config.fullSweep)(
+    "steps on the other machines the factory returns are recorded with their region",
+    () => {
+      const dir = join(SCRATCH, "parts");
+      const file = testFile(
+        dir,
+        `test("pay", () => {
   const { actor, payment } = make.create();
   actor.send({ type: "PAY_CLICKED" });
   payment.send({ type: "CARD_CHARGED" });
 });`,
-      { fixture: join(HERE, "../fixtures/renamed-wire.ts"), factory: "renamedCheckout" },
-    );
-    const result = run(dir, {});
-    expect(result.ok).toBe(true);
-    const recorded = JSON.parse(readFileSync(file, "utf8")) as {
-      renamedCheckout: { steps: { event: string; actor?: { region: string } }[] }[];
-    };
-    const steps = recorded.renamedCheckout[0]?.steps.map((each) => [
-      each.event,
-      each.actor?.region,
-    ]);
-    expect(steps).toContainEqual(["START", "payment"]);
-    expect(steps).toContainEqual(["CARD_CHARGED", "payment"]);
-    expect(steps?.[0]).toEqual(["PAY_CLICKED", undefined]);
-  });
+        { fixture: join(HERE, "../fixtures/renamed-wire.ts"), factory: "renamedCheckout" },
+      );
+      const result = run(dir, {});
+      expect(result.ok).toBe(true);
+      const recorded = JSON.parse(readFileSync(file, "utf8")) as {
+        renamedCheckout: { steps: { event: string; actor?: { region: string } }[] }[];
+      };
+      const steps = recorded.renamedCheckout[0]?.steps.map((each) => [
+        each.event,
+        each.actor?.region,
+      ]);
+      expect(steps).toContainEqual(["START", "payment"]);
+      expect(steps).toContainEqual(["CARD_CHARGED", "payment"]);
+      expect(steps?.[0]).toEqual(["PAY_CLICKED", undefined]);
+    },
+  );
 });
 
 const REMEMBERED = join(HERE, "../fixtures/remembered-ask.ts");
@@ -380,28 +402,31 @@ test("closes", () => {
 }
 
 describe("recordRuns plays the page's walk with effects held", () => {
-  test("a walk that reads what an effect body wrote fails and is not recorded", () => {
-    const dir = join(SCRATCH, "held-effect-variable");
-    const file = testFile(dir, declinesAfterClose(), {
-      fixture: REMEMBERED,
-      factory: "rememberedAsk",
-    });
-    const result = run(dir, { GITHUB_ACTIONS: "" });
-    const line = result.output.split("\n").find((each) => each.includes("recordRuns: run"));
-    const text = readFileSync(file, "utf8");
-    expect({
-      ok: result.ok,
-      message: line?.slice(line.indexOf("recordRuns:")),
-      recordsOnlyCloses: text.includes('"closes"') && !text.includes('"declines"'),
-    }).toEqual({
-      ok: false,
-      message:
-        'recordRuns: run "declines" plays to sending on its board page, the test ended in declined. The page never runs an effect body: keep what a later step reads in context or a state payload, written by a handler, never in a variable an effect fills.',
-      recordsOnlyCloses: true,
-    });
-  });
+  test.skipIf(!config.fullSweep)(
+    "a walk that reads what an effect body wrote fails and is not recorded",
+    () => {
+      const dir = join(SCRATCH, "held-effect-variable");
+      const file = testFile(dir, declinesAfterClose(), {
+        fixture: REMEMBERED,
+        factory: "rememberedAsk",
+      });
+      const result = run(dir, { GITHUB_ACTIONS: "" });
+      const line = result.output.split("\n").find((each) => each.includes("recordRuns: run"));
+      const text = readFileSync(file, "utf8");
+      expect({
+        ok: result.ok,
+        message: line?.slice(line.indexOf("recordRuns:")),
+        recordsOnlyCloses: text.includes('"closes"') && !text.includes('"declines"'),
+      }).toEqual({
+        ok: false,
+        message:
+          'recordRuns: run "declines" plays to sending on its board page, the test ended in declined. The page never runs an effect body: keep what a later step reads in context or a state payload, written by a handler, never in a variable an effect fills.',
+        recordsOnlyCloses: true,
+      });
+    },
+  );
 
-  test("the same walk with the code in context is recorded", () => {
+  test.skipIf(!config.fullSweep)("the same walk with the code in context is recorded", () => {
     const dir = join(SCRATCH, "held-context");
     const file = testFile(dir, declinesAfterClose(), {
       fixture: REMEMBERED,
@@ -415,17 +440,23 @@ describe("recordRuns plays the page's walk with effects held", () => {
   const goes = `test("goes", () => { make.create().actor.send({ type: "go" }); });`;
   const UNSTEADY = join(HERE, "../fixtures/unsteady.ts");
 
-  test("a replay that ends elsewhere is the replay check's to report: the run is recorded", () => {
-    const dir = join(SCRATCH, "held-replay-ends-elsewhere");
-    const file = testFile(dir, goes, { fixture: UNSTEADY, factory: "unsteadyEnd" });
-    expect(run(dir, {}).ok).toBe(true);
-    expect(readFileSync(file, "utf8").includes('"goes"')).toBe(true);
-  });
+  test.skipIf(!config.fullSweep)(
+    "a replay that ends elsewhere is the replay check's to report: the run is recorded",
+    () => {
+      const dir = join(SCRATCH, "held-replay-ends-elsewhere");
+      const file = testFile(dir, goes, { fixture: UNSTEADY, factory: "unsteadyEnd" });
+      expect(run(dir, {}).ok).toBe(true);
+      expect(readFileSync(file, "utf8").includes('"goes"')).toBe(true);
+    },
+  );
 
-  test("a factory that throws on the page's build does not fail the test", () => {
-    const dir = join(SCRATCH, "held-factory-throws");
-    const file = testFile(dir, goes, { fixture: UNSTEADY, factory: "unsteadyBuild" });
-    expect(run(dir, {}).ok).toBe(true);
-    expect(readFileSync(file, "utf8").includes('"goes"')).toBe(true);
-  });
+  test.skipIf(!config.fullSweep)(
+    "a factory that throws on the page's build does not fail the test",
+    () => {
+      const dir = join(SCRATCH, "held-factory-throws");
+      const file = testFile(dir, goes, { fixture: UNSTEADY, factory: "unsteadyBuild" });
+      expect(run(dir, {}).ok).toBe(true);
+      expect(readFileSync(file, "utf8").includes('"goes"')).toBe(true);
+    },
+  );
 });
