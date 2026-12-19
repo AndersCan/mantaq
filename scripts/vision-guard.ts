@@ -24,6 +24,7 @@
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { exportedNames } from "./lib/export-names.ts";
 
 const CORE_SRC = join(import.meta.dirname, "..", "packages", "core", "src");
 const CLOCK_FILE = join(CORE_SRC, "real-clock.ts");
@@ -120,20 +121,7 @@ for (const file of files) {
 }
 
 const indexText = readFileSync(join(CORE_SRC, "index.ts"), "utf8");
-const exported = new Set(
-  [
-    ...indexText.matchAll(/\bexport\s+(?:type\s+)?\{([^}]*)\}/g),
-    ...indexText.matchAll(/\bexport\s+const\s+(\w+)/g),
-  ]
-    .flatMap((m) => (m[1] ? m[1].split(",") : [m[1]]))
-    .map((s) =>
-      s
-        .trim()
-        .split(/\s+as\s+/)[0]
-        .trim(),
-    )
-    .filter(Boolean),
-);
+const exported = exportedNames(indexText);
 for (const name of exported) {
   if (name.startsWith("Internal") && !ALLOWED_INTERNAL_EXPORTS.has(name)) {
     fail(`public export "${name}" leaks internals; nothing Internal* may be public`);
