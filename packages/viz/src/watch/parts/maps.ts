@@ -41,7 +41,7 @@ function isMapWithoutGet(value: unknown): boolean {
 
 /**
  * The actor maps a factory returned next to its actor: own enumerable
- * properties except `actor`, sorted by name. `old` names maps from a sugar
+ * properties except `actor`, sorted by name. `mapsWithoutGet` names maps from a sugar
  * version without `get`.
  */
 export function actorMapsOf(made: unknown): FoundMaps {
