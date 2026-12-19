@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { config } from "../config.ts";
 import { exampleCases, fixtureCases } from "./corpus.ts";
 import { expect, test } from "vite-plus/test";
 import { failureLines, sweep } from "./sweep.ts";
@@ -24,8 +25,18 @@ const FLOORS: Record<string, { stands: number; clicks: number }> = {
   order: { stands: 725, clicks: 1774 },
 };
 
+/** A pull request sweeps only these lighter cases; the nightly workflow sweeps them all. */
+const PULL_REQUEST_CASES = new Set([
+  "retry",
+  "timed",
+  "lockedDoor",
+  "sharedGo",
+  "photoQueue",
+  "uploadRegions",
+]);
+
 for (const sweepCase of [...exampleCases(), ...fixtureCases()]) {
-  test(
+  test.skipIf(!config.fullSweep && !PULL_REQUEST_CASES.has(sweepCase.name))(
     `every element of ${sweepCase.name} that looks clickable changes the view`,
     async () => {
       const report = await sweep(sweepCase);
