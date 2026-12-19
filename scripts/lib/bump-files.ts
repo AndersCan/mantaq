@@ -14,7 +14,7 @@ interface UnknownNameCheck {
 function extractBumps(source: string): Bump[] {
   const lines = source.split(/\r?\n/);
   if (lines[0] !== "---") return [];
-  const end = lines.indexOf("---", 1);
+  const end = lines.findIndex((line, index) => index > 0 && line.trimEnd() === "---");
   if (end === -1) return [];
   const bumps: Bump[] = [];
   for (const line of lines.slice(1, end)) {
