@@ -67,6 +67,21 @@ function dynamicImport(source: string) {
   return { type: "ImportExpression", source: { type: "Literal", value: source } };
 }
 
+interface DynamicTemplateImportOptions {
+  expressions?: object[];
+}
+
+function dynamicTemplateImport(cooked: string, options: DynamicTemplateImportOptions = {}) {
+  return {
+    type: "ImportExpression",
+    source: {
+      type: "TemplateLiteral",
+      quasis: [{ type: "TemplateElement", value: { cooked, raw: cooked } }],
+      expressions: options.expressions ?? [],
+    },
+  };
+}
+
 function run(options: RunOptions) {
   const reports: Report[] = [];
   const visitor: Visitor = rule.create({
@@ -221,6 +236,28 @@ void test("flags dynamic import of fs and os", () => {
     { node: nodes[1], messageId: "testIo" },
     { node: nodes[2], messageId: "testIo" },
   ]);
+});
+
+void test("flags dynamic import of fs, child_process and os written as plain templates", () => {
+  const nodes = [
+    dynamicTemplateImport("node:fs"),
+    dynamicTemplateImport("node:child_process"),
+    dynamicTemplateImport("os"),
+  ];
+  const reports = run({ filename: "packages/x/src/x.test.ts", nodes });
+  assert.deepEqual(reports, [
+    { node: nodes[0], messageId: "testIo" },
+    { node: nodes[1], messageId: "testIo" },
+    { node: nodes[2], messageId: "testIo" },
+  ]);
+});
+
+void test("does not flag a plain template import of a pure module or a template with expressions", () => {
+  const nodes = [
+    dynamicTemplateImport("node:path"),
+    dynamicTemplateImport("node:", { expressions: [{ type: "Identifier", name: "x" }] }),
+  ];
+  assert.deepEqual(run({ filename: "packages/x/src/x.test.ts", nodes }), []);
 });
 
 void test("does not flag dynamic import of a pure module", () => {
