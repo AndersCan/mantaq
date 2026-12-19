@@ -1,3 +1,4 @@
+import { config } from "../../config.ts";
 import { receiverMachine } from "../../fixtures/wired/receiver.ts";
 import { sender as senderMachine } from "../../fixtures/wired/sender.ts";
 import { inspectModule } from "../../inspect/inspect.ts";
@@ -64,7 +65,7 @@ describe("scanAppCode", () => {
     }
   });
 
-  test("a factory passed as a value counts as run", async () => {
+  test.skipIf(!config.fullSweep)("a factory passed as a value counts as run", async () => {
     const dir = scratch(join(DIR, "tsconfig.json"));
     try {
       writeFileSync(
@@ -107,18 +108,21 @@ describe("scanAppCode unheard outputs", () => {
     }
   }
 
-  test("a machine no app code runs gets a not-run entry and no unheard entry", async () => {
-    const scanned = await unheardWith();
-    expect(scanned.notRun.map((each) => each.id)).toEqual(["duo"]);
-    expect(scanned.unheard).toEqual([]);
-  });
+  test.skipIf(!config.fullSweep)(
+    "a machine no app code runs gets a not-run entry and no unheard entry",
+    async () => {
+      const scanned = await unheardWith();
+      expect(scanned.notRun.map((each) => each.id)).toEqual(["duo"]);
+      expect(scanned.unheard).toEqual([]);
+    },
+  );
 
-  test("a change listener hears no output", async () => {
+  test.skipIf(!config.fullSweep)("a change listener hears no output", async () => {
     const scanned = await unheardWith('actor.on("change", { fn: () => note() });\n');
     expect(scanned.unheard).toEqual([{ id: "duo", outputs: ["a", "b"] }]);
   });
 
-  test("outputs named in two listeners are both heard", async () => {
+  test.skipIf(!config.fullSweep)("outputs named in two listeners are both heard", async () => {
     const scanned = await unheardWith(
       'actor.on("output", { fn: (e) => { if (e.type === "a") note(); } });\n' +
         'actor.on("output", { fn: (e) => { if (e.type === "b") note(); } });\n',
@@ -126,33 +130,45 @@ describe("scanAppCode unheard outputs", () => {
     expect(scanned.unheard).toEqual([]);
   });
 
-  test("one listener naming one output leaves the other unheard", async () => {
-    const scanned = await unheardWith(
-      'actor.on("output", { fn: (e) => { if (e.type === "a") note(); } });\n',
-    );
-    expect(scanned.unheard).toEqual([{ id: "duo", outputs: ["b"] }]);
-  });
+  test.skipIf(!config.fullSweep)(
+    "one listener naming one output leaves the other unheard",
+    async () => {
+      const scanned = await unheardWith(
+        'actor.on("output", { fn: (e) => { if (e.type === "a") note(); } });\n',
+      );
+      expect(scanned.unheard).toEqual([{ id: "duo", outputs: ["b"] }]);
+    },
+  );
 
-  test("a comparison on a value that is not .type names no output", async () => {
-    const scanned = await unheardWith(
-      'actor.on("output", { fn: (e) => { const kind: string = e.type; if (kind === "a") note(); } });\n',
-    );
-    expect(scanned.unheard).toEqual([]);
-  });
+  test.skipIf(!config.fullSweep)(
+    "a comparison on a value that is not .type names no output",
+    async () => {
+      const scanned = await unheardWith(
+        'actor.on("output", { fn: (e) => { const kind: string = e.type; if (kind === "a") note(); } });\n',
+      );
+      expect(scanned.unheard).toEqual([]);
+    },
+  );
 
-  test("a listener that checks no output by name hears all of them", async () => {
-    const scanned = await unheardWith('actor.on("output", { fn: () => note() });\n');
-    expect(scanned.unheard).toEqual([]);
-  });
+  test.skipIf(!config.fullSweep)(
+    "a listener that checks no output by name hears all of them",
+    async () => {
+      const scanned = await unheardWith('actor.on("output", { fn: () => note() });\n');
+      expect(scanned.unheard).toEqual([]);
+    },
+  );
 
-  test("an early-return type guard hears only the output it lets through", async () => {
-    const scanned = await unheardWith(
-      'actor.on("output", { fn: (e) => { if (e.type !== "a") return; note(); } });\n',
-    );
-    expect(scanned.unheard).toEqual([{ id: "duo", outputs: ["b"] }]);
-  });
+  test.skipIf(!config.fullSweep)(
+    "an early-return type guard hears only the output it lets through",
+    async () => {
+      const scanned = await unheardWith(
+        'actor.on("output", { fn: (e) => { if (e.type !== "a") return; note(); } });\n',
+      );
+      expect(scanned.unheard).toEqual([{ id: "duo", outputs: ["b"] }]);
+    },
+  );
 
-  test.each([
+  test.skipIf(!config.fullSweep).each([
     ["a throw guard", 'if (e.type !== "a") throw new Error("no"); note();', ["b"]],
     ["a guard with an else", 'if (e.type !== "a") return; else note();', []],
     ["a guard with an empty block", 'if (e.type !== "a") {} note();', []],
@@ -178,7 +194,7 @@ describe("scanAppCode unheard outputs", () => {
     expect(scanned.unheard).toEqual(unheard.map((output) => ({ id: "duo", outputs: [output] })));
   });
 
-  test("a checked if with an else hears every output", async () => {
+  test.skipIf(!config.fullSweep)("a checked if with an else hears every output", async () => {
     const scanned = await unheardWith(
       'actor.on("output", { fn: (e) => { if (e.type === "a") note(); else note(); } });\n',
     );
@@ -203,7 +219,7 @@ describe("scanAppCode wires", () => {
   });
 
   const send = "receiverActor.send(take.create());";
-  test.each([
+  test.skipIf(!config.fullSweep).each([
     [
       "a guard before a send names the output",
       `if (e.type !== "handedOver") return;\n    ${send}`,
