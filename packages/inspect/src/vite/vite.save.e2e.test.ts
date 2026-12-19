@@ -25,7 +25,9 @@ describe("mantaqViz after a save", () => {
 
   function edit(file: string, options: Edit): string {
     const path = join(root, file);
-    writeFileSync(path, readFileSync(path, "utf8").replace(options.from, options.to));
+    const text = readFileSync(path, "utf8");
+    if (!text.includes(options.from)) throw new Error(`${file} does not contain ${options.from}`);
+    writeFileSync(path, text.replace(options.from, options.to));
     return path;
   }
 
