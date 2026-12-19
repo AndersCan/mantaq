@@ -67,7 +67,7 @@ export default defineConfig({
           description:
             "Mantaq is a type-safe state machine library for TypeScript, with a live diagram of every machine in a Vite dev server.",
           details: [
-            "Set up mantaq in a Vite project (Node.js 22.12 or later):",
+            "Set up mantaq in a Vite project (Node.js 22.18 or later):",
             "",
             "1. `npm install @mantaq/core @mantaq/inspect`",
             '2. In `vite.config.ts`: `import { mantaqViz } from "@mantaq/inspect/vite";` and `plugins: [mantaqViz({ machines: "src/**/*.machine.ts" })]`.',
