@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
@@ -51,17 +51,21 @@ void test("every workflow file parses and declares jobs", () => {
 });
 
 /**
- * The release check runs a bash function that decides whether a PR is a
- * version bump. The test runs that exact function against a real git history.
+ * The release check runs bash functions that decide whether a PR is a
+ * version bump. The test runs those exact functions against a real git history.
  */
-function versionChangedFn() {
+function gateFns(): string {
   const step = load("release.yml").jobs?.check?.steps?.find((s) =>
     s.name?.startsWith("bumpy check"),
   );
   assert.ok(step?.run, "bumpy check step not found in release.yml");
-  const match = step.run.match(/^version_changed\(\) \{\n[\s\S]*?^\}$/m);
-  assert.ok(match, "version_changed function not found in release.yml");
-  return match[0];
+  const fns: string[] = [];
+  for (const name of ["version_changed", "bump_files_consumed"]) {
+    const match = step.run.match(new RegExp(`^${name}\\(\\) \\{\\n[\\s\\S]*?^\\}$`, "m"));
+    assert.ok(match, `${name} function not found in release.yml`);
+    fns.push(match[0]);
+  }
+  return fns.join("\n");
 }
 
 interface CommitOptions {
@@ -77,26 +81,34 @@ function commitPackageJson(options: CommitOptions): string {
   const { dir, body, message } = options;
   writeFileSync(join(dir, "package.json"), body);
   const gitArgs = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"];
-  execFileSync("git", [...gitArgs, "add", "package.json"], { cwd: dir, stdio: "pipe" });
+  execFileSync("git", [...gitArgs, "add", "-A"], { cwd: dir, stdio: "pipe" });
   execFileSync("git", [...gitArgs, "commit", "-q", "-m", message], { cwd: dir, stdio: "pipe" });
   return execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8" }).trim();
 }
 
 interface ClassifyOptions {
   after: string;
+  /** Default true: the PR is `bumpy version` output, so it deletes its bump file. */
+  consumed?: boolean;
 }
 
 /**
- * Commits `before` then `options.after`, runs the release check function on
+ * Commits `before` then `options.after`, runs the release check functions on
  * that range, and returns "changed" or "unchanged".
  */
 function classify(before: string, options: ClassifyOptions): string {
+  const { after, consumed = true } = options;
   const dir = mkdtempSync(join(tmpdir(), "wf-test-"));
   try {
     execFileSync("git", ["init", "-q", dir]);
+    if (consumed) {
+      mkdirSync(join(dir, ".bumpy"));
+      writeFileSync(join(dir, ".bumpy", "feat.md"), '---\n"demo": minor\n---\n\nfeat\n');
+    }
     const base = commitPackageJson({ dir, body: before, message: "base" });
-    const head = commitPackageJson({ dir, body: options.after, message: "head" });
-    const script = `${versionChangedFn()}\nif version_changed "$1" "$2"; then echo changed; else echo unchanged; fi\n`;
+    if (consumed) rmSync(join(dir, ".bumpy"), { recursive: true, force: true });
+    const head = commitPackageJson({ dir, body: after, message: "head" });
+    const script = `${gateFns()}\nif version_changed "$1" "$2" && bump_files_consumed "$1" "$2"; then echo changed; else echo unchanged; fi\n`;
     return execFileSync("bash", ["-c", script, "bash", base, head], {
       cwd: dir,
       encoding: "utf8",
@@ -118,6 +130,10 @@ function pkg(options: PkgOptions = {}): string {
 
 void test("a root version bump counts as a version change", () => {
   assert.equal(classify(pkg(), { after: pkg({ version: "1.0.1" }) }), "changed");
+});
+
+void test("a hand-edited root version with no bump file does not pass the bump check", () => {
+  assert.equal(classify(pkg(), { after: pkg({ version: "1.0.1" }), consumed: false }), "unchanged");
 });
 
 void test("a dependency-only edit does not bypass the bump check", () => {
@@ -155,7 +171,7 @@ void test("a version bump merged to main after the PR branched does not count", 
     const head = commitPackageJson({ dir, body: pkg({ extra }), message: "dep" });
     git("checkout", "-q", "main");
     const base = commitPackageJson({ dir, body: pkg({ version: "1.0.1" }), message: "bump" });
-    const script = `${versionChangedFn()}\nif version_changed "$1" "$2"; then echo changed; else echo unchanged; fi\n`;
+    const script = `${gateFns()}\nif version_changed "$1" "$2"; then echo changed; else echo unchanged; fi\n`;
     const result = execFileSync("bash", ["-c", script, "bash", base, head], {
       cwd: dir,
       encoding: "utf8",
