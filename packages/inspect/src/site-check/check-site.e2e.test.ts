@@ -363,9 +363,13 @@ describe("mantaq-check-site", () => {
     120_000,
   );
 
-  test.skipIf(!config.fullSweep)("prints each problem with the command prefix and exits 1 on a broken site", () => {
-    const run = spawnSync("node", [cli, broken], { encoding: "utf8" });
-    expect(run.status).toBe(1);
-    expect(run.stderr).toContain("mantaq-check-site: /blank/: blank.ts () draws no diagram");
-  }, 120_000);
+  test.skipIf(!config.fullSweep)(
+    "prints each problem with the command prefix and exits 1 on a broken site",
+    () => {
+      const run = spawnSync("node", [cli, broken], { encoding: "utf8" });
+      expect(run.status).toBe(1);
+      expect(run.stderr).toContain("mantaq-check-site: /blank/: blank.ts () draws no diagram");
+    },
+    120_000,
+  );
 });
