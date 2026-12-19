@@ -190,8 +190,12 @@ export function trappedNodes(graph: ActorGraph): string[] {
     if (isAnyNode(id)) {
       // An onAny edge leaves every non-final state of its scope ("*" is the whole machine, "region.*" one region).
       const prefix = id.slice(0, id.length - ANY_NODE_NAME.length);
+      // Region names contain dots too ("a.b" is inside "a."), so a region's scope holds only states whose name has no further dot.
       for (const node of graph.nodes) {
-        if (node.id.startsWith(prefix)) markCanFinish(node.id);
+        if (!node.id.startsWith(prefix)) continue;
+        const rest = node.id.slice(prefix.length);
+        if (prefix !== "" && rest.includes(".")) continue;
+        markCanFinish(node.id);
       }
     }
   }
