@@ -23,7 +23,7 @@ const SIGHT = {
 };
 
 /** Tabs open at the same time. */
-const TABS = 6;
+const TABS = 12;
 
 /** Where the built pages are, and which one to count. */
 interface HostsOptions {
@@ -208,6 +208,20 @@ async function countOn(options: PageOptions): Promise<CountResult> {
   return { page: options.page, viewers, count };
 }
 
+/** The page's sight once it differs from `before`, or the sight at the end of SETTLE_MS: a click that shows at once returns at once. */
+async function sightAfterChange(options: {
+  tab: Tab;
+  before: string | undefined;
+}): Promise<InPageResult> {
+  const deadline = Date.now() + SETTLE_MS;
+  let after = await options.tab.evaluate(inPage, SIGHT);
+  while (after.sight === options.before && Date.now() < deadline) {
+    await options.tab.waitForTimeout(10);
+    after = await options.tab.evaluate(inPage, SIGHT);
+  }
+  return after;
+}
+
 /** Clicks the element at `index` on a fresh load of `page`: a problem when the page did not change, or when the click threw. */
 async function clickOn(options: ClickOptions): Promise<ClickResult> {
   const { tab, errors } = await openPage(options);
@@ -215,8 +229,7 @@ async function clickOn(options: ClickOptions): Promise<ClickResult> {
   const before = await tab.evaluate(inPage, SIGHT);
   const clicked = { action: "click", index: options.index, viewer: VIEWER };
   const { name } = await tab.evaluate(inPage, clicked);
-  await tab.waitForTimeout(SETTLE_MS);
-  const after = await tab.evaluate(inPage, SIGHT);
+  const after = await sightAfterChange({ tab, before: before.sight });
   await tab.close();
   const where = `/${options.page} ${name}`;
   if (name === undefined) {
