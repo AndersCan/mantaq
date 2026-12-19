@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.1
+
+<sub>2026-12-19</sub>
+
+- _(patch)_ Updated dependency `@mantaq/traversal` v0.5.1
+
 ## 2.2.0
 
 <sub>2026-12-16</sub>

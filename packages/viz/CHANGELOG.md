@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.46.1
+
+<sub>2026-12-19</sub>
+
+- _(patch)_ A duration that is a whole number of days now reads in days, such as "1 day" or "2 days", instead of in hours.
+
 ## 0.46.0
 
 <sub>2026-12-16</sub>
