@@ -78,7 +78,12 @@ interface ImportNode {
 
 interface ImportExpressionNode {
   type: string;
-  source: { type: string; value?: string };
+  source: {
+    type: string;
+    value?: string;
+    expressions?: unknown[];
+    quasis?: { value: { cooked?: string } }[];
+  };
 }
 
 interface TryNode {
@@ -239,12 +244,16 @@ export default {
           },
           ImportExpression(node: ImportExpressionNode) {
             const source = node.source;
-            const moduleName = source.value ?? "";
+            const isStaticTemplate =
+              source.type === "TemplateLiteral" && source.expressions?.length === 0;
+            const moduleName =
+              (isStaticTemplate ? source.quasis?.[0]?.value.cooked : source.value) ?? "";
             const isIoModule =
               PROCESS_MODULES.has(moduleName) ||
               FS_MODULES.has(moduleName) ||
               OS_MODULES.has(moduleName);
-            if (source.type === "Literal" && isIoModule) {
+            const isStaticSpecifier = source.type === "Literal" || isStaticTemplate;
+            if (isStaticSpecifier && isIoModule) {
               context.report({ node, messageId: "testIo" });
             }
           },
