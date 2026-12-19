@@ -1,5 +1,12 @@
 # Changelog
 
+
+## 0.5.1
+<sub>2026-12-19</sub>
+
+- *(patch)*
+  Trapped-state detection no longer treats a `region.*` onAny edge as reaching states of nested regions such as `region.sub.state`, so a stuck state there is reported as trapped.
+
 ## 0.5.0
 
 <sub>2026-12-16</sub>
