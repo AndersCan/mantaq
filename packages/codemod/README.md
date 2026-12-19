@@ -8,8 +8,7 @@ node packages/codemod/src/cli.ts packages/*/tsconfig.json [--dry-run]
 vp fmt && vp check
 ```
 
-Node 22.18 or later runs `cli.ts` as is. On Node 22.12 to 22.17, add
-`--experimental-strip-types` after `node`.
+Node 22.18 or later runs `cli.ts` as is.
 
 `vp check` is the oracle. Anything the codemod cannot resolve is left as a
 compile error on purpose, never guessed.
