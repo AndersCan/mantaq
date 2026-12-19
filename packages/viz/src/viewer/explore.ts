@@ -48,6 +48,7 @@ export interface ExploreContext {
 /** A duration in the largest unit it fills exactly, else in milliseconds. */
 export function durationText(ms: number): string {
   const units: Array<[label: string, size: number]> = [
+    ["day", 86400000],
     ["h", 3600000],
     ["min", 60000],
     ["s", 1000],
@@ -55,7 +56,8 @@ export function durationText(ms: number): string {
   for (const [label, size] of units) {
     if (ms >= size && ms % size === 0) {
       const count = ms / size;
-      return `${count} ${label}`;
+      const plural = label === "day" && count !== 1 ? "s" : "";
+      return `${count} ${label}${plural}`;
     }
   }
   return `${ms} ms`;
