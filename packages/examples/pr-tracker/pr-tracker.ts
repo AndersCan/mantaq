@@ -52,11 +52,14 @@ function pullRequest(clock: Clock) {
         .on(requestChanges, {
           to: [changesRequested],
           handler: () => ({ state: changesRequested }),
-        });
-      m.state(changesRequested).on(push, {
-        to: [inReview],
-        handler: () => ({ state: inReview }),
-      });
+        })
+        .on(merge, { to: [merged], handler: () => ({ state: merged }) });
+      m.state(changesRequested)
+        .on(push, {
+          to: [inReview],
+          handler: () => ({ state: inReview }),
+        })
+        .on(merge, { to: [merged], handler: () => ({ state: merged }) });
       m.state(approved)
         .on(merge, { to: [merged], handler: () => ({ state: merged }) })
         .on(push, { to: [inReview], handler: () => ({ state: inReview }) });

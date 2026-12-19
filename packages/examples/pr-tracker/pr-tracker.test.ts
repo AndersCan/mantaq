@@ -51,4 +51,25 @@ describe("PR tracker", () => {
       context: { open: 1, merged: 1 },
     });
   });
+
+  test("a merge leaves the map and counts as merged from every open state", () => {
+    const made = prTracker.create({ clock: VirtualClock() });
+    made.actor.send(prOpened.create({ id: "#1" }));
+    made.actor.send(prMerged.create({ id: "#1" }));
+    expect({
+      keys: made.prs.keys(),
+      context: made.actor.snapshot().context,
+    }).toEqual({ keys: [], context: { open: 0, merged: 1 } });
+  });
+
+  test("a merge after changes were requested leaves the map and counts as merged", () => {
+    const made = prTracker.create({ clock: VirtualClock() });
+    made.actor.send(prOpened.create({ id: "#1" }));
+    made.actor.send(prChangesRequested.create({ id: "#1" }));
+    made.actor.send(prMerged.create({ id: "#1" }));
+    expect({
+      keys: made.prs.keys(),
+      context: made.actor.snapshot().context,
+    }).toEqual({ keys: [], context: { open: 0, merged: 1 } });
+  });
 });
