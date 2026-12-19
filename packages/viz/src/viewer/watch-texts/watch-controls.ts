@@ -1,7 +1,7 @@
 export interface WatchControlsOptions {
   /** How many steps the reader is after: the length of the step list shown. */
   stepsShown: number;
-  /** How many steps the page kept when the tab was drawn (`VizDriver.watched().length`); at least `at`. */
+  /** How many steps the page kept when the tab was drawn (`VizDriver.watched().length`); at least `stepsShown`. */
   stepsKept: number;
   /** Shows the first `length` kept steps; a `length` past the last shows them all (mount/walk.ts `rewindView`). */
   rewind: (length: number) => void;
@@ -28,8 +28,9 @@ function controlButton(doc: Document, options: ControlButtonOptions): HTMLButton
 
 /**
  * The Step tab's controls in a watch (ADR 0007). Back and Now move the reader, never the app, so there is no
- * Reset. Back is disabled at step 0; Now is disabled once `at` reaches `newest`. The behind note appears only
- * while `at` is below `newest`. Callers get the controls div first, then the note when there is one.
+ * Reset. Back is disabled at step 0; Now is disabled once `stepsShown` reaches `stepsKept`. The behind note
+ * appears only while `stepsShown` is below `stepsKept`. Callers get the controls div first, then the note when
+ * there is one.
  */
 export function watchControls(doc: Document, options: WatchControlsOptions): HTMLElement[] {
   const controls = doc.createElement("div");
