@@ -27,4 +27,19 @@ describe("chain-api on a link that nests another builder call", () => {
 `;
     expect(withoutNotes(run(text, [chainApi]))).toBe(text);
   });
+
+  test("migrates a statement whose note is left above it by an earlier run, once the nested call is gone", () => {
+    const nested = machine(
+      `    m.on(idle, { event: go, to: [busy], handler: () => { m.effect(done); return { state: busy }; } });`,
+    );
+    const afterFirstRun = run(nested, [chainApi]);
+    const edited = afterFirstRun.replace("m.effect(done); ", "");
+    const control = run(
+      machine(
+        `    m.on(idle, { event: go, to: [busy], handler: () => { return { state: busy }; } });`,
+      ),
+      [chainApi],
+    );
+    expect(run(edited, [chainApi])).toBe(control);
+  });
 });
