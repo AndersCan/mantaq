@@ -64,16 +64,32 @@ jobs:
             done < <(git diff --name-only "$old" ${new:+"$new"} -- '*package.json' 2>/dev/null)
             return 1
           }
+          # `bumpy version` deletes the .bumpy/*.md files it consumes. A version
+          # edit by hand leaves them alone, so it must not pass as a bump PR.
+          # Args are the same as version_changed.
+          bump_files_consumed() {
+            local base="$1" head="${2:-}" old new
+            if [ -n "$head" ]; then
+              old=$(git merge-base "$base" "$head" 2>/dev/null) || true
+              new="$head"
+            else
+              old="$base"
+              new=""
+            fi
+            [ -n "$old" ] || return 1
+            git diff --name-only --diff-filter=D "$old" ${new:+"$new"} -- '.bumpy/*.md' 2>/dev/null \
+              | grep -vx '.bumpy/README.md' | grep -q .
+          }
           base="${{ github.event.pull_request.base.sha }}"
           head="${{ github.event.pull_request.head.sha }}"
-          if [ -n "$base" ] && [ -n "$head" ] && version_changed "$base" "$head"; then
+          if [ -n "$base" ] && [ -n "$head" ] && version_changed "$base" "$head" && bump_files_consumed "$base" "$head"; then
             echo "Version bump detected (package.json version changed), ignoring bumpy check failure"
             # Re-run with --no-fail to still post the PR comment as warning
             vp exec bumpy ci check --comment --no-fail || true
             exit 0
           fi
           # Fallback: also check working tree diff for local runs
-          if version_changed HEAD || version_changed origin/main HEAD; then
+          if { version_changed HEAD && bump_files_consumed HEAD; } || { version_changed origin/main HEAD && bump_files_consumed origin/main HEAD; }; then
             echo "Version bump detected, ignoring bumpy check failure"
             vp exec bumpy ci check --comment --no-fail || true
             exit 0
