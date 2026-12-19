@@ -3,7 +3,7 @@ export interface BenchSide {
   alloc: Record<string, number>;
 }
 
-export interface BenchLimits {
+interface BenchLimits {
   maxSlowdown: number;
   maxAllocGrowth: number;
   allocSlackBytes: number;
