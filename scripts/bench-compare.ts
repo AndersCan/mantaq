@@ -8,6 +8,7 @@
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { type BenchSide, compareBench } from "./lib/bench-compare.ts";
 
 const MAX_SLOWDOWN = Number(process.env.MANTAQ_BENCH_DELTA ?? 0.25);
 const MAX_ALLOC_GROWTH = Number(process.env.MANTAQ_BENCH_ALLOC_GROWTH ?? 0.5);
@@ -21,7 +22,7 @@ interface VitestResult {
   latency: { mean: number };
 }
 
-function readSide(side: string): { timing: Record<string, number>; alloc: Record<string, number> } {
+function readSide(side: string): BenchSide {
   const timing: Record<string, number> = {};
   const alloc: Record<string, number> = {};
   for (const round of readdirSync(join(dir, side))) {
@@ -42,33 +43,25 @@ function readSide(side: string): { timing: Record<string, number>; alloc: Record
   return { timing, alloc };
 }
 
-const base = readSide("base");
-const pr = readSide("pr");
-const failures = [];
+function main(): void {
+  const comparison = compareBench(readSide("base"), {
+    pr: readSide("pr"),
+    limits: {
+      maxSlowdown: MAX_SLOWDOWN,
+      maxAllocGrowth: MAX_ALLOC_GROWTH,
+      allocSlackBytes: ALLOC_SLACK_BYTES,
+    },
+    baseRef,
+  });
+  for (const line of comparison.lines) console.log(line);
+  const failures = comparison.failures;
 
-for (const [name, baseMs] of Object.entries(base.timing)) {
-  const ratio = pr.timing[name] / baseMs - 1;
-  const line = `${name.padEnd(22)} ${(baseMs * 1e6).toFixed(0).padStart(6)}ns -> ${(pr.timing[name] * 1e6).toFixed(0).padStart(6)}ns  ${(ratio * 100).toFixed(1).padStart(6)}%`;
-  console.log(line);
-  if (ratio > MAX_SLOWDOWN)
-    failures.push(
-      `${name} is ${(ratio * 100).toFixed(1)}% slower than ${baseRef} (limit ${MAX_SLOWDOWN * 100}%)`,
-    );
-}
-for (const [name, baseBytes] of Object.entries(base.alloc)) {
-  const ratio = pr.alloc[name] / baseBytes - 1;
-  console.log(
-    `${name.padEnd(22)} ${String(baseBytes).padStart(6)}B  -> ${String(pr.alloc[name]).padStart(6)}B   ${(ratio * 100).toFixed(1).padStart(6)}%`,
-  );
-  const growth = pr.alloc[name] - baseBytes;
-  if (ratio > MAX_ALLOC_GROWTH && growth > ALLOC_SLACK_BYTES)
-    failures.push(
-      `${name} allocates ${(ratio * 100).toFixed(1)}% more than ${baseRef} (limit ${MAX_ALLOC_GROWTH * 100}%)`,
-    );
+  if (failures.length > 0) {
+    const details = failures.join("\n  ");
+    console.error(`\nperf regression vs ${baseRef}:\n  ${details}`);
+    process.exit(1);
+  }
+  console.log(`\nno perf regression vs ${baseRef}`);
 }
 
-if (failures.length > 0) {
-  console.error(`\nperf regression vs ${baseRef}:\n  ${failures.join("\n  ")}`);
-  process.exit(1);
-}
-console.log(`\nno perf regression vs ${baseRef}`);
+main();
