@@ -1,0 +1,18 @@
+import { snippetName } from "./snippet-name.ts";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+void test("paths that differ only in punctuation get different names", () => {
+  const names = ["zz-a-b.mdx", "zz-a.b.mdx", "zz_a-b.mdx", "zz/a-b.mdx", "zz-a_b.mdx"].map(
+    snippetName,
+  );
+  assert.equal(new Set(names).size, names.length);
+});
+
+void test("a name never contains a double underscore, so suffixes cannot collide", () => {
+  assert.equal(snippetName("a__b/c__L1").includes("__"), false);
+});
+
+void test("letters and digits pass through unchanged", () => {
+  assert.equal(snippetName("Docs2a"), "Docs2a");
+});
