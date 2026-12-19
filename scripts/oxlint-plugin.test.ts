@@ -213,6 +213,21 @@ void test("flags dynamic import of child_process", () => {
   ]);
 });
 
+void test("flags dynamic import of fs and os", () => {
+  const nodes = [dynamicImport("node:fs"), dynamicImport("node:fs/promises"), dynamicImport("os")];
+  const reports = run({ filename: "packages/x/src/x.test.ts", nodes });
+  assert.deepEqual(reports, [
+    { node: nodes[0], messageId: "testIo" },
+    { node: nodes[1], messageId: "testIo" },
+    { node: nodes[2], messageId: "testIo" },
+  ]);
+});
+
+void test("does not flag dynamic import of a pure module", () => {
+  const nodes = [dynamicImport("node:path")];
+  assert.deepEqual(run({ filename: "packages/x/src/x.test.ts", nodes }), []);
+});
+
 void test("flags rmSync from node:fs on the specifier", () => {
   const bad = specifier("rmSync");
   const reports = run({

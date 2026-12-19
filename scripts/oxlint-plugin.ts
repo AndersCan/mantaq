@@ -239,7 +239,12 @@ export default {
           },
           ImportExpression(node: ImportExpressionNode) {
             const source = node.source;
-            if (source.type === "Literal" && PROCESS_MODULES.has(source.value ?? "")) {
+            const moduleName = source.value ?? "";
+            const isIoModule =
+              PROCESS_MODULES.has(moduleName) ||
+              FS_MODULES.has(moduleName) ||
+              OS_MODULES.has(moduleName);
+            if (source.type === "Literal" && isIoModule) {
               context.report({ node, messageId: "testIo" });
             }
           },
