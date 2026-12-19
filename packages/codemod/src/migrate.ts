@@ -15,6 +15,14 @@ export interface MigrateInput {
   transforms?: readonly Transform[];
 }
 
+/**
+ * Disk files parsed so far, shared by every program in this process. A parsed
+ * lib or dependency file never changes, so programs can reuse it, the way a
+ * language service's document registry does. Without this, each program
+ * re-parses the whole lib set and `@mantaq/core` types.
+ */
+const diskSourceFiles = new Map<string, ts.SourceFile>();
+
 function overlayHost(
   files: ReadonlyMap<string, string>,
   options: ts.CompilerOptions,
@@ -26,8 +34,12 @@ function overlayHost(
     readFile: (path) => files.get(path) ?? disk.readFile(path),
     getSourceFile: (path, language, onError) => {
       const text = files.get(path);
-      if (text === undefined) return disk.getSourceFile(path, language, onError);
-      return ts.createSourceFile(path, text, language, true);
+      if (text !== undefined) return ts.createSourceFile(path, text, language, true);
+      const cached = diskSourceFiles.get(path);
+      if (cached?.languageVersion === language) return cached;
+      const file = disk.getSourceFile(path, language, onError);
+      if (file) diskSourceFiles.set(path, file);
+      return file;
     },
   };
 }

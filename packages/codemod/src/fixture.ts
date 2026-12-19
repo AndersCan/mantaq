@@ -11,6 +11,10 @@ const OPTIONS: ts.CompilerOptions = {
   noEmit: true,
   allowImportingTsExtensions: true,
   skipLibCheck: true,
+  /** The machine code needs only the ES library: DOM and the @types auto-load add
+   * lib files that every program would merge. */
+  lib: ["lib.esnext.d.ts"],
+  types: [],
 };
 
 /** Virtual file next to this package, so `@mantaq/core` resolves from its node_modules. */
