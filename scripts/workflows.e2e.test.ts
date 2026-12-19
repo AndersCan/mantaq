@@ -61,7 +61,8 @@ function gateFns(): string {
   assert.ok(step?.run, "bumpy check step not found in release.yml");
   const fns: string[] = [];
   for (const name of ["version_changed", "bump_files_consumed"]) {
-    const match = step.run.match(new RegExp(`^${name}\\(\\) \\{\\n[\\s\\S]*?^\\}$`, "m"));
+    const pattern = new RegExp(`^${name}\\(\\) \\{\\n[\\s\\S]*?^\\}$`, "m");
+    const match = pattern.exec(step.run);
     assert.ok(match, `${name} function not found in release.yml`);
     fns.push(match[0]);
   }
