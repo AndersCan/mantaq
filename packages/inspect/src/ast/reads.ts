@@ -159,6 +159,8 @@ function recordAccess(node: ts.Expression, context: { scope: HandlerScope; reads
   const destructured =
     ts.isVariableDeclaration(target.parent) && !ts.isIdentifier(target.parent.name);
   if (destructured) return;
+  // `const { payload } = event` names the payload and reads none of it yet.
+  if (ts.isBindingElement(target.parent) && source.path === "") return;
   const path = source.path || "*";
   if (source.source === "payload") context.reads.payloadReads.add(path);
   else if (isAssignmentTarget(node)) context.reads.contextWrites.add(path);
