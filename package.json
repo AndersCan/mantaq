@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "scripts:test": "node --import ./scripts/test-home.import.ts --test scripts/lib/test-home.test.ts scripts/oxlint-plugin.test.ts",
+    "scripts:test": "node --import ./scripts/test-home.import.ts --test scripts/lib/test-home.test.ts scripts/lib/snippet-name.test.ts scripts/oxlint-plugin.test.ts",
     "ready": "vp run ready:core && vp run ready:inspect && vp run ready:docs",
     "ready:core": "vp check && vp run guard && vp run bump:check && vp run workflows:check && vp run peer:check && vp run knip && vp run docs:check && vp run scripts:test && vp run --filter '!@mantaq/inspect' test && vp run -r build && node scripts/ai-label-check.ts",
     "ready:inspect": "vp run -F @mantaq/inspect test",
