@@ -14,6 +14,16 @@ export interface AnalysisSource {
   tsconfig?: string;
 }
 
+/** The `Actor({...})` call a registration is written in. */
+export interface ActorSource {
+  /** Where the call starts in its file: tells two actors of one file apart. */
+  at: number;
+  /** Names of its `states`; null when one is not a literal. */
+  states: ReadonlyArray<string> | null;
+  /** Id of the `machine("id", ...)` call around it; null when there is none. */
+  machine: string | null;
+}
+
 /** One `m.state(s).on(event, { handler })` or `m.any().on(event, { handler })` link. */
 export interface Registration {
   kind: "on" | "onAny";
@@ -35,6 +45,8 @@ export interface Registration {
   at: ts.MemberName;
   /** JSDoc above this link, or above its statement when it is the first link. null = none. */
   doc: string | null;
+  /** null when the link is not written inside an `Actor({...})` call (a setup function of its own). */
+  actor: ActorSource | null;
 }
 
 /** What one source file contributes: its handler registrations and descriptions. */
@@ -190,12 +202,22 @@ function linkMethod(node: ts.Node): "on" | "effect" | undefined {
   return text === "on" || text === "effect" ? text : undefined;
 }
 
-/** The first expression under a chain of links that is not itself a link. */
-function chainRoot(call: ts.CallExpression): ts.Expression {
+/** The initializer of the `const` an identifier names; undefined for anything else. */
+function constValue(checker: ts.TypeChecker, node: ts.Expression): ts.Expression | undefined {
+  if (!ts.isIdentifier(node)) return undefined;
+  const declaration = checker.getSymbolAtLocation(node)?.valueDeclaration;
+  if (declaration === undefined || !ts.isVariableDeclaration(declaration)) return undefined;
+  const isConst = (ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const) !== 0;
+  return isConst ? declaration.initializer : undefined;
+}
+
+/** The first expression under a chain of links that is not itself a link; a chain kept in a `const` is followed. */
+function chainRoot(checker: ts.TypeChecker, call: ts.CallExpression): ts.Expression {
   let node: ts.Expression = call;
   while (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
     if (linkMethod(node) === undefined) break;
-    node = node.expression.expression;
+    const under: ts.Expression = node.expression.expression;
+    node = constValue(checker, under) ?? under;
   }
   return node;
 }
@@ -207,7 +229,7 @@ function rootOf(
 ):
   | { kind: "on" | "onAny"; state: string | undefined; stateArg: ts.Expression | undefined }
   | undefined {
-  const root = chainRoot(call);
+  const root = chainRoot(checker, call);
   if (!ts.isCallExpression(root) || !ts.isPropertyAccessExpression(root.expression)) {
     return undefined;
   }
@@ -450,15 +472,46 @@ function literalValues(options: LiteralValuesOptions): string[] | undefined {
   return values;
 }
 
+/** The names of the `states` list of an actor's options; null when one is not a literal. */
+function stateNamesOf(checker: ts.TypeChecker, options: ts.Expression): string[] | null {
+  const states = ts.isObjectLiteralExpression(options) ? property(options, "states") : undefined;
+  if (states === undefined) return null;
+  const list = checker.getTypeAtLocation(states);
+  const element = checker.getIndexTypeOfType(list, ts.IndexKind.Number);
+  const members = element?.isUnion() ? element.types : [element];
+  const names: string[] = [];
+  for (const member of members) {
+    const symbol = member?.getProperty("name");
+    const name = symbol && checker.getTypeOfSymbolAtLocation(symbol, states);
+    if (name === undefined || !name.isStringLiteral()) return null;
+    names.push(name.value);
+  }
+  return names;
+}
+
+/** The nearest `Actor({...})` call around a link, and the `machine("id", ...)` around that. */
+function actorAround(checker: ts.TypeChecker, link: ts.Node): ActorSource | null {
+  let found: Omit<ActorSource, "machine"> | undefined;
+  for (let node = link.parent; !ts.isSourceFile(node); node = node.parent) {
+    if (!ts.isCallExpression(node) || !ts.isIdentifier(node.expression)) continue;
+    const [first] = node.arguments;
+    if (first === undefined) continue;
+    if (found === undefined && isCoreActor(checker.getTypeAtLocation(node))) {
+      found = { at: node.getStart(), states: stateNamesOf(checker, first) };
+    } else if (found !== undefined && node.expression.text === "machine") {
+      return { ...found, machine: ts.isStringLiteralLike(first) ? first.text : null };
+    }
+  }
+  return found === undefined ? null : { ...found, machine: null };
+}
+
 /** One registration per state name a loop over states can give; one with a null state when a name is not a literal. */
 function toRegistrations(checker: ts.TypeChecker, call: ts.CallExpression): Registration[] {
   if (linkMethod(call) !== "on") return [];
   const root = rootOf(checker, call);
   const [eventRef, options] = call.arguments;
   if (root === undefined || eventRef === undefined || options === undefined) return [];
-  if (!ts.isObjectLiteralExpression(options) || !ts.isPropertyAccessExpression(call.expression)) {
-    return [];
-  }
+  if (!ts.isPropertyAccessExpression(call.expression)) return [];
   const { name: at } = call.expression;
   const base = {
     kind: root.kind,
@@ -466,10 +519,11 @@ function toRegistrations(checker: ts.TypeChecker, call: ts.CallExpression): Regi
     eventPattern: templatePattern(checker, eventRef),
     eventDoc: eventDocOf(checker, eventRef),
     eventRef,
-    handler: property(options, "handler"),
+    handler: ts.isObjectLiteralExpression(options) ? property(options, "handler") : undefined,
     call,
     at,
     doc: callDoc(call),
+    actor: actorAround(checker, call),
   };
   const names =
     root.stateArg === undefined
