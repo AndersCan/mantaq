@@ -4,6 +4,7 @@ import { VirtualClock } from "@mantaq/core";
 import { annotateMachine } from "./annotate.ts";
 import { EXAMPLE_ROOT } from "../../inspect/examples.ts";
 import { toVizMachine } from "../../structure/structure.ts";
+import type { VizInput } from "../../structure/structure.ts";
 import {
   fan,
   lamp,
@@ -23,21 +24,26 @@ const SALES_LINE = 82;
 const LAMP_LINE = 107;
 const FAN_LINE = 124;
 
-function annotated(id: string, actor: Parameters<typeof toVizMachine>[0]["actor"]) {
-  return annotateMachine(toVizMachine({ id, actor }), { file: FILE, root: EXAMPLE_ROOT });
+function annotated(input: VizInput) {
+  return annotateMachine(toVizMachine(input), { file: FILE, root: EXAMPLE_ROOT });
 }
 
-function arrow(machine: ReturnType<typeof annotated>, from: string, event: string) {
-  const found = machine.edges.find((edge) => edge.from === from && edge.event === event);
-  if (found === undefined) throw new Error(`no arrow ${from} ${event}`);
-  return found;
+interface ArrowOptions {
+  from: string;
+  event: string;
+}
+
+function explanationOf(machine: ReturnType<typeof annotated>, options: ArrowOptions) {
+  const { from, event } = options;
+  return machine.edges.find((edge) => edge.from === from && edge.event === event)?.explanation;
 }
 
 describe("a state name that two actors of one file both handle", () => {
   test("a region's arrow shows the region's handler and the root's arrow the root's", () => {
-    const machine = annotated("withRegion", withRegion);
-    expect(arrow(machine, "idle", "go").explanation?.location?.line).toBe(ROOT_LINE);
-    expect(arrow(machine, "child.idle", "go").explanation?.location?.line).toBe(REGION_LINE);
+    const machine = annotated({ id: "withRegion", actor: withRegion });
+    const root = explanationOf(machine, { from: "idle", event: "go" });
+    const region = explanationOf(machine, { from: "child.idle", event: "go" });
+    expect([root?.location?.line, region?.location?.line]).toEqual([ROOT_LINE, REGION_LINE]);
   });
 
   test("two machines with the same states each show the handler written in their own machine", () => {
@@ -46,8 +52,8 @@ describe("a state name that two actors of one file both handle", () => {
       [lamp, LAMP_LINE],
       [fan, FAN_LINE],
     ] as const) {
-      const machine = annotated(made.id, made.create({ clock }).actor);
-      expect(arrow(machine, "idle", "toggle").explanation?.location?.line).toBe(line);
+      const machine = annotated({ id: made.id, actor: made.create({ clock }).actor });
+      expect(explanationOf(machine, { from: "idle", event: "toggle" })?.location?.line).toBe(line);
     }
   });
 
@@ -56,7 +62,9 @@ describe("a state name that two actors of one file both handle", () => {
       ["twinA", twinA],
       ["twinB", twinB],
     ] as const) {
-      expect(arrow(annotated(id, actor), "idle", "reset").explanation).toMatchObject({
+      expect(
+        explanationOf(annotated({ id: id, actor }), { from: "idle", event: "reset" }),
+      ).toMatchObject({
         status: "not_analyzed",
         reason: `handlers for (idle, reset) found in more than one actor of packages/inspect/src/fixtures/same-state-name.ts`,
       });
@@ -66,22 +74,26 @@ describe("a state name that two actors of one file both handle", () => {
 
 describe("a state name with a dot", () => {
   test("the handler of the dotted state is found", () => {
-    const machine = annotated("shop", shop);
-    expect(arrow(machine, "cart.open", "pay").explanation?.location?.line).toBe(SHOP_LINE);
+    const machine = annotated({ id: "shop", actor: shop });
+    expect(explanationOf(machine, { from: "cart.open", event: "pay" })?.location?.line).toBe(
+      SHOP_LINE,
+    );
   });
 });
 
 describe("a chain started from a const", () => {
   test("the handler linked through the const is found", () => {
-    const machine = annotated("sales", sales);
-    expect(arrow(machine, "idle", "quote").explanation?.location?.line).toBe(SALES_LINE);
+    const machine = annotated({ id: "sales", actor: sales });
+    expect(explanationOf(machine, { from: "idle", event: "quote" })?.location?.line).toBe(
+      SALES_LINE,
+    );
   });
 });
 
 describe("a link whose options are a variable", () => {
   test("the arrow is explained as not a plain handler, not as missing", () => {
-    const machine = annotated("opaque", opaque);
-    expect(arrow(machine, "idle", "hold").explanation).toMatchObject({
+    const machine = annotated({ id: "opaque", actor: opaque });
+    expect(explanationOf(machine, { from: "idle", event: "hold" })).toMatchObject({
       status: "not_analyzed",
       reason: "handler is not a plain property",
     });

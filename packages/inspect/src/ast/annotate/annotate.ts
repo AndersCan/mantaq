@@ -10,11 +10,11 @@ import type {
   VizState,
 } from "@mantaq/viz";
 import type {
-  ActorSource,
   AnalysisSource,
   FileRead,
   LoadedSource,
   LoadSourceOptions,
+  Registration,
 } from "../program.ts";
 import { payloadFields, payloadSamples } from "../payloads.ts";
 import { machineExports } from "../discover.ts";
@@ -39,7 +39,7 @@ export interface HandlerSite {
   /** Leading JSDoc of the registration. null = undocumented. */
   doc: string | null;
   /** The actor whose `setup` holds the registration; unset or null when that is not known. */
-  actor?: ActorSource | null;
+  actor?: Registration["actor"];
 }
 
 /** Handlers and descriptions of one source file. */
@@ -206,8 +206,12 @@ function eventDocFrom(options: { other: FileDocs; id: string }): string | null {
   );
 }
 
-function severalActors(edge: VizEdge, file: string): string {
-  return `handlers for (${localState(edge.from)}, ${edge.event}) found in more than one actor of ${file}`;
+interface MachineSource {
+  file: string;
+}
+
+function severalActors({ from, event }: VizEdge, options: MachineSource): string {
+  return `handlers for (${localState(from)}, ${event}) found in more than one actor of ${options.file}`;
 }
 
 /**
@@ -229,7 +233,7 @@ function elsewhereSite(
   const [first, second] = closest;
   if (first && second === undefined) {
     const { site, supplier } = first;
-    return site === "ambiguous" ? severalActors(edge, first.file) : { site, supplier };
+    return site === "ambiguous" ? severalActors(edge, first) : { site, supplier };
   }
   const state = localState(edge.from);
   return first
@@ -266,8 +270,7 @@ function explain(
   if (own !== undefined && own !== "ambiguous") {
     return { explanation: own.explanation, doc: own.doc, supplier: null };
   }
-  const other =
-    own === "ambiguous" ? severalActors(edge, context.file) : elsewhereSite(arrow, context);
+  const other = own === "ambiguous" ? severalActors(edge, context) : elsewhereSite(arrow, context);
   if (typeof other === "string") {
     const reason = unresolvedReason(edge, context.docs.sites) ?? other;
     return {

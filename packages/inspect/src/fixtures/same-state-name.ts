@@ -5,7 +5,7 @@ const a = state("a")();
 const done = state("done")();
 const cartOpen = state("cart.open")();
 const paid = state("paid")();
-const go = event("go")();
+const start = event("go")();
 const reset = event("reset")();
 const pay = event("pay")();
 const quote = event("quote")();
@@ -13,11 +13,11 @@ const hold = event("hold")();
 const toggle = event("toggle")();
 
 const child = Actor({
-  inputs: [go],
+  inputs: [start],
   states: [idle, done],
   initial: idle,
   setup: (m) => {
-    m.state(idle).on(go, {
+    m.state(idle).on(start, {
       to: [done],
       handler: () => ({ state: done }),
     });
@@ -25,12 +25,12 @@ const child = Actor({
 });
 
 export const withRegion = Actor({
-  inputs: [go],
+  inputs: [start],
   states: [idle, a],
   initial: idle,
   regions: { child },
   setup: (m) => {
-    m.state(idle).on(go, {
+    m.state(idle).on(start, {
       to: [a],
       handler: () => ({ state: a }),
     });
