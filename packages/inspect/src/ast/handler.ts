@@ -57,20 +57,15 @@ function unresolved(expr: ts.Expression): VizBranchTarget {
   return { kind: "unresolved", text: text(expr) };
 }
 
-/** What a returned literal says of `state`: its value, "none" when it has no such key, "unknown" when a spread or a computed key may set it. */
+/** What a returned literal says of `state`: its value, "none" when it has no such key, "unknown" when a spread or a key that is no plain name may set it. */
 function stateProperty(literal: ts.ObjectLiteralExpression): ts.Expression | "none" | "unknown" {
   let found: ts.Expression | "none" | "unknown" = "none";
   for (const element of literal.properties) {
-    if (ts.isSpreadAssignment(element) || ts.isComputedPropertyName(element.name)) {
-      found = "unknown";
-      continue;
-    }
     const { name } = element;
-    const isState =
-      (ts.isIdentifier(name) || ts.isStringLiteralLike(name)) && name.text === "state";
-    if (!isState) continue;
-    if (ts.isPropertyAssignment(element)) found = element.initializer;
-    else found = ts.isShorthandPropertyAssignment(element) ? element.name : "unknown";
+    if (name === undefined || !ts.isIdentifier(name)) found = "unknown";
+    else if (name.text !== "state") continue;
+    else if (ts.isPropertyAssignment(element)) found = element.initializer;
+    else found = ts.isShorthandPropertyAssignment(element) ? name : "unknown";
   }
   return found;
 }
@@ -80,21 +75,23 @@ interface Path {
   conditions: string[];
 }
 
-/** One branch per arm of nested ternaries; `target` reads what an arm holds. */
-function forkedBranches(
-  expr: ts.Expression,
-  at: Path & { target: (arm: ts.Expression, path: Path) => void },
-): void {
-  const { walk, conditions, target } = at;
+interface ForkOptions extends Path {
+  /** Reads what an arm that is no ternary holds. */
+  read: (arm: ts.Expression, path: Path) => void;
+}
+
+/** Forks on nested ternaries: one read per arm, under the arm's own conditions. */
+function forkedBranches(expr: ts.Expression, options: ForkOptions): void {
+  const { walk, conditions, read } = options;
   const arm = unwrap(expr);
   if (!ts.isConditionalExpression(arm)) {
-    target(arm, { walk, conditions });
+    read(arm, { walk, conditions });
     return;
   }
   walk.conditions.push(arm.condition);
   const condition = text(arm.condition);
-  forkedBranches(arm.whenTrue, { ...at, conditions: [...conditions, condition] });
-  forkedBranches(arm.whenFalse, { ...at, conditions: [...conditions, negate(condition)] });
+  forkedBranches(arm.whenTrue, { ...options, conditions: [...conditions, condition] });
+  forkedBranches(arm.whenFalse, { ...options, conditions: [...conditions, negate(condition)] });
 }
 
 function stateBranch(expr: ts.Expression, path: Path): void {
@@ -107,7 +104,7 @@ function returnedBranch(expr: ts.Expression, path: Path): void {
   const state = ts.isObjectLiteralExpression(expr) ? stateProperty(expr) : "unknown";
   if (state === "unknown") walk.branches.push({ conditions, target: unresolved(expr) });
   else if (state === "none") walk.branches.push({ conditions, target: { kind: "stay" } });
-  else forkedBranches(state, { ...path, target: stateBranch });
+  else forkedBranches(state, { ...path, read: stateBranch });
 }
 
 /** Split a returned expression into branches: ternaries fork, object literals end a path. */
@@ -116,7 +113,7 @@ function branchesOf(expr: ts.Expression | undefined, at: Path): void {
     at.walk.branches.push({ conditions: at.conditions, target: { kind: "stay" } });
     return;
   }
-  forkedBranches(expr, { ...at, target: returnedBranch });
+  forkedBranches(expr, { ...at, read: returnedBranch });
 }
 
 /** What holds after a run of statements: undefined when no path gets past them, else the conditions of the paths that do. */

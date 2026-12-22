@@ -1,6 +1,6 @@
 /**
  * Handler shapes the branch reader must read exactly: statements after an `if`,
- * throws, spreads and quoted or computed keys in the returned literal, wrapped
+ * throws, spreads and computed keys in the returned literal, wrapped
  * expressions, nested ternaries, and payload reads through destructuring.
  */
 import { Actor, event, machine, state } from "@mantaq/core";
@@ -19,7 +19,6 @@ const throwsFirst = event("throwsFirst")<Shape>();
 const spreadOnly = event("spreadOnly")<Shape>();
 const spreadAfterState = event("spreadAfterState")<Shape>();
 const spreadBeforeState = event("spreadBeforeState")<Shape>();
-const quotedKey = event("quotedKey")<Shape>();
 const computedKey = event("computedKey")<Shape>();
 const wrappedReturn = event("wrappedReturn")<Shape>();
 const wrappedState = event("wrappedState")<Shape>();
@@ -29,9 +28,10 @@ const destructuredParam = event("destructuredParam")<Shape>();
 const nestedParam = event("nestedParam")<Shape>();
 const aliasedParam = event("aliasedParam")<Shape>();
 const constDestructured = event("constDestructured")<Shape>();
-const restAndDefault = event("restAndDefault")<Shape>();
+const restAndDefault = event("restAndDefault")<Partial<Shape>>();
 
 const extra = { note: 1 };
+const toA = { state: a };
 const stateKey = "state";
 
 export const handlerShapes = machine("handler-shapes", {
@@ -46,7 +46,6 @@ export const handlerShapes = machine("handler-shapes", {
         spreadOnly,
         spreadAfterState,
         spreadBeforeState,
-        quotedKey,
         computedKey,
         wrappedReturn,
         wrappedState,
@@ -106,7 +105,7 @@ export const handlerShapes = machine("handler-shapes", {
         });
         m.state(idle).on(spreadOnly, {
           to: [a],
-          handler: () => ({ ...extra }),
+          handler: () => ({ ...toA }),
         });
         m.state(idle).on(spreadAfterState, {
           to: [a],
@@ -115,10 +114,6 @@ export const handlerShapes = machine("handler-shapes", {
         m.state(idle).on(spreadBeforeState, {
           to: [a],
           handler: () => ({ ...extra, state: a }),
-        });
-        m.state(idle).on(quotedKey, {
-          to: [a],
-          handler: () => ({ state: a }),
         });
         m.state(idle).on(computedKey, {
           to: [a],

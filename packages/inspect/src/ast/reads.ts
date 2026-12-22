@@ -144,6 +144,13 @@ function isAssignmentTarget(node: ts.Node): boolean {
   );
 }
 
+/** `const { a, b } = event.payload` reads a and b (recorded via aliases), and `const { payload } = event` nothing yet: neither reads the whole payload. */
+function onlyNames(target: ts.Expression, source: Source): boolean {
+  const { parent } = target;
+  if (ts.isBindingElement(parent)) return source.path === "";
+  return ts.isVariableDeclaration(parent) && !ts.isIdentifier(parent.name);
+}
+
 function recordAccess(node: ts.Expression, context: { scope: HandlerScope; reads: Reads }): void {
   const target = readPath(node);
   if (target === null) return;
@@ -155,12 +162,7 @@ function recordAccess(node: ts.Expression, context: { scope: HandlerScope; reads
     }
     return;
   }
-  // `const { a, b } = event.payload` reads a and b (recorded via aliases), not the whole payload.
-  const destructured =
-    ts.isVariableDeclaration(target.parent) && !ts.isIdentifier(target.parent.name);
-  if (destructured) return;
-  // `const { payload } = event` names the payload and reads none of it yet.
-  if (ts.isBindingElement(target.parent) && source.path === "") return;
+  if (onlyNames(target, source)) return;
   const path = source.path || "*";
   if (source.source === "payload") context.reads.payloadReads.add(path);
   else if (isAssignmentTarget(node)) context.reads.contextWrites.add(path);
