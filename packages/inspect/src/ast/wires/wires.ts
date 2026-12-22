@@ -335,22 +335,20 @@ function wiresOf(scan: Scan, root: string, sourceFile: ts.SourceFile): Wire[] {
     const from = machineIn(checker, listener.source, machines);
     if (from === null) return [];
     const outputs = machines.find((machine) => machine.id === from)?.outputs ?? [];
-    return listener.bodies.flatMap((body) =>
-      callsIn(body).flatMap((entry) => {
-        const at = locationOf(entry, root);
+    const wires: Wire[] = [];
+    for (const body of listener.bodies) {
+      for (const entry of callsIn(body)) {
+        const { file, line } = locationOf(entry, root);
         const triggers =
           listener.kind === "change" ? ["change"] : triggersOf(checker, entry, body, outputs);
-        return sendsFrom(scan, entry, 0).flatMap((found) =>
-          triggers.map((trigger) => ({
-            from,
-            to: found.to,
-            trigger,
-            event: found.event,
-            at: `${at.file}:${at.line}`,
-          })),
-        );
-      }),
-    );
+        for (const { to, event } of sendsFrom(scan, entry, 0)) {
+          for (const trigger of triggers) {
+            wires.push({ from, to, trigger, event, at: `${file}:${line}` });
+          }
+        }
+      }
+    }
+    return wires;
   });
 }
 
