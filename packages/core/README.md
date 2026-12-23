@@ -99,7 +99,7 @@ const actor = Actor({
   },
 });
 
-actor.on("change", { fn: (snap) => console.log(snap.path) });
+actor.on("change", { fn: (snap) => console.log(snap.path) }); // logs ["idle"] at once
 actor.send(toggle.create()); // logs ["active"]
 actor.state.name; // "active"
 ```

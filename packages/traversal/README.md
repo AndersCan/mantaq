@@ -47,18 +47,18 @@ const actor = Actor({
 
 const graph = buildGraph(actor);
 // graph.nodes: GraphNode[]   — one per declared state (+ an `__initial__` node)
-// graph.edges: GraphEdge[]   — one per (state, event) handler
+// graph.edges: GraphEdge[]   — one per handler and target state (+ one from `__initial__`)
 ```
 
 Each `GraphNode` carries `id`, `label`, `isActive`, `isFinal`, and
 `isInitial`. Each `GraphEdge` carries `source`, `target`, `label` (the event
 that triggers it), `isActive`, `isInternal`, and `isUndetermined`.
 
-An edge is **undetermined** when its handler runs but does not declare a target
-state for the sampled context (e.g. a guard that resolves only at runtime). The
-graph is a _static_ approximation: it invokes each handler with a sample
-context to discover the transitions it _could_ take, so it documents intent
-and reachability, not live execution.
+Targets come from each handler's `to` list. A handler without `to` gives an edge
+from the state to itself with `isStay`. An edge is **undetermined** when the
+actor carries no `to` lists at all, such as a hand-made one. `buildGraph` also
+calls each handler with a sample context, but only to label its edges with the
+contexts that reach them. The graph shows what can happen, not what did.
 
 ### Sampling contexts
 
@@ -161,7 +161,7 @@ Combine static and runtime views to assert coverage. E.g. that every
 reachable state in the graph was actually visited by a scenario:
 
 ```ts
-import { buildGraph, instrument } from "@mantaq/traversal";
+import { buildGraph, INITIAL_NODE_ID, instrument } from "@mantaq/traversal";
 import type { AnyActor } from "@mantaq/core";
 
 declare const actor: AnyActor;
@@ -171,8 +171,10 @@ const graph = buildGraph(actor);
 const wrapped = instrument(actor);
 runScenario(wrapped); // exercise the actor
 
-const graphStates = new Set(graph.nodes.map((n) => n.id));
-const missed = [...wrapped.history.visitedStates()].filter((s) => !graphStates.has(s));
+const visited = wrapped.history.visitedStates();
+const missed = graph.nodes
+  .map((node) => node.id)
+  .filter((id) => id !== INITIAL_NODE_ID && !visited.has(id));
 ```
 
 ## Types
