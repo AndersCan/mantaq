@@ -7,12 +7,12 @@
  *   - States represent operational modes: ready, purging, full
  *   - Effects with clock.setTimeout handle TTL-based expiration
  *   - Internal events bridge async operations (purge, eviction) back to state
- *   - region-style composition: separate L1 (hot) and L2 (warm) cache tiers
+ *   - A region names the cache tier, L1 (hot) or L2 (warm); no event moves it to L2 yet
  *
  * Structure:
  *   ready ←→ purging (cleanup expired)
  *   ready ←→ full (capacity reached → evict → back to ready)
- *   Regions: tier (l1/l2) tracks which cache tier is active
+ *   Regions: tier (l1/l2), which stays in l1
  */
 
 import { Actor, VirtualClock, event } from "@mantaq/core";

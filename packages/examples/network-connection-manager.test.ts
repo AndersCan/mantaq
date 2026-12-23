@@ -5,10 +5,10 @@
  *
  * Actor model approach:
  *   - ConnectionManager: manages connection lifecycle
- *   - Regions: connectionState (disconnected/connecting/connected) and
- *     healthMonitor (healthy/degraded/unknown) run concurrently
+ *   - States: disconnected, connecting, connected, reconnecting, failed
+ *   - Region: health (healthy/degraded/unknown) runs beside them
  *   - Reconnection: exponential backoff via VirtualClock
- *   - Guard conditions: only connect if disconnected, only reconnect if degraded
+ *   - Guard conditions: only connect if disconnected, only reconnect after a failed health check
  *
  * DX Pain Points Exposed:
  *   - Guard conditions require manual state checks (no declarative guards)

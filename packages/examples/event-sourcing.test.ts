@@ -22,7 +22,7 @@
  *   1. Event log in context — append-only, UserLand decides compaction policy
  *   2. State derivation via fold — UserLand fold function over event array
  *   3. Snapshot/restore — UserLand serializes context, rebuilds via fold
- *   4. Time travel — foldEventsToVersion(events, n) for random access
+ *   4. Time travel — foldEventsToVersion(events, { version }) for random access
  *   5. Projection wiring — parent forwards events to read models
  *   6. Replay testing — feed event log into fresh projection actor
  */

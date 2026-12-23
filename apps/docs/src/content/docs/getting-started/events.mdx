@@ -19,7 +19,8 @@ Something outside the machine has to say that a change happened. Events are the 
   Add `eat` to `inputs`, and the `.on(eat, ...)` transition from `hungry` to `full`; `to` lists the states the handler may return.
   `eat` carries the food. The handler's first argument is the event. The code calls it `eating`, and the food is in `eating.payload`. Its type is the `<{ food: string }>` generic
   on the second call, `event(...)<{ food: string }>()`, which follows the call that names `eat`. With empty food (`""`), the handler returns `{}`, which
-  keeps them `hungry`; returning nothing does the same. Otherwise it returns `{ state: full }`, and the person moves to `full`. Click `eat`.
+  keeps them `hungry`; returning nothing does the same. Otherwise it returns `{ state: full }`, and the person moves to `full`. An event that the current state has no handler for is ignored.
+  Click `eat` in the diagram.
   More in [Events](/mantaq/core-concepts/events/).
 </Step>
 

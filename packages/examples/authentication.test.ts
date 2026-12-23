@@ -6,7 +6,7 @@
  *   - Events become event refs
  *   - Context is mutable actor context
  *   - invoke fromPromise becomes an effect that emits internal done/error events
- *   - invoke fromCallback with setInterval becomes an effect with clock.setInterval
+ *   - invoke fromCallback with setInterval becomes an effect that sets clock.setTimeout again on each tick
  *   - assign actions become direct context mutation in transitions
  *   - after 500ms becomes an effect with clock.setTimeout
  *   - Child actor output becomes internal events emitted from effects
@@ -73,7 +73,7 @@ function createAuthActor(options: { clock?: VirtualClock; random?: () => number 
 
   /**
    * monitorAuthState: fromCallback with setInterval — simulated session check
-   * Clock only has setTimeout, so we recurse manually
+   * Each tick sets the next one; clock.setInterval does the same in one call
    */
   function monitorAuthState(input: EffectInput<AuthContext>) {
     let timeoutId: number;
