@@ -42,9 +42,6 @@ import { isPreviewFile, PREVIEW_SUFFIX } from "../viz-cli/preview-file.ts";
 import type { LoadSourceOptions } from "../ast/program.ts";
 import type { ProgramStore } from "../ast/programs/program-store.ts";
 
-/** @deprecated No mantaq code imports this export; removed in a later release. */
-export const STYLESHEETS: string[] = [...PAGE_STYLESHEETS];
-
 export interface MantaqVizOptions {
   /** Files that export machines: paths or globs, relative to the Vite root. */
   machines: string | string[];
