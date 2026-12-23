@@ -1,4 +1,4 @@
-import { ANY_NODE_NAME, isAnyNode } from "./graph-ids.ts";
+import { isAnyNode, scopeOf } from "./graph-ids.ts";
 import type { ActorGraph } from "./types.ts";
 
 type AdjacencyMap = Record<string, Array<{ target: string; label: string }>>;
@@ -189,13 +189,9 @@ export function trappedNodes(graph: ActorGraph): string[] {
     worklist.push(id);
     if (isAnyNode(id)) {
       // An onAny edge leaves every non-final state of its scope ("*" is the whole machine, "region.*" one region).
-      const prefix = id.slice(0, id.length - ANY_NODE_NAME.length);
-      // Region names contain dots too ("a.b" is inside "a."), so a region's scope holds only states whose name has no further dot.
+      const scope = scopeOf({ id, label: "" });
       for (const node of graph.nodes) {
-        if (!node.id.startsWith(prefix)) continue;
-        const rest = node.id.slice(prefix.length);
-        if (prefix !== "" && rest.includes(".")) continue;
-        markCanFinish(node.id);
+        if (scope === "" || scopeOf(node) === scope) markCanFinish(node.id);
       }
     }
   }

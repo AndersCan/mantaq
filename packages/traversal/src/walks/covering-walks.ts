@@ -1,5 +1,5 @@
 import type { ActorGraph, GraphEdge, GraphNode } from "../types.ts";
-import { INITIAL_NODE_ID, isAnyNode } from "../graph-ids.ts";
+import { INITIAL_NODE_ID, isAnyNode, scopeOf } from "../graph-ids.ts";
 
 /** One planned event of a walk: the state it happens in and the state its edge leads to. */
 export interface WalkStep {
@@ -19,18 +19,21 @@ export interface CoveringWalks {
   unreachable: string[];
 }
 
-function isRootEvent(edge: GraphEdge): boolean {
-  const isRootLevel = edge.source !== INITIAL_NODE_ID && !edge.source.includes(".");
-  return isRootLevel && edge.isUndetermined !== true && edge.effects === undefined;
+/** The edges of the root machine's events; an edge of a region leaves a node in that region's scope. */
+function rootEvents(graph: ActorGraph): GraphEdge[] {
+  const rootIds = new Set<string>();
+  for (const node of graph.nodes) {
+    if (node.id !== INITIAL_NODE_ID && scopeOf(node) === "") rootIds.add(node.id);
+  }
+  return graph.edges.filter(
+    (edge) =>
+      rootIds.has(edge.source) && edge.isUndetermined !== true && edge.effects === undefined,
+  );
 }
 
 /** The edges an outside sender can take: root-level, with a declared target, not internal. */
 export function sendableEdges(graph: ActorGraph): GraphEdge[] {
-  const sendable: GraphEdge[] = [];
-  for (const edge of graph.edges) {
-    if (isRootEvent(edge) && edge.isInternal !== true) sendable.push(edge);
-  }
-  return sendable;
+  return rootEvents(graph).filter((edge) => edge.isInternal !== true);
 }
 
 interface StepRoute {
@@ -83,11 +86,11 @@ function stateMoves(node: GraphNode, options: StateMovesOptions): WalkStep[] {
 }
 
 function movesByState(graph: ActorGraph): Map<string, WalkStep[]> {
-  const edges = graph.edges.filter(isRootEvent);
+  const edges = rootEvents(graph);
   const moves = new Map<string, WalkStep[]>();
   for (const node of graph.nodes) {
     const isMarker = node.isInitial === true || node.isAny === true;
-    if (isMarker || node.id.includes(".")) continue;
+    if (isMarker || scopeOf(node) !== "") continue;
     moves.set(node.id, stateMoves(node, { edges }));
   }
   return moves;
