@@ -152,7 +152,7 @@ function dottedNames(machine: VizMachine): string[] {
   const dotted = machine.states.filter((state) => state.label.includes("."));
   return dotted.map(
     (state) =>
-      `state "${state.label}" has a dot in its name, so the diagram draws it in a region "${state.region}" that the machine does not have. Rename it.`,
+      `state "${state.label}" has a dot in its name, so the diagram reads it as a state of region "${state.region}". Rename it.`,
   );
 }
 

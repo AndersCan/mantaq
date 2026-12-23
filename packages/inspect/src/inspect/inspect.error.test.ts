@@ -38,7 +38,7 @@ describe("inspect: what cannot be done is a warning, never a guess", () => {
       }),
     });
     expect(inspect({ machine: shop, fuzz: false }).warnings).toEqual([
-      'state "cart.open" has a dot in its name, so the diagram draws it in a region "cart" that the machine does not have. Rename it.',
+      'state "cart.open" has a dot in its name, so the diagram reads it as a state of region "cart". Rename it.',
     ]);
     // The dot in the id of a real region's state is not in its name.
     expect(inspect({ machine: nestedRegions, fuzz: false }).warnings).toEqual([]);
