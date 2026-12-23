@@ -120,7 +120,7 @@ const ready = state("ready")<{ n: number }>();
 
 ### StateRef
 
-A declared state: literal name, optional payload, finality. The name is the type, so `actor.state` unions correctly.
+A declared state: literal name, optional payload, finality. The name is the type, so `actor.state` unions correctly. `Any` and `__error` are reserved: `Actor` throws for a state with one of these names.
 
 ```ts
 interface StateRef<T extends string = string, Payload = unknown, IsFinal extends boolean = false> {
