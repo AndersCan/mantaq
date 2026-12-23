@@ -40,113 +40,145 @@ function negate(condition: string): string {
 
 function stateTarget(checker: ts.TypeChecker, expr: ts.Expression): VizBranchTarget {
   const name = literalProperty(checker, expr, "name");
-  return name === null ? { kind: "unresolved", text: text(expr) } : { kind: "state", state: name };
+  return name === null ? unresolved(expr) : { kind: "state", state: name };
 }
 
-function stateProperty(literal: ts.ObjectLiteralExpression): ts.Expression | undefined {
+/** `expr` without the wrappers that change its type or grouping, never its value. */
+function unwrap(expr: ts.Expression): ts.Expression {
+  const wrapped =
+    ts.isParenthesizedExpression(expr) ||
+    ts.isAsExpression(expr) ||
+    ts.isSatisfiesExpression(expr) ||
+    ts.isNonNullExpression(expr);
+  return wrapped ? unwrap(expr.expression) : expr;
+}
+
+function unresolved(expr: ts.Expression): VizBranchTarget {
+  return { kind: "unresolved", text: text(expr) };
+}
+
+/** What a returned literal says of `state`: its value, "none" when it has no such key, "unknown" when a spread or a key that is no plain name may set it. */
+function stateProperty(literal: ts.ObjectLiteralExpression): ts.Expression | "none" | "unknown" {
+  let found: ts.Expression | "none" | "unknown" = "none";
   for (const element of literal.properties) {
-    if (!element.name || !ts.isIdentifier(element.name) || element.name.text !== "state") continue;
-    if (ts.isPropertyAssignment(element)) return element.initializer;
-    if (ts.isShorthandPropertyAssignment(element)) return element.name;
+    const { name } = element;
+    if (name === undefined || !ts.isIdentifier(name)) found = "unknown";
+    else if (name.text !== "state") continue;
+    else if (ts.isPropertyAssignment(element)) found = element.initializer;
+    else found = ts.isShorthandPropertyAssignment(element) ? name : "unknown";
   }
-  return undefined;
+  return found;
+}
+
+interface Path {
+  walk: Walk;
+  conditions: string[];
+}
+
+interface ForkOptions extends Path {
+  /** Reads what an arm that is no ternary holds. */
+  read: (arm: ts.Expression, path: Path) => void;
+}
+
+/** Forks on nested ternaries: one read per arm, under the arm's own conditions. */
+function forkedBranches(expr: ts.Expression, options: ForkOptions): void {
+  const { walk, conditions, read } = options;
+  const arm = unwrap(expr);
+  if (!ts.isConditionalExpression(arm)) {
+    read(arm, { walk, conditions });
+    return;
+  }
+  walk.conditions.push(arm.condition);
+  const condition = text(arm.condition);
+  forkedBranches(arm.whenTrue, { ...options, conditions: [...conditions, condition] });
+  forkedBranches(arm.whenFalse, { ...options, conditions: [...conditions, negate(condition)] });
+}
+
+function stateBranch(expr: ts.Expression, path: Path): void {
+  const { walk, conditions } = path;
+  walk.branches.push({ conditions, target: stateTarget(walk.checker, expr) });
+}
+
+function returnedBranch(expr: ts.Expression, path: Path): void {
+  const { walk, conditions } = path;
+  const state = ts.isObjectLiteralExpression(expr) ? stateProperty(expr) : "unknown";
+  if (state === "unknown") walk.branches.push({ conditions, target: unresolved(expr) });
+  else if (state === "none") walk.branches.push({ conditions, target: { kind: "stay" } });
+  else forkedBranches(state, { ...path, read: stateBranch });
 }
 
 /** Split a returned expression into branches: ternaries fork, object literals end a path. */
-function branchesOf(
-  expr: ts.Expression | undefined,
-  at: { walk: Walk; conditions: string[] },
-): void {
-  const { walk, conditions } = at;
+function branchesOf(expr: ts.Expression | undefined, at: Path): void {
   if (expr === undefined) {
-    walk.branches.push({ conditions, target: { kind: "stay" } });
+    at.walk.branches.push({ conditions: at.conditions, target: { kind: "stay" } });
     return;
   }
-  if (ts.isParenthesizedExpression(expr)) return branchesOf(expr.expression, at);
-  if (ts.isConditionalExpression(expr)) {
-    walk.conditions.push(expr.condition);
-    const condition = text(expr.condition);
-    branchesOf(expr.whenTrue, { walk, conditions: [...conditions, condition] });
-    branchesOf(expr.whenFalse, { walk, conditions: [...conditions, negate(condition)] });
-    return;
-  }
-  if (!ts.isObjectLiteralExpression(expr)) {
-    walk.branches.push({ conditions, target: { kind: "unresolved", text: text(expr) } });
-    return;
-  }
-  const state = stateProperty(expr);
-  if (state === undefined) {
-    walk.branches.push({ conditions, target: { kind: "stay" } });
-    return;
-  }
-  if (ts.isConditionalExpression(state)) {
-    walk.conditions.push(state.condition);
-    const condition = text(state.condition);
-    walk.branches.push({
-      conditions: [...conditions, condition],
-      target: stateTarget(walk.checker, state.whenTrue),
-    });
-    walk.branches.push({
-      conditions: [...conditions, negate(condition)],
-      target: stateTarget(walk.checker, state.whenFalse),
-    });
-    return;
-  }
-  walk.branches.push({ conditions, target: stateTarget(walk.checker, state) });
+  forkedBranches(expr, { ...at, read: returnedBranch });
 }
 
-/** Walk statements; returns true when every path through them returns. */
-function walkStatements(
-  statements: ReadonlyArray<ts.Statement>,
-  at: { walk: Walk; conditions: string[] },
-): boolean {
-  let guards = at.conditions;
+/** Conditions that all hold, as one: each that binds weaker than `&&` in parentheses. */
+function all(conditions: ReadonlyArray<string>): string {
+  const isLoose = (condition: string) => /\|\||\?(?!\.)|=>/.test(condition);
+  return conditions.map((each) => (isLoose(each) ? `(${each})` : each)).join(" && ");
+}
+
+interface Arms {
+  condition: string;
+  /** What else holds when the `if` side goes on, and when the `else` side does. */
+  whenTrue: ReadonlyArray<string>;
+  whenFalse: ReadonlyArray<string>;
+}
+
+/** What holds after an `if` whose arms both go on; nothing when neither can leave. */
+function afterBoth({ condition, whenTrue, whenFalse }: Arms): string[] {
+  const otherwise = negate(condition);
+  if (whenTrue.length === 0 && whenFalse.length === 0) return [];
+  // `a && b || !(a)` says the same as `!(a) || b`.
+  if (whenFalse.length === 0) return [`${otherwise} || ${all(whenTrue)}`];
+  if (whenTrue.length === 0) return [`${all([condition])} || ${all(whenFalse)}`];
+  return [`${all([condition, ...whenTrue])} || ${all([otherwise, ...whenFalse])}`];
+}
+
+/** What holds after a run of statements: undefined when no path gets past them, else the conditions of the paths that do. */
+type After = string[] | undefined;
+
+function walkStatements(statements: ReadonlyArray<ts.Statement>, at: Path): After {
+  let conditions: After = at.conditions;
   for (const statement of statements) {
-    if (walkStatement(statement, { walk: at.walk, conditions: guards }) === "returns") return true;
-    if (ts.isIfStatement(statement) && statement.elseStatement === undefined) {
-      const thenReturns = alwaysReturns(statement.thenStatement);
-      if (thenReturns) guards = [...guards, negate(text(statement.expression))];
-    }
+    conditions = walkStatement(statement, { walk: at.walk, conditions });
+    if (conditions === undefined) return undefined;
   }
-  return false;
+  return conditions;
 }
 
-function alwaysReturns(statement: ts.Statement): boolean {
-  if (ts.isReturnStatement(statement)) return true;
-  if (ts.isBlock(statement)) return statement.statements.some(alwaysReturns);
-  if (ts.isIfStatement(statement)) {
-    return (
-      statement.elseStatement !== undefined &&
-      alwaysReturns(statement.thenStatement) &&
-      alwaysReturns(statement.elseStatement)
-    );
-  }
-  return false;
-}
-
-function walkStatement(
-  statement: ts.Statement,
-  at: { walk: Walk; conditions: string[] },
-): "returns" | "continues" {
+function walkStatement(statement: ts.Statement, at: Path): After {
   const { walk, conditions } = at;
   if (ts.isReturnStatement(statement)) {
     walk.returnsSeen += 1;
     branchesOf(statement.expression, at);
-    return "returns";
+    return undefined;
   }
-  if (ts.isBlock(statement))
-    return walkStatements(statement.statements, at) ? "returns" : "continues";
-  if (!ts.isIfStatement(statement)) return "continues";
+  if (ts.isThrowStatement(statement)) return undefined;
+  if (ts.isBlock(statement)) return walkStatements(statement.statements, at);
+  if (!ts.isIfStatement(statement)) return conditions;
   walk.conditions.push(statement.expression);
   const condition = text(statement.expression);
-  walkStatement(statement.thenStatement, { walk, conditions: [...conditions, condition] });
-  if (statement.elseStatement) {
-    walkStatement(statement.elseStatement, {
-      walk,
-      conditions: [...conditions, negate(condition)],
-    });
-  }
-  return alwaysReturns(statement) ? "returns" : "continues";
+  const whenTrue = [...conditions, condition];
+  const whenFalse = [...conditions, negate(condition)];
+  const afterThen = walkStatement(statement.thenStatement, { walk, conditions: whenTrue });
+  const { elseStatement } = statement;
+  const afterElse =
+    elseStatement === undefined
+      ? whenFalse
+      : walkStatement(elseStatement, { walk, conditions: whenFalse });
+  if (afterThen === undefined) return afterElse;
+  if (afterElse === undefined) return afterThen;
+  const added = afterBoth({
+    condition,
+    whenTrue: afterThen.slice(whenTrue.length),
+    whenFalse: afterElse.slice(whenFalse.length),
+  });
+  return [...conditions, ...added];
 }
 
 function countReturns(body: ts.Node): number {
@@ -182,10 +214,25 @@ function collectAliases(body: ts.Node, scope: HandlerScope): void {
       }
       const source = classify(node.initializer, scope);
       if (source?.source === "payload") bindPayload(node.name, { scope, path: source.path });
+      if (ts.isIdentifier(node.initializer) && node.initializer.text === scope.eventName) {
+        bindEvent(node.name, scope);
+      }
     }
     ts.forEachChild(node, visit);
   };
   visit(body);
+}
+
+/** Record the payload names of a destructured event: `({ payload })`, `({ payload: { amount } })`. */
+function bindEvent(name: ts.BindingName | undefined, scope: HandlerScope): void {
+  if (name === undefined || !ts.isObjectBindingPattern(name)) return;
+  for (const element of name.elements) {
+    const key = element.propertyName ?? element.name;
+    const isPayload = ts.isIdentifier(key) && key.text === "payload";
+    if (isPayload && element.dotDotDotToken === undefined) {
+      bindPayload(element.name, { scope, path: "" });
+    }
+  }
 }
 
 function bindPayload(name: ts.BindingName, at: { scope: HandlerScope; path: string }): void {
@@ -196,7 +243,9 @@ function bindPayload(name: ts.BindingName, at: { scope: HandlerScope; path: stri
   if (!ts.isObjectBindingPattern(name)) return;
   for (const element of name.elements) {
     const key = element.propertyName ?? element.name;
-    if (!ts.isIdentifier(key)) continue;
+    // A rest element holds fields of the same object, not a field of its own name.
+    if (element.dotDotDotToken !== undefined) bindPayload(element.name, at);
+    if (!ts.isIdentifier(key) || element.dotDotDotToken !== undefined) continue;
     bindPayload(element.name, {
       scope: at.scope,
       path: [at.path, key.text].filter(Boolean).join("."),
@@ -229,14 +278,15 @@ function analyzeFunction(
   };
   const location = locationOf(at.registration.at, at.root);
   const walk: Walk = { checker: at.checker, branches: [], returnsSeen: 0, conditions: [] };
+  bindEvent(fn.parameters[0]?.name, scope);
   collectAliases(fn.body, scope);
   if (ts.isBlock(fn.body)) {
-    walkStatements(fn.body.statements, { walk, conditions: [] });
+    const after = walkStatements(fn.body.statements, { walk, conditions: [] });
     if (walk.returnsSeen !== countReturns(fn.body)) {
       const reason = "unsupported control flow (switch, loop or try around a return)";
       return { status: "not_analyzed", location, reason, snippet: snippet(fn) };
     }
-    if (!alwaysReturns(fn.body)) walk.branches.push({ conditions: [], target: { kind: "stay" } });
+    if (after !== undefined) walk.branches.push({ conditions: after, target: { kind: "stay" } });
   } else {
     branchesOf(fn.body, { walk, conditions: [] });
   }
