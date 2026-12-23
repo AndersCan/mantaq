@@ -85,7 +85,7 @@ function instrument<C>(actor: AnyActor<C>): InstrumentedActor<C>;
 
 Wraps actor to record every state visit, transition, and effect in a `History` instance. Returns `InstrumentedActor` with same API plus `history` property.
 
-The history starts with what happened before the call: the visit of the initial state and its effects, then the same for the state the actor is in now, if that is another one. Transitions between the two are not known. When an initial effect threw, the effects are left out.
+The history starts with what happened before the call: the visit of the initial state and its effects, then the same for the state the actor is in now, if that is another one. Transitions between the two are not known. When an initial effect threw or rejected before the call, the effects are left out.
 
 {/* docs-check: skip */}
 
