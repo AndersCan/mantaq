@@ -197,36 +197,54 @@ function earlyReturnLiteral(
   return typed && literal != null && outputs.includes(literal) ? literal : null;
 }
 
-function guardLiteral(
+/** Without the parentheses around it. */
+function bare(expr: ts.Expression): ts.Expression {
+  return ts.isParenthesizedExpression(expr) ? bare(expr.expression) : expr;
+}
+
+/** The output id `x.type === id` names, else null. */
+function comparedLiteral(
+  checker: ts.TypeChecker,
+  test: ts.BinaryExpression,
+  outputs: ReadonlyArray<string>,
+): string | null {
+  if (test.operatorToken.kind !== ts.SyntaxKind.EqualsEqualsEqualsToken) return null;
+  const sides = [test.left, test.right];
+  const typed = sides.some(
+    (side) => ts.isPropertyAccessExpression(side) && side.name.text === "type",
+  );
+  const literal = sides.map((side) => literalOf(checker, side)).find((text) => text !== null);
+  return typed && literal != null && outputs.includes(literal) ? literal : null;
+}
+
+/**
+ * The output ids a true `condition` leaves: those of either side of `&&`, and of both sides of `||`.
+ * Empty when it leaves any output, as under a `!`.
+ */
+function guardLiterals(
   checker: ts.TypeChecker,
   condition: ts.Expression,
   outputs: ReadonlyArray<string>,
-): string | null {
-  const literals: string[] = [];
-  const visit = (node: ts.Node): void => {
-    if (
-      ts.isBinaryExpression(node) &&
-      node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken
-    ) {
-      const sides = [node.left, node.right];
-      const typed = sides.some(
-        (side) => ts.isPropertyAccessExpression(side) && side.name.text === "type",
-      );
-      const literal = sides.map((side) => literalOf(checker, side)).find((text) => text !== null);
-      if (typed && literal != null && outputs.includes(literal)) literals.push(literal);
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(condition);
-  return literals[0] ?? null;
+): string[] {
+  const test = bare(condition);
+  if (!ts.isBinaryExpression(test)) return [];
+  const literal = comparedLiteral(checker, test, outputs);
+  if (literal !== null) return [literal];
+  const left = guardLiterals(checker, test.left, outputs);
+  const right = guardLiterals(checker, test.right, outputs);
+  const { kind } = test.operatorToken;
+  if (kind === ts.SyntaxKind.AmpersandAmpersandToken) return left.length === 0 ? right : left;
+  const either = kind === ts.SyntaxKind.BarBarToken && left.length > 0 && right.length > 0;
+  return either ? [...new Set([...left, ...right])] : [];
 }
 
-function triggerOf(
+/** The outputs that can lead to `call`: "output" alone when no guard around it names one. */
+function triggersOf(
   checker: ts.TypeChecker,
   call: ts.CallExpression,
   listener: ts.Node,
   outputs: ReadonlyArray<string>,
-): string {
+): string[] {
   for (
     let node: ts.Node | undefined = call.parent;
     node !== undefined && node !== listener.parent;
@@ -236,7 +254,7 @@ function triggerOf(
       for (const statement of node.statements) {
         if (statement.end > call.pos) break;
         const literal = earlyReturnLiteral(checker, statement, outputs);
-        if (literal !== null) return literal;
+        if (literal !== null) return [literal];
       }
     }
     if (
@@ -244,11 +262,11 @@ function triggerOf(
       call.pos >= node.thenStatement.pos &&
       call.end <= node.thenStatement.end
     ) {
-      const literal = guardLiteral(checker, node.expression, outputs);
-      if (literal !== null) return literal;
+      const literals = guardLiterals(checker, node.expression, outputs);
+      if (literals.length > 0) return literals;
     }
   }
-  return "output";
+  return ["output"];
 }
 
 interface Listener {
@@ -280,6 +298,17 @@ function onOutputListener(checker: ts.TypeChecker, call: ts.CallExpression): Lis
   };
 }
 
+/** The body of `fn: (event) => ...`, `fn(event) { ... }` or the shorthand `fn`. */
+function handlerBody(
+  checker: ts.TypeChecker,
+  handler: ts.ObjectLiteralElementLike,
+): ts.Node | null {
+  if (ts.isPropertyAssignment(handler)) return functionBody(checker, handler.initializer);
+  if (!ts.isShorthandPropertyAssignment(handler)) return bodyOfDeclaration(handler);
+  const symbol = checker.getShorthandAssignmentValueSymbol(handler);
+  return bodyOfDeclaration(resolved(checker, symbol)?.valueDeclaration);
+}
+
 function onListener(checker: ts.TypeChecker, call: ts.CallExpression): Listener | null {
   const callee = call.expression;
   const [first, second] = call.arguments;
@@ -288,10 +317,9 @@ function onListener(checker: ts.TypeChecker, call: ts.CallExpression): Listener 
   if ((kind !== "output" && kind !== "change") || second === undefined) return null;
   if (!ts.isObjectLiteralExpression(second)) return null;
   const handler = second.properties.find(
-    (each): each is ts.PropertyAssignment =>
-      ts.isPropertyAssignment(each) && ts.isIdentifier(each.name) && each.name.text === "fn",
+    (each) => each.name !== undefined && ts.isIdentifier(each.name) && each.name.text === "fn",
   );
-  const body = handler === undefined ? null : functionBody(checker, handler.initializer);
+  const body = handler === undefined ? null : handlerBody(checker, handler);
   return { source: callee.expression, kind, bodies: body === null ? [] : [body] };
 }
 
@@ -307,20 +335,20 @@ function wiresOf(scan: Scan, root: string, sourceFile: ts.SourceFile): Wire[] {
     const from = machineIn(checker, listener.source, machines);
     if (from === null) return [];
     const outputs = machines.find((machine) => machine.id === from)?.outputs ?? [];
-    return listener.bodies.flatMap((body) =>
-      callsIn(body).flatMap((entry) => {
-        const at = locationOf(entry, root);
-        const trigger =
-          listener.kind === "change" ? "change" : triggerOf(checker, entry, body, outputs);
-        return sendsFrom(scan, entry, 0).map((found) => ({
-          from,
-          to: found.to,
-          trigger,
-          event: found.event,
-          at: `${at.file}:${at.line}`,
-        }));
-      }),
-    );
+    const wires: Wire[] = [];
+    for (const body of listener.bodies) {
+      for (const entry of callsIn(body)) {
+        const { file, line } = locationOf(entry, root);
+        const triggers =
+          listener.kind === "change" ? ["change"] : triggersOf(checker, entry, body, outputs);
+        for (const { to, event } of sendsFrom(scan, entry, 0)) {
+          for (const trigger of triggers) {
+            wires.push({ from, to, trigger, event, at: `${file}:${line}` });
+          }
+        }
+      }
+    }
+    return wires;
   });
 }
 
@@ -344,10 +372,20 @@ function hasElse(node: ts.Node): boolean {
   return false;
 }
 
+/** True when `node` is under a `!` in its expression: the code runs for the other outputs. */
+function isNegated(node: ts.Node): boolean {
+  const { parent } = node;
+  if (ts.isPrefixUnaryExpression(parent)) {
+    return parent.operator === ts.SyntaxKind.ExclamationToken;
+  }
+  const inTest = ts.isParenthesizedExpression(parent) || ts.isBinaryExpression(parent);
+  return inTest && isNegated(parent);
+}
+
 /**
  * Output ids a listener body checks with `x.type === id`; empty when it checks
- * none, or when a checked `if` has an `else`, since that branch handles the
- * other outputs.
+ * none, or when a check is negated or its `if` has an `else`, since that code
+ * handles the other outputs.
  */
 function namedIn(
   checker: ts.TypeChecker,
@@ -357,21 +395,10 @@ function namedIn(
   const named: string[] = [];
   let fallsThrough = false;
   const visit = (node: ts.Node): void => {
-    if (
-      ts.isBinaryExpression(node) &&
-      node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken
-    ) {
-      const sides = [node.left, node.right];
-      const typed = sides.some(
-        (side) => ts.isPropertyAccessExpression(side) && side.name.text === "type",
-      );
-      for (const side of sides) {
-        const literal = typed ? literalOf(checker, side) : null;
-        if (literal !== null && outputs.includes(literal)) {
-          named.push(literal);
-          if (hasElse(node)) fallsThrough = true;
-        }
-      }
+    const literal = ts.isBinaryExpression(node) ? comparedLiteral(checker, node, outputs) : null;
+    if (literal !== null) {
+      named.push(literal);
+      if (hasElse(node) || isNegated(node)) fallsThrough = true;
     }
     ts.forEachChild(node, visit);
   };
@@ -476,8 +503,11 @@ function usedTargets(
 ): Target[] {
   const wanted = new Set(targets.map((target) => target.factory));
   const aliases = (node: ts.Node): void => {
-    if (ts.isImportSpecifier(node) && node.propertyName !== undefined) {
-      if (wanted.has(node.propertyName.text)) wanted.add(node.name.text);
+    if (ts.isImportSpecifier(node)) {
+      const symbol = resolved(checker, checker.getSymbolAtLocation(node.name));
+      const isTarget =
+        symbol !== undefined && targets.some((target) => samePlace(symbol, target.symbol));
+      if (isTarget) wanted.add(node.name.text);
     }
     ts.forEachChild(node, aliases);
   };
