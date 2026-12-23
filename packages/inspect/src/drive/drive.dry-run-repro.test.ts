@@ -191,6 +191,45 @@ describe("dryRun drift", () => {
     expect(driver.dryRun?.([childGo])).toEqual([null]);
   });
 
+  test("with effects held, a random id in a map child's context does not hide the outcome", () => {
+    const target: FuzzTarget = {
+      id: "random-child",
+      create: () => {
+        const time = VirtualClock();
+        const jobs = createActorMap(() =>
+          Actor({
+            clock: time,
+            inputs: [go],
+            states: [wait, busy],
+            initial: wait,
+            context: { id: crypto.randomUUID() },
+            setup: (m) => {
+              m.state(wait).on(go, { to: [busy], handler: () => ({ state: busy }) });
+            },
+          }),
+        );
+        const root = Actor({
+          clock: time,
+          inputs: [added],
+          states: [idle],
+          initial: idle,
+          setup: (m) => {
+            m.state(idle).on(added, {
+              handler: () => {
+                jobs.ensure("j1");
+                return {};
+              },
+            });
+          },
+        });
+        return { actor: root, clock: time, made: { actor: root, jobs } };
+      },
+    };
+    const driver = createDriver(target);
+    driver.step(addStep);
+    expect(driver.dryRun?.([childGo])).toMatchObject([{ from: "jobs.wait", to: "jobs.busy" }]);
+  });
+
   test("no timer fired: the dry run gives the live step's from, to and outcome", () => {
     for (const effectMode of ["held", "real"] as const) {
       const driver = createDriver(jobsTarget("moves"), { effectMode });
