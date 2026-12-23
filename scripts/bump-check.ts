@@ -5,10 +5,11 @@
  * the fix ships with no version bump and CI stays green. Fail on it instead.
  *
  * Also fails on a `major` bump: Mantaq takes no majors, breaking changes are minor.
+ * A bump file bumpy cannot parse fails too: bumpy would ignore it silently.
  *
  * Run with `vp run bump:check`. Wired into the root `ready` script.
  */
-import { findMajorBumps, findUnknownNames } from "./lib/bump-files.ts";
+import { findBumpProblems, findMajorBumps, findUnknownNames } from "./lib/bump-files.ts";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -58,6 +59,9 @@ const failures: string[] = [];
 for (const file of readdirSync(bumpDir)) {
   if (!file.endsWith(".md") || file === "README.md") continue;
   const source = readFileSync(join(bumpDir, file), "utf8");
+  for (const problem of findBumpProblems(source, file)) {
+    failures.push(`.bumpy/${file}: ${problem}`);
+  }
   for (const name of findUnknownNames({ source, known })) {
     failures.push(`.bumpy/${file}: "${name}" is not a workspace package`);
   }

@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { extractBumpNames, findMajorBumps, findUnknownNames } from "./lib/bump-files.ts";
+import {
+  extractBumpNames,
+  findBumpProblems,
+  findMajorBumps,
+  findUnknownNames,
+} from "./lib/bump-files.ts";
 
 const known = new Set(["@mantaq/test", "@mantaq/core"]);
 
@@ -38,4 +43,33 @@ void test("reads a closing fence with trailing whitespace", () => {
   assert.deepEqual(extractBumpNames('---\n"@mantaq/core": minor\n---\t\n\nfeature\n'), [
     "@mantaq/core",
   ]);
+});
+
+void test("a bump file bumpy cannot read is a problem, not an empty list", () => {
+  const problems = findBumpProblems('--- \n"@mantaq/core": minor\n---\n', "fix.md");
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /no valid frontmatter/);
+});
+
+void test("a byte order mark before the opening fence is a problem", () => {
+  assert.equal(findBumpProblems('﻿---\n"@mantaq/core": patch\n---\n', "fix.md").length, 1);
+});
+
+void test("an unknown level is a problem, so MAJOR cannot slip past the major check", () => {
+  assert.equal(findBumpProblems('---\n"@mantaq/core": MAJOR\n---\n', "big.md").length, 1);
+});
+
+void test("reads an indented key and a closing fence with leading spaces", () => {
+  assert.deepEqual(findMajorBumps('---\n  "@mantaq/core": major\n---\n'), ["@mantaq/core"]);
+  assert.deepEqual(findMajorBumps('---\n"@mantaq/core": major\n  ---\n\nbreaking\n'), [
+    "@mantaq/core",
+  ]);
+});
+
+void test("reads the bump of a nested bump and cascade form", () => {
+  assert.deepEqual(findMajorBumps('---\n"@mantaq/core":\n  bump: major\n---\n'), ["@mantaq/core"]);
+});
+
+void test("empty frontmatter is no problem and releases nothing", () => {
+  assert.deepEqual(findBumpProblems("---\n---\n\nnote\n", "note.md"), []);
 });

@@ -1,4 +1,5 @@
 /** Pure helpers for the bump:check gate. */
+import { parseBumpFile } from "@varlock/bumpy";
 
 interface Bump {
   name: string;
@@ -10,24 +11,19 @@ interface UnknownNameCheck {
   known: Set<string>;
 }
 
-/** `{ name, level }` per frontmatter entry; reserved `$` keys skipped. */
-function extractBumps(source: string): Bump[] {
-  const lines = source.split(/\r?\n/);
-  if (lines[0] !== "---") return [];
-  const end = lines.findIndex((line, index) => index > 0 && line.trimEnd() === "---");
-  if (end === -1) return [];
-  const bumps: Bump[] = [];
-  for (const line of lines.slice(1, end)) {
-    const key = /^(?:"([^"]+)"|'([^']+)'|([^\s:#"']+))\s*:\s*["']?([\w-]*)/.exec(line);
-    if (key === null) continue;
-    const name = key[1] ?? key[2] ?? key[3];
-    if (!name.startsWith("$")) bumps.push({ name, level: key[4] });
-  }
-  return bumps;
+/** Releases bumpy reads from a bump file. A file bumpy cannot read has none. */
+function extractBumps(source: string, id: string): Bump[] {
+  const releases = parseBumpFile(source, id).bumpFile?.releases ?? [];
+  return releases.map((release) => ({ name: release.name, level: release.type }));
+}
+
+/** Bumpy's own parse errors for a bump file: empty means bumpy reads it. */
+export function findBumpProblems(source: string, id: string): string[] {
+  return parseBumpFile(source, id).errors;
 }
 
 export function extractBumpNames(source: string): string[] {
-  return extractBumps(source).map((bump) => bump.name);
+  return extractBumps(source, "bump file").map((bump) => bump.name);
 }
 
 export function findUnknownNames(options: UnknownNameCheck): string[] {
@@ -40,7 +36,7 @@ export function findUnknownNames(options: UnknownNameCheck): string[] {
  * `@mantaq/test` reached 2.x by mistake and stay there (2.0 → 2.1).
  */
 export function findMajorBumps(source: string): string[] {
-  return extractBumps(source)
+  return extractBumps(source, "bump file")
     .filter((bump) => bump.level === "major")
     .map((bump) => bump.name);
 }
