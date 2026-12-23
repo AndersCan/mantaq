@@ -269,4 +269,51 @@ describe("instrument", () => {
       { stateName: "child.open", effectName: "connect" },
     ]);
   });
+
+  test("records the initial state and its effects when an effect moved the actor during construction", () => {
+    const home = state("home")();
+    const open = state("open")();
+    const leave = event("LEAVE")();
+    const actor = Actor({
+      inputs: [],
+      internal: [leave],
+      states: [home, open],
+      initial: home,
+      setup: (machine) => {
+        machine
+          .state(home)
+          .effect({ name: "first", sends: [leave], fn: ({ emit }) => emit(leave.create()) })
+          .on(leave, { to: [open], handler: () => ({ state: open }) });
+        machine.state(open).effect({ name: "connect", fn: () => {} });
+      },
+    });
+    const { history } = instrument(actor);
+    expect({ visits: history.stateVisits(), effects: history.effects() }).toEqual({
+      visits: [{ stateName: "home" }, { stateName: "open" }],
+      effects: [
+        { stateName: "home", effectName: "first" },
+        { stateName: "open", effectName: "connect" },
+      ],
+    });
+  });
+
+  test("records no effects of an initial state whose effect threw", () => {
+    const home = state("home")();
+    const actor = Actor({
+      inputs: [],
+      states: [home],
+      initial: home,
+      setup: (machine) => {
+        machine
+          .state(home)
+          .effect({ name: "fail", fn: () => JSON.parse("{") })
+          .effect({ name: "later", fn: () => {} });
+      },
+    });
+    const { history } = instrument(actor);
+    expect({ visits: history.stateVisits(), effects: history.effects() }).toEqual({
+      visits: [{ stateName: "home" }, { stateName: "__error" }],
+      effects: [],
+    });
+  });
 });

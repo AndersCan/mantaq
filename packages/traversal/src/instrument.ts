@@ -1,6 +1,7 @@
 import { createHistory } from "./history.ts";
 import type { History } from "./history.ts";
 import { readEffect } from "./graph.ts";
+import { parseInitialName } from "./parse-graph.ts";
 import type { AnyActor, ErrorInfo, InternalEvent, Snapshot, TransitionInfo } from "@mantaq/core";
 
 type SubscriberEventName = "change" | "done" | "transition" | "error" | "output";
@@ -128,13 +129,25 @@ export function instrument<C>(actor: AnyActor<C>): InstrumentedActor<C> {
   return wrapped;
 }
 
+function recordEarlierEntry(
+  actor: AnyActor<unknown>,
+  entry: { history: History; prefix: string; name: string },
+): void {
+  const stateName = prefixId(entry);
+  entry.history.append({ type: "state_visit", data: { stateName } });
+  // When an initial effect failed, the actor does not tell which ones ran.
+  if (actor.snapshot().error?.event.type === "__init") return;
+  const effects = actor.options?.effects?.[entry.name] ?? [];
+  for (const { name } of effects.flatMap(readEffect)) {
+    entry.history.append({ type: "effect", data: { stateName, effectName: name } });
+  }
+}
+
 function attach(childActor: AnyActor<unknown>, branch: { history: History; prefix: string }): void {
-  const stateName = prefixId({ prefix: branch.prefix, name: childActor.state.name });
-  branch.history.append({ type: "state_visit", data: { stateName } });
-  // The effects of the state the actor is in ran before there was a listener to record them.
-  const entered = childActor.options?.effects?.[childActor.state.name] ?? [];
-  for (const { name } of entered.flatMap(readEffect)) {
-    branch.history.append({ type: "effect", data: { stateName, effectName: name } });
+  // The initial state and the one the actor is in were entered before there was a listener.
+  const initialName = parseInitialName(childActor.options) ?? childActor.state.name;
+  for (const name of new Set([initialName, childActor.state.name])) {
+    recordEarlierEntry(childActor, { history: branch.history, prefix: branch.prefix, name });
   }
 
   childActor.on("transition", {
