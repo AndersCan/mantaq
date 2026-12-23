@@ -18,12 +18,12 @@ The principles behind this are in [vision.md](../vision.md).
 
 ## Now
 
-1. **The first machine you copy shows up as a diagram** (S). The README example is a bare actor, which the tools do not draw. The install page also has a command block that runs two lines together ([#1181](https://github.com/AndersCan/mantaq/issues/1181)), and the skill install should run clean or be explained.
-   - Done when: CI finds the README machine in `viz.json`, the install block copies as separate lines, and the skill install runs clean or the page explains its output.
+1. **The first machine you copy shows up as a diagram** (S). The README example is a bare actor, which the tools do not draw. The install page also has a command block that runs two lines together ([#1181](https://github.com/AndersCan/mantaq/issues/1181)).
+   - Done when: CI finds the README machine in `viz.json`, the install block copies as separate lines, and the install steps run clean.
 2. **ekrooh and justus run the current mantaq** (M). These two apps use mantaq. We publish mantaq, [ekrooh](https://github.com/AndersCan/ekrooh) upgrades, then [justus](https://github.com/AndersCan/justus) takes both at once. This comes before new features. If no new release goes out, both move to 0.12.0.
    - Done when: both install the version `npm view @mantaq/core version` prints, with CI green.
 3. **A stranger reads any diagram correctly** (M). Labels visibly belong to their arrows. An arrow that does nothing says why without opening its `?`. Boards open whole. No other viewer work comes first.
-   - Done when: two fresh readers in a row, without the code, say where each arrow goes and when on team inbox, checkout, retry and one justus machine, matching the code. The viewer source stays within today's 13,798 lines (`.ts` and `.css` in `packages/viz/src/viewer`), counted at review.
+   - Done when: two fresh readers in a row, without the code, say where each arrow goes and when on team inbox, checkout, retry and one justus machine, matching the code. The viewer source stays within today's 13,798 lines (`.ts` and `.css` in `packages/viz/src/viewer`, without `*.test.ts`), counted at review.
 
 ## Next
 
