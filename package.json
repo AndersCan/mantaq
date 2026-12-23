@@ -14,7 +14,7 @@
     "peer:check": "node --import ./scripts/test-home.import.ts --test scripts/core-peer.test.ts",
     "workflows:check": "node --import ./scripts/test-home.import.ts --test scripts/workflows.e2e.test.ts",
     "smoke:pack": "node scripts/pack-smoke.ts",
-    "docs:check": "node scripts/docs-check.ts && node --import ./scripts/test-home.import.ts --test scripts/skill-frontmatter.test.ts scripts/lib/docs-extract.test.ts && node scripts/skill-check.ts",
+    "docs:check": "node scripts/docs-check.ts && node --import ./scripts/test-home.import.ts --test scripts/skill-frontmatter.test.ts scripts/lib/skill-stamps.test.ts scripts/lib/docs-extract.test.ts && node scripts/skill-check.ts",
     "knip": "knip",
     "coverage": "vp run -r coverage",
     "bench": "vp run @mantaq/bench#bench",
