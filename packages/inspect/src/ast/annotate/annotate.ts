@@ -9,7 +9,13 @@ import type {
   VizMachine,
   VizState,
 } from "@mantaq/viz";
-import type { AnalysisSource, FileRead, LoadedSource, LoadSourceOptions } from "../program.ts";
+import type {
+  AnalysisSource,
+  FileRead,
+  LoadedSource,
+  LoadSourceOptions,
+  Registration,
+} from "../program.ts";
 import { payloadFields, payloadSamples } from "../payloads.ts";
 import { machineExports } from "../discover.ts";
 import type { MachineExport } from "../discover.ts";
@@ -33,6 +39,9 @@ export interface HandlerSite {
   /** Leading JSDoc of the registration. null = undocumented. */
   doc: string | null;
 }
+
+/** The actor whose `setup` holds a site's registration; no entry when that is not known. */
+const actorOf = new WeakMap<HandlerSite, NonNullable<Registration["actor"]>>();
 
 /** Handlers and descriptions of one source file. */
 interface FileDocs {
@@ -58,24 +67,24 @@ function sitesOf(options: { loaded: LoadedSource; read: FileRead }): HandlerSite
     const explanation = Either.from(() =>
       explainRegistration(registration, { checker: loaded.checker, root: loaded.root }),
     );
-    return [
-      {
-        state: registration.state,
-        unresolved: registration.unresolved,
-        event: registration.event ?? "",
-        eventPattern: registration.eventPattern,
-        eventDoc: registration.eventDoc,
-        doc: registration.doc,
-        explanation: Either.getOrElse(explanation, {
-          onLeft: (error): VizExplanation => ({
-            status: "not_analyzed",
-            location: null,
-            reason: `analysis failed: ${String(error)}`,
-            snippet: null,
-          }),
+    const site: HandlerSite = {
+      state: registration.state,
+      unresolved: registration.unresolved,
+      event: registration.event ?? "",
+      eventPattern: registration.eventPattern,
+      eventDoc: registration.eventDoc,
+      doc: registration.doc,
+      explanation: Either.getOrElse(explanation, {
+        onLeft: (error): VizExplanation => ({
+          status: "not_analyzed",
+          location: null,
+          reason: `analysis failed: ${String(error)}`,
+          snippet: null,
         }),
-      },
-    ];
+      }),
+    };
+    if (registration.actor !== null) actorOf.set(site, registration.actor);
+    return [site];
   });
 }
 
@@ -135,14 +144,57 @@ function eventMatches(site: HandlerSite, event: string): boolean {
   );
 }
 
-function siteFor(sites: ReadonlyArray<HandlerSite>, edge: VizEdge): HandlerSite | undefined {
-  const state = localState(edge.from);
-  return (
-    sites.findLast((site) => site.state === state && eventMatches(site, edge.event)) ??
-    sites.findLast(
-      (site) => site.state === null && site.unresolved !== true && eventMatches(site, edge.event),
-    )
+/** The state's name as written and each dotted suffix of it, longest first (a region prefix is dropped last). */
+function stateNameCandidates(id: string): string[] {
+  const parts = id.split(".");
+  const suffixes = parts.map((_, index) => parts.slice(index));
+  return suffixes.map((suffix) => suffix.join("."));
+}
+
+/** One arrow, and the machine it is drawn in. */
+interface Arrow {
+  edge: VizEdge;
+  machine: VizMachine;
+}
+
+/** What `site.state` is called in the machine drawn: the prefix of the actor it can belong to. Undefined when the site cannot serve the arrow. */
+function actorPrefix(site: HandlerSite, arrow: Arrow): string | undefined {
+  const { from } = arrow.edge;
+  const names = stateNameCandidates(from).filter((name) => (site.state ?? name) === name);
+  const prefixes = names.map((name) => from.slice(0, from.length - name.length));
+  const drawn = new Set(arrow.machine.states.map((state) => state.id));
+  const states = actorOf.get(site)?.states ?? [];
+  return prefixes.find((prefix) => states.every((name) => drawn.has(`${prefix}${name}`)));
+}
+
+/** The sites of the actor that owns the arrow, as far as the source tells: the one with exactly the states drawn beside it, then the one written in this machine. */
+function ownersFirst(sites: ReadonlyArray<HandlerSite>, arrow: Arrow): ReadonlyArray<HandlerSite> {
+  const { edge, machine } = arrow;
+  const region = machine.states.find((state) => state.id === edge.from)?.region;
+  const beside = machine.states.filter((state) => state.region === region).length;
+  const sameStates = sites.filter((site) => actorOf.get(site)?.states?.length === beside);
+  const fitting = sameStates.length === 0 ? sites : sameStates;
+  const written = fitting.filter((site) => actorOf.get(site)?.machine === machine.id);
+  return written.length === 0 ? fitting : written;
+}
+
+/** The registration that serves the arrow (the last one written wins), "ambiguous" when two actors of the file could own it. */
+function siteFor(
+  sites: ReadonlyArray<HandlerSite>,
+  arrow: Arrow,
+): HandlerSite | "ambiguous" | undefined {
+  const { event } = arrow.edge;
+  const matching = sites.filter(
+    (site) =>
+      site.unresolved !== true &&
+      eventMatches(site, event) &&
+      actorPrefix(site, arrow) !== undefined,
   );
+  const owners = ownersFirst(matching, arrow);
+  const named = owners.filter((site) => site.state !== null);
+  const serving = named.length === 0 ? owners : named;
+  const actors = new Set(serving.map((site) => actorOf.get(site)?.at));
+  return actors.size > 1 ? "ambiguous" : serving.at(-1);
 }
 
 function eventDocFrom(options: { other: FileDocs; id: string }): string | null {
@@ -154,23 +206,35 @@ function eventDocFrom(options: { other: FileDocs; id: string }): string | null {
   );
 }
 
+interface MachineSource {
+  file: string;
+}
+
+function severalActors({ from, event }: VizEdge, options: MachineSource): string {
+  return `handlers for (${localState(from)}, ${event}) found in more than one actor of ${options.file}`;
+}
+
 /**
  * The one other file that registers (state, event), or why there is not exactly one.
  * Several files: the one nearest the machine file by imports wins, so a copied
  * draft is read instead of the original another file still imports.
  */
 function elsewhereSite(
-  edge: VizEdge,
+  arrow: Arrow,
   context: { docs: SourceDocs; file: string },
 ): { supplier: FileDocs; site: HandlerSite } | string {
+  const { edge } = arrow;
   const found = context.docs.elsewhere.flatMap((other) => {
-    const site = siteFor(other.sites, edge);
+    const site = siteFor(other.sites, arrow);
     return site ? [{ file: other.file, depth: other.depth, site, supplier: other }] : [];
   });
   const nearest = Math.min(...found.map((entry) => entry.depth));
   const closest = found.filter((entry) => entry.depth === nearest);
   const [first, second] = closest;
-  if (first && second === undefined) return first;
+  if (first && second === undefined) {
+    const { site, supplier } = first;
+    return site === "ambiguous" ? severalActors(edge, first) : { site, supplier };
+  }
   const state = localState(edge.from);
   return first
     ? `handlers for (${state}, ${edge.event}) found in more than one file: ${closest.map((entry) => entry.file).join(", ")}`
@@ -189,9 +253,10 @@ function unresolvedReason(edge: VizEdge, sites: ReadonlyArray<HandlerSite>): str
 }
 
 function explain(
-  edge: VizEdge,
+  arrow: Arrow,
   context: { docs: SourceDocs; file: string },
 ): { explanation: VizExplanation | null; doc: string | null; supplier: FileDocs | null } {
+  const { edge } = arrow;
   if (edge.kind === "initial") return { explanation: null, doc: null, supplier: null };
   if (edge.kind === "effect") {
     const docs = context.docs.effectDocs.get(localState(edge.from));
@@ -201,9 +266,11 @@ function explain(
       supplier: null,
     };
   }
-  const own = siteFor(context.docs.sites, edge);
-  if (own) return { explanation: own.explanation, doc: own.doc, supplier: null };
-  const other = elsewhereSite(edge, context);
+  const own = siteFor(context.docs.sites, arrow);
+  if (own !== undefined && own !== "ambiguous") {
+    return { explanation: own.explanation, doc: own.doc, supplier: null };
+  }
+  const other = own === "ambiguous" ? severalActors(edge, context) : elsewhereSite(arrow, context);
   if (typeof other === "string") {
     const reason = unresolvedReason(edge, context.docs.sites) ?? other;
     return {
@@ -358,13 +425,6 @@ interface EffectKey {
   effect: string;
 }
 
-/** The state's name as written and each dotted suffix of it, longest first (a region prefix is dropped last). */
-function stateNameCandidates(id: string): string[] {
-  const parts = id.split(".");
-  const suffixes = parts.map((_, index) => parts.slice(index));
-  return suffixes.map((suffix) => suffix.join("."));
-}
-
 function timeoutsOf(notes: StateNotes, options: EffectKey): VizEffect["timeouts"] {
   for (const name of stateNameCandidates(options.state)) {
     const key = `${name}\u0000${options.effect}`;
@@ -411,7 +471,7 @@ export function annotateWith(machine: VizMachine, context: AnnotateContext): Viz
         : null;
       return { ...edge, explanation, doc: null };
     }
-    const { supplier, ...explained } = explain(edge, { docs: analysis[1], file });
+    const { supplier, ...explained } = explain({ edge, machine }, { docs: analysis[1], file });
     if (supplier !== null) suppliers.add(supplier);
     return declaredBranches({ edge: { ...edge, ...explained }, edges: machine.edges });
   });

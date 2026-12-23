@@ -26,6 +26,7 @@ describe("chain reader", () => {
       { kind: "on", state: "b", event: "GO", doc: "Back to a from b.", line: 23 },
       { kind: "on", state: "b", event: "STOP", doc: undefined, line: 24 },
       { kind: "onAny", state: undefined, event: "STOP", doc: "Any state: halt.", line: 31 },
+      { kind: "on", state: "a", event: "STOP", doc: undefined, line: 32 },
     ]);
   });
 
@@ -47,6 +48,6 @@ describe("chain reader", () => {
 
   test('a call on a variable, such as observer.on("transition", ...), is not a registration', () => {
     const events = (read()?.registrations ?? []).map((each) => each.event);
-    expect(events).toEqual(["GO", "STOP", "GO", "STOP", "STOP"]);
+    expect(events).toEqual(["GO", "STOP", "GO", "STOP", "STOP", "STOP"]);
   });
 });
