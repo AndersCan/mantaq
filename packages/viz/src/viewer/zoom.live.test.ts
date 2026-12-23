@@ -249,7 +249,8 @@ describe("the wires of a board", () => {
     const wires = [...both.querySelectorAll("g.message path")];
     expect(wires).toHaveLength(2);
     for (const wire of wires) {
-      expect(wire.getAttribute("marker-end")).toBe("url(#viz-arrow)");
+      const arrowhead = wire.closest("svg")?.querySelector("marker")?.id;
+      expect(wire.getAttribute("marker-end")).toBe(`url(#${arrowhead})`);
       expect(wire.hasAttribute("marker-start")).toBe(false);
     }
   });

@@ -60,13 +60,28 @@ function classes(names: Record<string, boolean>): string {
     .join(" ");
 }
 
-function defs(doc: Document): SVGDefsElement {
+/** The document a drawing is made in, and the id of the drawing's own arrowhead. */
+interface Pen {
+  doc: Document;
+  arrowhead: string;
+}
+
+let drawings = 0;
+
+/** Each drawing has an arrowhead id of its own: `url(#id)` takes the first on the page, and one inside a hidden drawing draws nothing. */
+function penFor(doc: Document): Pen {
+  drawings += 1;
+  return { doc, arrowhead: `viz-arrow-${drawings}` };
+}
+
+function defs(options: Pen): SVGDefsElement {
+  const { doc, arrowhead } = options;
   return svg(doc, "defs", {}, [
     svg(
       doc,
       "marker",
       {
-        id: "viz-arrow",
+        id: arrowhead,
         viewBox: "0 0 10 10",
         refX: 10,
         refY: 5,
@@ -431,7 +446,7 @@ function edgeLabel(doc: Document, placed: PlacedEdge): SVGElement {
 }
 
 function edgeGroup(
-  doc: Document,
+  { doc, arrowhead }: Pen,
   placed: PlacedEdge,
   context: { machine: VizMachine; callbacks: GraphCallbacks },
 ): SVGGElement {
@@ -457,7 +472,7 @@ function edgeGroup(
       svg(doc, "path", { class: "hit", d: placed.path, "aria-hidden": "true" }),
       svg(doc, "path", {
         d: placed.path,
-        "marker-end": "url(#viz-arrow)",
+        "marker-end": `url(#${arrowhead})`,
         style:
           internal === true || edge.kind === "stay"
             ? `--viz-dot-gap: ${placed.dotGap.toFixed(1)}`
@@ -503,12 +518,18 @@ function helpGroup(doc: Document, options: HelpOptions): SVGGElement {
   return group;
 }
 
-function entryArrow(doc: Document, entry: { from: Point; to: Point }): SVGGElement {
+interface EntryEnds {
+  from: Point;
+  to: Point;
+}
+
+function entryArrow(options: Pen, entry: EntryEnds): SVGGElement {
+  const { doc, arrowhead } = options;
   return svg(doc, "g", { class: "entry", "aria-hidden": "true" }, [
     svg(doc, "circle", { cx: entry.from.x, cy: entry.from.y, r: 6 }),
     svg(doc, "path", {
       d: `M${entry.from.x},${entry.from.y} L${entry.to.x},${entry.to.y}`,
-      "marker-end": "url(#viz-arrow)",
+      "marker-end": `url(#${arrowhead})`,
     }),
   ]);
 }
@@ -534,7 +555,8 @@ function graphWidth(units: number): string {
   return `--graph-floor: ${size(LABEL_FLOOR_REM)}rem; --graph-cap: ${size(LABEL_CAP_EM)}em; --graph-natural: ${natural}px`;
 }
 
-function messageGroup(doc: Document, message: PlacedMessage): SVGElement {
+function messageGroup(options: Pen, message: PlacedMessage): SVGElement {
+  const { doc, arrowhead } = options;
   return svg(
     doc,
     "g",
@@ -547,7 +569,7 @@ function messageGroup(doc: Document, message: PlacedMessage): SVGElement {
     [
       svg(doc, "path", {
         d: message.path,
-        "marker-end": "url(#viz-arrow)",
+        "marker-end": `url(#${arrowhead})`,
         style: `--viz-dot-gap: ${message.dotGap}`,
       }),
     ],
@@ -621,6 +643,7 @@ export function renderGraph(
     return html(doc, "p", { class: "load-error", role: "alert" }, [`Cannot draw ${machine.id}.`]);
   }
   const { layout: placed, overlaps } = layout[1];
+  const pen = penFor(doc);
   const units = placed.width;
   const width = Math.ceil(units);
   const height = Math.ceil(placed.height);
@@ -640,18 +663,18 @@ export function renderGraph(
       ...(overlaps.length === 0 ? {} : { "data-overlaps": overlaps.length }),
     },
     [
-      defs(doc),
+      defs(pen),
       ...placed.regions.map((region) =>
         regionGroup(doc, region, machine.maps.includes(region.region)),
       ),
-      ...placed.messages.map((message) => messageGroup(doc, message)),
+      ...placed.messages.map((message) => messageGroup(pen, message)),
       ...placed.edges.flatMap((edge) => [
-        edgeGroup(doc, edge, { machine, callbacks }),
+        edgeGroup(pen, edge, { machine, callbacks }),
         ...(callbacks.details === undefined
           ? []
           : [helpGroup(doc, { placed: edge, details: callbacks.details, machine })]),
       ]),
-      ...placed.entries.map((entry) => entryArrow(doc, entry)),
+      ...placed.entries.map((entry) => entryArrow(pen, entry)),
       ...placed.nodes.map((node) => nodeGroup(node, { doc, callbacks, drawn: machine })),
     ],
   );
@@ -687,7 +710,8 @@ function arrowAria(arrow: FlowArrow): string {
   return `${kind}: ${from} to ${to} on ${event}`;
 }
 
-function arrowGroup(doc: Document, arrow: FlowArrow): SVGElement {
+function arrowGroup(options: Pen, arrow: FlowArrow): SVGElement {
+  const { doc, arrowhead } = options;
   const { from, to, event } = arrow.handoff;
   const sends = `${from} sends ${event} to ${to}, seen in replayed runs`;
   // A forward arrow a back arrow crosses gets a canvas-coloured halo under it, so the crossing reads as a jump.
@@ -708,7 +732,7 @@ function arrowGroup(doc: Document, arrow: FlowArrow): SVGElement {
       ...(crossed ? [svg(doc, "path", { class: "halo", d: arrow.path })] : []),
       svg(doc, "path", {
         d: arrow.path,
-        "marker-end": "url(#viz-arrow)",
+        "marker-end": `url(#${arrowhead})`,
         "stroke-dasharray": arrow.back ? "4 3" : null,
         style: `--viz-dot-gap: ${arrow.dotGap}`,
       }),
@@ -747,7 +771,8 @@ export function renderBoard(doc: Document, options: BoardOptions): SVGSVGElement
     ...board.arrows.filter((arrow) => arrow.back),
     ...board.arrows.filter((arrow) => !arrow.back),
   ];
-  const wires = backFirst.map((arrow) => arrowGroup(doc, arrow));
+  const pen = penFor(doc);
+  const wires = backFirst.map((arrow) => arrowGroup(pen, arrow));
   const boxes = board.boxes.map((box) => {
     const group = svg(
       doc,
@@ -785,6 +810,6 @@ export function renderBoard(doc: Document, options: BoardOptions): SVGSVGElement
       role: "group",
       "aria-label": boardAria(board),
     },
-    [defs(doc), ...wires, ...boxes],
+    [defs(pen), ...wires, ...boxes],
   );
 }

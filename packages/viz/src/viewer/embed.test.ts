@@ -111,9 +111,10 @@ describe("mountVizText", () => {
     const root = mount(serializeViz({ schemaVersion: VIZ_SCHEMA_VERSION, machines: [machine] }));
     const markerOf = (id: string) =>
       root.querySelector(`[data-edge-id="${id}"] path:not(.hit)`)?.getAttribute("marker-end");
-    expect(markerOf("open-stay-open")).toBe("url(#viz-arrow)");
-    expect(markerOf("open-go-done")).toBe("url(#viz-arrow)");
-    expect(root.querySelector("#viz-arrow-loop")).toBeNull();
+    const markers = [...root.querySelectorAll(".graph marker")];
+    expect(markers).toHaveLength(1);
+    expect(markerOf("open-stay-open")).toBe(`url(#${markers[0].id})`);
+    expect(markerOf("open-go-done")).toBe(`url(#${markers[0].id})`);
   });
 
   test("without a driver the panel is the Details tab only, with no Send", () => {
