@@ -58,10 +58,15 @@ function issuesHtml(source: string, options: IssuesHtmlOptions): string {
   return reference.innerHTML;
 }
 
+/** The markup without the number each drawing gives its own arrowhead. */
+function markupOf(root: Element): string {
+  return root.innerHTML.replaceAll(/viz-arrow-\d+/g, "viz-arrow");
+}
+
 function viewerHtmlOf(source: string, options: ViewerHtmlOptions): string {
   const reference = document.createElement("div");
   mountVizText(reference, { source, text: options.text });
-  return reference.innerHTML;
+  return markupOf(reference);
 }
 
 function throwingFetch(): Promise<PageResponse> {
@@ -249,7 +254,7 @@ describe("startPage", () => {
       EventSource: sse.EventSource,
       now: () => new Date(0),
     });
-    expect(root.innerHTML).toEqual(viewerHtmlOf("/a.json", { text: shopText }));
+    expect(markupOf(root)).toEqual(viewerHtmlOf("/a.json", { text: shopText }));
   });
 
   test("fetched text that is not viz JSON is reported by mountVizText, with the url as source", async () => {
@@ -261,7 +266,7 @@ describe("startPage", () => {
       EventSource: sse.EventSource,
       now: () => new Date(0),
     });
-    expect(root.innerHTML).toEqual(viewerHtmlOf("/a.json", { text: "{" }));
+    expect(markupOf(root)).toEqual(viewerHtmlOf("/a.json", { text: "{" }));
   });
 
   test("a document page fetches once and resolves to a stop that leaves the root as it is", async () => {

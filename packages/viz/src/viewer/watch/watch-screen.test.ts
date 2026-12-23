@@ -171,9 +171,11 @@ describe("watchScreen", () => {
     const { send } = screen(root);
     send(open("a"));
     send(firstStep("a"));
-    const before = root.innerHTML;
+    // Each drawing gives its own arrowhead a number; what is compared is the walk.
+    const drawn = (): string => root.innerHTML.replaceAll(/viz-arrow-\d+/g, "viz-arrow");
+    const before = drawn();
     send(laterStep("a"));
-    expect(root.innerHTML).not.toBe(before);
+    expect(drawn()).not.toBe(before);
   });
 
   test("a later step of a machine whose mount threw mounts it again with its driver", () => {
