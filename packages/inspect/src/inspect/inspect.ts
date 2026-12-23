@@ -144,7 +144,16 @@ function warningsOf(machine: VizMachine): string[] {
         `effect ${effect} in ${state.id} sends ${event}, but ${state.id} has no handler for it`,
     ),
   );
-  return [...routing, ...sends];
+  return [...routing, ...sends, ...dottedNames(machine)];
+}
+
+/** A state id is `<region>.<state>`, so the diagram splits a name with a dot. */
+function dottedNames(machine: VizMachine): string[] {
+  const dotted = machine.states.filter((state) => state.label.includes("."));
+  return dotted.map(
+    (state) =>
+      `state "${state.label}" has a dot in its name, so the diagram draws it in a region "${state.region}" that the machine does not have. Rename it.`,
+  );
 }
 
 /** An actor a factory made, and the whole `{ actor, ... }` result. */
