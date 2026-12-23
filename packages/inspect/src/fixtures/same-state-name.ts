@@ -137,7 +137,8 @@ type WireBuilder = ActorBuilder<
   readonly [typeof wire],
   readonly [],
   readonly [],
-  Record<string, unknown>
+  Record<string, unknown>,
+  undefined
 >;
 
 function wireToA(m: WireBuilder): void {
