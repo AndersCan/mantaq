@@ -8,7 +8,7 @@ import type {
   VizStep,
 } from "@mantaq/viz";
 import type { ActorMapLike } from "@mantaq/viz/internal";
-import { contextJson, jsonOf, regionActors } from "@mantaq/viz/internal";
+import { contextJson, isActor, jsonOf, regionActors } from "@mantaq/viz/internal";
 import { applyStep, contextText, eventCatalog, targetOf } from "../fuzz/run.ts";
 import type { AnyActor, VirtualClock } from "@mantaq/core";
 import { Either } from "@mantaq/utils";
@@ -257,12 +257,31 @@ function stepOn(at: Stepping, step: VizStep): VizLiveStep | undefined {
   return log[0];
 }
 
-/** The state name of every region, as one comparable string. */
-function regionsOf(at: Stepping): string {
-  return JSON.stringify([
-    ...regionActors(at.actor).map((each) => [each.path, each.actor.state.name]),
-    ...Object.entries(at.actors).map(([name, part]) => [name, part.state.name]),
-  ]);
+/** Where one part is: state, payload and context. Reads only, so it is safe on the live actor. */
+function placeOf(part: AnyActor<unknown>): unknown[] {
+  const payload = jsonOf(part.snapshot().payload) ?? null;
+  return [part.state.name, payload, contextText(part)];
+}
+
+/** Where the actor and every region below it are, by path. */
+function placesOf(name: string, actor: AnyActor<unknown>): unknown[] {
+  const regions = regionActors(actor).map((each) => [each.path, placeOf(each.actor)]);
+  return [name, placeOf(actor), regions];
+}
+
+/** Where every part of the session is, as one comparable string: the machine, its regions, the returned machines and each map child. */
+function whereText(at: Stepping): string {
+  const children = Object.entries(at.maps).flatMap(([name, map]) =>
+    map
+      .keys()
+      .toSorted()
+      .map((key) => {
+        const child = map.get(key);
+        return [name, isActor(child) ? placesOf(key, child) : key];
+      }),
+  );
+  const others = Object.entries(at.actors).map(([name, part]) => placesOf(name, part));
+  return JSON.stringify([placesOf("", at.actor), others, children]);
 }
 
 function retire(copy: Session): void {
@@ -392,11 +411,7 @@ export function createDriver(target: FuzzTarget, options: DriverOptions = {}): V
     const copy = start(target, true);
     const result = Either.from(() => {
       for (const done of live.steps) stepOn(copy, done);
-      const same =
-        copy.actor.state.name === live.actor.state.name &&
-        regionsOf(copy) === regionsOf(live) &&
-        contextText(copy.actor) === contextText(live.actor);
-      return same ? (stepOn(copy, candidate) ?? null) : null;
+      return whereText(copy) === whereText(live) ? (stepOn(copy, candidate) ?? null) : null;
     });
     retire(copy);
     return Either.isRight(result) ? result[1] : null;
