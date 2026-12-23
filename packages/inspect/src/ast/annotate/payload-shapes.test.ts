@@ -50,3 +50,16 @@ test("a field the shapes type differently is asked for as JSON", () => {
   const score = found?.fields["RATE"]?.find((field) => field.name === "score");
   expect(score).toMatchObject({ type: "number | string", input: "json", choices: [], sample: 1 });
 });
+
+test("a payload that is itself a branded value has a sample and no fields", () => {
+  expect(found?.samples["GREET"]).toEqual(["sample"]);
+  expect(inputs("GREET")).toBeUndefined();
+});
+
+test("an event two actors of a machine take with different payloads has the samples and fields of both", () => {
+  expect(found?.samples["PING"]).toEqual([{ count: 1 }, { name: "sample" }]);
+  expect(inputs("PING")).toEqual([
+    { name: "count", input: "number", choices: [], optional: true },
+    { name: "name", input: "text", choices: [], optional: true },
+  ]);
+});

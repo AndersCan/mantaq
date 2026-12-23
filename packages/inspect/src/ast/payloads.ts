@@ -169,8 +169,9 @@ function exampleOf(
  * members. Null when the type is not a plain object type. Function-typed
  * properties are skipped.
  */
-export function fieldsOf(type: ts.Type, walk: Walk): VizField[] | null {
+export function fieldsOf(given: ts.Type, walk: Walk): VizField[] | null {
   const { checker } = walk;
+  const type = unbranded(given);
   if (type.isUnion()) return fieldsOfAny(type.types, walk);
   const plain =
     (type.getFlags() & ts.TypeFlags.Object || type.isIntersection()) &&

@@ -144,34 +144,13 @@ function actorTypes(
   return [main, ...others];
 }
 
-/** The payload types of the shapes with a literal `type`, by that type. An event whose payload is a union has one shape per member in `send`. */
-function payloadsById(
-  checker: ts.TypeChecker,
-  at: { shapes: ReadonlyArray<ts.Type>; node: ts.Node },
-): Map<string, ts.Type[]> {
-  const { shapes, node } = at;
-  const found = new Map<string, ts.Type[]>();
-  for (const shape of shapes) {
-    const typeProperty = shape.getProperty("type");
-    const payloadProperty = shape.getProperty("payload");
-    if (typeProperty === undefined || payloadProperty === undefined) continue;
-    const id = checker.getTypeOfSymbolAtLocation(typeProperty, node);
-    if (!id.isStringLiteral()) continue;
-    const payload = checker.getNonNullableType(
-      checker.getTypeOfSymbolAtLocation(payloadProperty, node),
-    );
-    found.set(id.value, [...(found.get(id.value) ?? []), payload]);
-  }
-  return found;
-}
-
-/** Payload types per event id, from the unions the actors' `send` accepts, their internal events and the refs in the result's `events` map. Each shape needs a literal `type` and a `payload`. */
+/** Payload types per event id, from the unions the actors' `send` accepts, their internal events and the refs in the result's `events` map. Each shape needs a literal `type` and a `payload`. An event whose payload is a union has one type per member. */
 function payloadTypes(
   checker: ts.TypeChecker,
   context: { type: ts.Type; unwrap: MachineExport["unwrap"]; node: ts.Node },
-): Map<string, ts.Type[]> {
+): Map<string, Set<ts.Type>> {
   const { type, node } = context;
-  const sent = actorTypes(checker, context).flatMap((actorType) => {
+  const sendShapes = actorTypes(checker, context).flatMap((actorType) => {
     const send = actorType.getProperty("send");
     const parameter =
       send === undefined
@@ -182,14 +161,25 @@ function payloadTypes(
           )[0]?.parameters[0];
     return parameter === undefined
       ? []
-      : [membersOf(checker.getTypeOfSymbolAtLocation(parameter, node))];
+      : membersOf(checker.getTypeOfSymbolAtLocation(parameter, node));
   });
-  const refs = [...refShapes(checker, { type, node }), ...internalShapes(checker, context)];
-  return new Map(
-    [...sent, ...refs.map((shape) => [shape])].flatMap((shapes) => [
-      ...payloadsById(checker, { shapes, node }),
-    ]),
-  );
+  const found = new Map<string, Set<ts.Type>>();
+  for (const shape of [
+    ...sendShapes,
+    ...refShapes(checker, { type, node }),
+    ...internalShapes(checker, context),
+  ]) {
+    const typeProperty = shape.getProperty("type");
+    const payloadProperty = shape.getProperty("payload");
+    if (typeProperty === undefined || payloadProperty === undefined) continue;
+    const id = checker.getTypeOfSymbolAtLocation(typeProperty, node);
+    if (!id.isStringLiteral()) continue;
+    const payload = checker.getNonNullableType(
+      checker.getTypeOfSymbolAtLocation(payloadProperty, node),
+    );
+    found.set(id.value, new Set([...(found.get(id.value) ?? []), ...membersOf(payload)]));
+  }
+  return found;
 }
 
 /**
@@ -203,7 +193,7 @@ function samplesFromTypes(
 ): Record<string, VizJson[]> {
   const entries = [...payloadTypes(checker, context)].flatMap(
     ([id, payloads]): Array<[string, VizJson[]]> => {
-      const samples = samplesOfAny(payloads, { checker, node: context.node, depth: 0 });
+      const samples = samplesOfAny([...payloads], { checker, node: context.node, depth: 0 });
       return samples.length === 0 ? [] : [[id, samples]];
     },
   );
@@ -217,7 +207,7 @@ function fieldsFromTypes(
 ): Record<string, VizField[]> {
   const entries = [...payloadTypes(checker, context)].flatMap(
     ([id, payloads]): Array<[string, VizField[]]> => {
-      const fields = fieldsOfAny(payloads, { checker, node: context.node, depth: 0 });
+      const fields = fieldsOfAny([...payloads], { checker, node: context.node, depth: 0 });
       return fields === null || fields.length === 0 ? [] : [[id, fields]];
     },
   );
