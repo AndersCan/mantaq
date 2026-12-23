@@ -19,6 +19,7 @@ import { enteredGroupOf } from "../groups/group-machine.ts";
 import { html } from "../dom.ts";
 import type { Viewport } from "../viewport/viewport.ts";
 import { viewportOnCanvas } from "../canvas-navigation/canvas-viewport.ts";
+import { currentViewerOf } from "./current-viewer.ts";
 import type { ViewState } from "./view-state.ts";
 import type { FlowTrail } from "./viewer-options.ts";
 
@@ -320,19 +321,15 @@ function outsideText(from: KeepCurrentOptions): string | undefined {
   return `The walk is in ${listed}, outside group ${group.name}.${hint}`;
 }
 
-export interface ListenWidthOptions {
-  refit: () => void;
-}
-
-/** Calls `refit` when a resize changes the canvas's width, and on entering or leaving full screen; a change of height alone, as when a phone's address bar hides, calls nothing. */
-export function listenWidth(root: HTMLElement, options: ListenWidthOptions): void {
+/** Refits the root's current viewer when a resize changes the canvas's width, and on entering or leaving full screen; a change of height alone, as when a phone's address bar hides, calls nothing. Call once per root. */
+export function listenWidth(root: HTMLElement): void {
   function canvasWidth(): number {
     return (root.querySelector<HTMLElement>(".canvas") ?? root).clientWidth;
   }
   let width = canvasWidth();
   function refitHere(): void {
     width = canvasWidth();
-    if (root.isConnected) options.refit();
+    if (root.isConnected) currentViewerOf(root)?.refit();
   }
   root.ownerDocument.defaultView?.addEventListener("resize", () => {
     if (canvasWidth() !== width) refitHere();

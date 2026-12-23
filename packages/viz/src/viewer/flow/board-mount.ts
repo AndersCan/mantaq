@@ -3,6 +3,7 @@ import type { VizDocument, VizOutputRoutes } from "../../schema.ts";
 import { flowOfDocument } from "./flow.ts";
 import { html } from "../dom.ts";
 import { WATCH_NO_ORDER } from "../watch-texts/texts.ts";
+import { clearCurrentViewer } from "../mount/current-viewer.ts";
 
 /** Board width in units where the board has no size yet (not laid out). */
 const BOARD_UNITS_UNMEASURED = 800;
@@ -30,6 +31,7 @@ const unmountOf = new WeakMap<HTMLElement, () => void>();
  */
 export function mountFlowBoard(root: HTMLElement, options: FlowBoardOptions): () => void {
   unmountOf.get(root)?.();
+  clearCurrentViewer(root);
   const doc = root.ownerDocument;
   const flow = flowOfDocument(options.viz.machines, options.routes ?? {});
   const canvas = html(doc, "div", { class: "canvas" });

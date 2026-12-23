@@ -1,15 +1,7 @@
-/** Each viewer root's latest Escape handler: a viewer drawn again on the same root replaces it. */
-const handlers = new WeakMap<HTMLElement, () => boolean>();
+import { currentViewerOf } from "./current-viewer.ts";
 
 /** The viewer that takes Escape on a page where nothing has focus: the one last touched, or the one a link opened. */
 const owners = new WeakMap<Document, HTMLElement>();
-
-export interface EscapeOptions {
-  /** Closes an open Details, else goes back one level; false when there was nothing to do. */
-  escape: () => boolean;
-  /** "claim": a link opened this viewer on a path, so it takes Escape until another viewer is touched. */
-  opened: "claim" | "plain";
-}
 
 /** True for a key meant for something else: a text field, or the host's own screen in the Screen tab. */
 function isElsewhere(target: EventTarget | null): boolean {
@@ -34,24 +26,27 @@ function ownsUnfocusedEscape(root: HTMLElement): boolean {
 
 function answer(root: HTMLElement, event: KeyboardEvent): void {
   if (event.key !== "Escape" || event.defaultPrevented) return;
-  if (handlers.get(root)?.() === true) event.preventDefault();
+  if (currentViewerOf(root)?.escape() === true) event.preventDefault();
 }
 
 /**
- * Escape anywhere in the viewer calls its handler, except in a text field or
- * the Screen tab.
- * With nothing focused, as after a click on text or a link opening the page,
- * it calls the handler of the viewer last touched, or of the one a link opened.
- * Listens once per root.
+ * A viewer that a link opened on a path takes Escape on a page where nothing
+ * has focus, until another viewer is touched.
  */
-export function listenEscape(root: HTMLElement, options: EscapeOptions): void {
+export function claimEscape(root: HTMLElement): void {
   const doc = root.ownerDocument;
-  const listening = handlers.has(root);
-  handlers.set(root, options.escape);
   const owner = owners.get(doc);
-  const free = owner === undefined || !owner.isConnected;
-  if (options.opened === "claim" && free) owners.set(doc, root);
-  if (listening) return;
+  if (owner === undefined || !owner.isConnected) owners.set(doc, root);
+}
+
+/**
+ * Escape anywhere in the viewer calls the current viewer's escape, except in a
+ * text field or the Screen tab. With nothing focused, as after a click on text
+ * or a link opening the page, it calls that of the viewer last touched, or of
+ * the one a link opened. Call once per root.
+ */
+export function listenEscape(root: HTMLElement): void {
+  const doc = root.ownerDocument;
   function claim(): void {
     owners.set(doc, root);
   }
