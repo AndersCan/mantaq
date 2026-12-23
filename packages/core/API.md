@@ -583,7 +583,7 @@ type CreatedOfEvent<T extends string, P> = P extends void ? { type: T } : { type
 
 ### EffectInput
 
-Argument to every effect. `signal` ties lifetime to state exit; `emit` sends events back into the machine; `state` is the entered state, `event` caused it. Effects run exactly once per state entry. The initial state runs its effects at construction (`event` is the synthetic `{ type: "__init" }`), and terminal states run theirs on entry.
+Argument to every effect. `signal` ties lifetime to state exit; `emit` sends events back into the machine; `state` is the entered state, `event` caused it. Effects run exactly once per state entry. The initial state runs its effects at construction (`event` is the synthetic `{ type: "__init" }`); what they emit is handled once all of them ran, as on any entry, and terminal states run theirs on entry.
 
 ```ts
 interface EffectInput<ActorContext, Payload = unknown, Emit = InternalEvent, Time = Clock> {
