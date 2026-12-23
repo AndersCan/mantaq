@@ -444,9 +444,10 @@ export function machineFindings(machine: VizMachine): VizFinding[] {
     )
     .map((state) => {
       const incoming = incomingInto(machine, state.id).map(arrowText);
-      const how =
-        state.initial || incoming.length === 0
-          ? `The machine starts in ${state.id}`
+      const how = state.initial
+        ? `The machine starts in ${state.id}`
+        : incoming.length === 0
+          ? `An arrow with an unknown target may lead into ${state.id}`
           : `The machine gets to ${state.id} by ${names(incoming)}`;
       return finding({
         kind: "deadEnd",

@@ -473,6 +473,17 @@ describe("unreachable proof", () => {
     expect(dead?.steps).toEqual([]);
     expect(dead?.noReplay).toBe("a is the start state, so there is nothing to replay.");
   });
+
+  test("a dead end no known arrow leads into is not called the start state", () => {
+    const machine = build({
+      initial: "a",
+      states: [vizState("a", { initial: true }), vizState("b")],
+      edges: [{ ...vizEdge("a", "b", "x"), to: null }],
+    });
+    const dead = machineFindings(machine).find((f) => f.kind === "deadEnd");
+    expect(dead?.state).toBe("b");
+    expect(dead?.proof).toContain("An arrow with an unknown target may lead into b,");
+  });
 });
 
 describe("unhandledEvent", () => {
