@@ -118,7 +118,7 @@ function branchesOf(expr: ts.Expression | undefined, at: Path): void {
 
 /** Conditions that all hold, as one: each that binds weaker than `&&` in parentheses. */
 function all(conditions: ReadonlyArray<string>): string {
-  const isLoose = (condition: string) => / (\|\||\?\?|\?|=>) /.test(condition);
+  const isLoose = (condition: string) => /\|\||\?(?!\.)|=>/.test(condition);
   return conditions.map((each) => (isLoose(each) ? `(${each})` : each)).join(" && ");
 }
 
