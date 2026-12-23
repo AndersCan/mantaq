@@ -14,12 +14,12 @@ function matchFrom(patternParts: string[]) {
 
       if (end === patternParts.length - 1) return true;
 
-      const regionSnap = options.snapshot.regions[patternParts[end + 1]];
-      if (!regionSnap) return false;
+      const regionName = patternParts[end + 1];
+      if (!Object.hasOwn(options.snapshot.regions, regionName)) return false;
 
       if (end + 1 === patternParts.length - 1) return true;
 
-      return matchRegion({ snapshot: regionSnap, index: end + 2 });
+      return matchRegion({ snapshot: options.snapshot.regions[regionName], index: end + 2 });
     }
 
     return false;
