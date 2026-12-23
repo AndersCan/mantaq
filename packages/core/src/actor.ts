@@ -61,6 +61,13 @@ function isInitialDeclared(names: ReadonlySet<string>, options: { candidate: Any
   return true;
 }
 
+/** `m.any()` handlers are stored under "Any" and a dead actor is in "__error", so no state can have these names. */
+function hasNoReservedName(states: readonly AnyStateRef[]): true {
+  const taken = states.find(({ name }) => name === "Any" || name === "__error");
+  if (taken) throw new Error(`[Actor] state name "${taken.name}" is reserved`);
+  return true;
+}
+
 export interface ActorOptions<
   States extends readonly AnyStateRef[],
   Inputs extends readonly AnyEventRef[],
@@ -201,6 +208,7 @@ export function Actor<
     },
   });
 
+  hasNoReservedName(options.states);
   const initState = resolveInitial(options.initial);
   isInitialDeclared(new Set(options.states.map((entry) => entry.name)), { candidate: initState });
   currentState = initState;
