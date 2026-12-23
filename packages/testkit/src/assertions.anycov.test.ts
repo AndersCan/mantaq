@@ -69,4 +69,50 @@ describe("any-edge coverage with a state's own handler", () => {
       assertAllTransitionsVisited(harness.graph, { history: harness.history }),
     ).not.toThrow();
   });
+
+  test("RESET moved by the state's own handler to the any-edge's target does not cover the any-edge", () => {
+    const resetEvent = event("RESET")();
+    const stateA = state("a")();
+    const stateB = state("b")();
+    const actor = Actor({
+      inputs: [resetEvent],
+      states: [stateA, stateB],
+      initial: stateA,
+      setup: (machine) => {
+        machine.state(stateA).on(resetEvent, { to: [stateB], handler: () => ({ state: stateB }) });
+        machine.any().on(resetEvent, { to: [stateB], handler: () => ({ state: stateB }) });
+      },
+    });
+    const harness = createTestHarness(actor);
+    harness.send(resetEvent.create());
+    expect(harness.coverage().transitions.uncovered).toEqual([{ from: "*", event: "RESET" }]);
+
+    harness.send(resetEvent.create());
+    expect(harness.coverage().transitions.uncovered).toEqual([]);
+  });
+
+  test("RESET in a region state with a dot in its name covers the region's any-edge", () => {
+    const resetEvent = event("RESET")();
+    const dotted = state("x.y")();
+    const root = state("root")();
+    const region = Actor({
+      inputs: [resetEvent],
+      states: [dotted],
+      initial: dotted,
+      setup: (machine) => {
+        machine.any().on(resetEvent, { handler: () => ({}) });
+      },
+    });
+    const actor = Actor({
+      inputs: [resetEvent],
+      states: [root],
+      initial: root,
+      regions: { r: region },
+      setup: () => {},
+    });
+    const harness = createTestHarness(actor);
+    region.send(resetEvent.create());
+    expect(harness.history.transitions().map((record) => record.from)).toEqual(["r.x.y"]);
+    expect(() => harness.assertAllTransitionsVisited()).not.toThrow();
+  });
 });

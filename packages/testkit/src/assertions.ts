@@ -1,7 +1,7 @@
 import type { AnyActor } from "@mantaq/core";
 import type { ActorGraph, History } from "@mantaq/traversal";
 import { INITIAL_NODE_ID, isAnyNode } from "@mantaq/traversal";
-import { isAnyEdgeFired, topLevelStateIds } from "./coverage.ts";
+import { isEdgeFired, isFired } from "./coverage.ts";
 
 /**
  * Assertion-style precondition. A violated assertion is a programmer bug in
@@ -32,8 +32,6 @@ export function assertAllTransitionsVisited(
   graph: ActorGraph,
   checked: { history: History },
 ): void {
-  const fired = checked.history.firedTransitions();
-  const records = checked.history.transitions();
   const edges = graph.edges.filter(
     (edge) =>
       edge.source !== INITIAL_NODE_ID &&
@@ -41,12 +39,8 @@ export function assertAllTransitionsVisited(
       !edge.isUndetermined &&
       !edge.isInternal,
   );
-  const rootStateIds = topLevelStateIds(graph);
-  const missing = edges.filter((edge) =>
-    isAnyNode(edge.source)
-      ? !isAnyEdgeFired(edge, { records, rootStateIds })
-      : !fired.has(`${edge.source}:${edge.label}`),
-  );
+  const run = { graph, records: checked.history.transitions() };
+  const missing = edges.filter((edge) => !isEdgeFired(edge, run));
   isFailed({
     holds: missing.length === 0,
     detail: `assertAllTransitionsVisited failed: transitions not visited: ${missing
@@ -74,7 +68,7 @@ export function assertTransitionVisited(
   expected: { from: string; event: string },
 ): void {
   isFailed({
-    holds: history.firedTransitions().has(`${expected.from}:${expected.event}`),
+    holds: isFired(history.transitions(), expected),
     detail: `assertTransitionVisited failed: transition "${expected.from}:${expected.event}" was not visited`,
   });
 }
@@ -84,7 +78,7 @@ export function assertTransitionNeverVisited(
   banned: { from: string; event: string },
 ): void {
   isFailed({
-    holds: !history.firedTransitions().has(`${banned.from}:${banned.event}`),
+    holds: !isFired(history.transitions(), banned),
     detail: `assertTransitionNeverVisited failed: transition "${banned.from}:${banned.event}" was visited`,
   });
 }
