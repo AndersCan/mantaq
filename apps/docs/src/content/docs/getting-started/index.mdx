@@ -29,12 +29,6 @@ npm install @mantaq/core @mantaq/sugar
 npm install -D vitest
 ```
 
-`@mantaq/sugar` adds helpers such as `withTimeout`. Step 8 is the first to use it.
+Save the code as `src/meal.ts`. Every later step shows that whole file again, with the new lines highlighted, so each step replaces the file. `npx tsc --noEmit` checks it.
 
-Keep `strict` on; the examples rely on it. `tsconfig.json` has no `strict` line because TypeScript 6 and later turn it on by default. This prints `default: true` to confirm; if it prints `false`, add `"strict": true` under `compilerOptions`:
-
-```sh
-npx tsc --help --all | grep -A3 -x -- --strict | tail -1
-```
-
-Put each file from this guide in `src/`.
+The files compile under the `tsconfig.json` that Vite writes. In a project you already have, set `"module": "esnext"` and `"moduleResolution": "bundler"`, and with TypeScript 5 also `"strict": true`.

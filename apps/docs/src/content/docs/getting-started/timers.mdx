@@ -18,8 +18,9 @@ Waiting is part of the behaviour: food left on the stove burns. Treating time as
 <Step n={8}>
   After 10 seconds in `cooking`, `cookTimer` uses `withTimeout` to send `overcooked`, which moves
   the person back to `hungry` with no plate. The stove here is instant, so `cooked` arrives first
-  and stops `cookTimer`. A timer needs a clock: create receives one, and you pass it to `Actor`.
-  Leave it out and TypeScript reports an error on the timer.
+  and stops `cookTimer`. A timer needs a clock: `create` now takes `{clock}` and passes it to
+  `Actor`. Without it, TypeScript reports an error on the timer. `meal.create()` runs on real time,
+  and a test passes its own clock.
 </Step>
 
 A timer belongs to the state whose effect starts it: leaving `cooking` stops `cookTimer`, so a late
