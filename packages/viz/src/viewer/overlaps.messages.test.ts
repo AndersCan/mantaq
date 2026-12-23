@@ -1,6 +1,7 @@
 import type { VizState } from "../schema.ts";
 import type { MachineLayout, PlacedEdge, PlacedState } from "./layout.ts";
-import { overlapsOf, pathPoints } from "./overlaps.ts";
+import { cornersOf } from "./path-corners.ts";
+import { overlapsOf } from "./overlaps.ts";
 import { expect, test } from "vite-plus/test";
 
 function node(id: string, x: number, y = 100): PlacedState {
@@ -45,7 +46,7 @@ const edge: PlacedEdge = {
   },
   target: "C",
   path: "M100,118 L100,160 L200,160",
-  points: pathPoints("M100,118 L100,160 L200,160"),
+  points: cornersOf("M100,118 L100,160 L200,160"),
   label: { x: 200, y: 100, width: 22, height: 16 },
   text: { x: 200, y: 100 },
   dotGap: 6,
@@ -57,7 +58,7 @@ function layoutWith(message: string): MachineLayout {
     height: 200,
     nodes: [node("A", 100), node("B", 300), node("C", 240, 160)],
     edges: [edge],
-    messages: [{ from: "A", to: "B", path: message, points: pathPoints(message), dotGap: 6 }],
+    messages: [{ from: "A", to: "B", path: message, points: cornersOf(message), dotGap: 6 }],
     regions: [],
     entries: [],
   };

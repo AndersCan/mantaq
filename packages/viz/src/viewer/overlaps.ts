@@ -81,39 +81,6 @@ function samplePolyline(points: ReadonlyArray<Point>): Point[] {
   return out;
 }
 
-/** Points of an SVG path as written today: `M`/`L` lines and `C` Béziers sampled at t = 0.02 steps. */
-export function pathPoints(path: string): Point[] {
-  const tokens = path.match(/[MLC]|-?\d+(?:\.\d+)?/g) ?? [];
-  const points: Point[] = [];
-  let command = "M";
-  let index = 0;
-  const number = (): number => Number(tokens[index++]);
-  while (index < tokens.length) {
-    const token = tokens[index];
-    if (token === "M" || token === "L" || token === "C") {
-      command = token;
-      index++;
-    }
-    if (command === "C") {
-      const start = points.at(-1) ?? { x: 0, y: 0 };
-      const c1 = { x: number(), y: number() };
-      const c2 = { x: number(), y: number() };
-      const end = { x: number(), y: number() };
-      for (let step = 1; step <= 50; step++) {
-        const t = step * 0.02;
-        const u = 1 - t;
-        points.push({
-          x: u ** 3 * start.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t ** 3 * end.x,
-          y: u ** 3 * start.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t ** 3 * end.y,
-        });
-      }
-    } else {
-      points.push({ x: number(), y: number() });
-    }
-  }
-  return points;
-}
-
 function pointToBox(point: Point, box: Box): number {
   const dx = Math.max(Math.abs(point.x - box.x) - box.width / 2, 0);
   const dy = Math.max(Math.abs(point.y - box.y) - box.height / 2, 0);
@@ -613,7 +580,7 @@ function nodeOverlaps(shapes: Shapes, add: Add): void {
 
 /**
  * Every overlap in a layout, as plain data. Pure, never mutates, sorted by
- * (rule, a, b). Works on today's `MachineLayout`: Béziers are sampled and a
+ * (rule, a, b). Routes are sampled between their corners, and a
  * label's size comes from its text.
  */
 export function overlapsOf(layout: MachineLayout): Overlap[] {
@@ -677,9 +644,4 @@ export function labelClashesOf(layout: MachineLayout): LabelClashes {
     if (one !== undefined) one.label = moved.label;
   }
   return { count, settle };
-}
-
-/** One line per overlap, for a failing assertion's message. */
-export function overlapLines(overlaps: ReadonlyArray<Overlap>): string[] {
-  return overlaps.map((o) => `${o.rule}: ${o.a} / ${o.b} (${o.gap}px)`);
 }
