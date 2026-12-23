@@ -121,7 +121,7 @@ describe("payload reads through destructuring", () => {
     });
   });
 
-  test("a default value and a rest element in the payload pattern are read without a payload path for the rest", () => {
-    expect(analyzed("restAndDefault")?.payloadReads).toEqual(["amount"]);
+  test("a field with a default value and a field read through the rest of the pattern are payload reads", () => {
+    expect(analyzed("restAndDefault")?.payloadReads).toEqual(["amount", "ok"]);
   });
 });

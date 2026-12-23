@@ -215,7 +215,8 @@ function bindPayload(name: ts.BindingName, at: { scope: HandlerScope; path: stri
   if (!ts.isObjectBindingPattern(name)) return;
   for (const element of name.elements) {
     const key = element.propertyName ?? element.name;
-    // A rest element holds whatever the pattern leaves over, not a field of its own name.
+    // A rest element holds fields of the same object, not a field of its own name.
+    if (element.dotDotDotToken !== undefined) bindPayload(element.name, at);
     if (!ts.isIdentifier(key) || element.dotDotDotToken !== undefined) continue;
     bindPayload(element.name, {
       scope: at.scope,
