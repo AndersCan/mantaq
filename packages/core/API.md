@@ -10,52 +10,45 @@ absent here is a guard violation, and vice versa.
 
 ### Actor
 
-The runtime: current state, context, queue, clock, regions, effects. The only thing you construct.
+The runtime: current state, context, queue, clock, regions, effects. A plain function: no `new`. `on("change", { fn })` also calls `fn` once when you subscribe, with the current snapshot.
 
 ```ts
-class Actor<
+function Actor<
   const States extends readonly AnyStateRef[],
   const Inputs extends readonly AnyEventRef[],
   const Internal extends readonly AnyEventRef[] = readonly [],
   const Outputs extends readonly AnyEventRef[] = readonly [],
   ActorContext = Record<string, unknown>,
-> {
+  Time extends Clock | undefined = undefined,
+>(
+  options: ActorOptions<States, Inputs, Internal, Outputs, ActorContext, Time>,
+): Actor<States, Inputs, Internal, Outputs, ActorContext, Time>;
+
+interface Actor<States, Inputs, Internal, Outputs, ActorContext, Time> {
   state: States[number] | ErrorState;
   /** Only when `clock` was given; `undefined` otherwise. */
-  readonly clock: Clock | undefined;
+  readonly clock: Time;
   readonly context: ActorContext;
   readonly regions: Record<string, AnyActor>;
-  constructor(options: {
-    inputs: Inputs;
-    outputs?: Outputs;
-    internal?: Internal;
-    states: States;
-    initial: InitialState<States[number]>;
-    context?: ActorContext;
-    clock?: Clock;
-    internalBudget?: number;
-    setup: SetupFn<States, Inputs, Internal, Outputs, ActorContext>;
-    regions?: Record<string, AnyActor>;
-  });
+  /** The options above plus the built maps, for tooling. See BuiltMaps. */
+  readonly options: object;
   send(event: CreatedOf<Inputs[number]>): void;
   snapshot(): Snapshot<ActorContext>;
   on(
     event: "change",
-    fn: (snapshot: Snapshot<ActorContext>, prev: Snapshot<ActorContext>) => void,
+    options: { fn: (snapshot: Snapshot<ActorContext>, prev: Snapshot<ActorContext>) => void },
   ): () => void;
-  on(event: "done", fn: () => void): () => void;
-  on(
-    event: "transition",
-    fn: (info: { event: InternalEvent; from: string; to: string }) => void,
-  ): () => void;
-  on(event: "error", fn: (info: ErrorInfo) => void): () => void;
-  on(event: "output", fn: (event: InternalEvent) => void): () => void;
+  on(event: "done", options: { fn: () => void }): () => void;
+  on(event: "transition", options: { fn: (info: TransitionInfo) => void }): () => void;
+  on(event: "error", options: { fn: (info: ErrorInfo) => void }): () => void;
+  on(event: "output", options: { fn: (event: InternalEvent) => void }): () => void;
   inject(event: InternalEvent): void;
   recover(target: { state: States[number]; context: ActorContext }): void;
   settled(): Promise<void>;
+  pendingEffectCount(): number;
   dispose(): void;
 }
-const a = new Actor({
+const a = Actor({
   inputs: [click],
   states: [idle],
   initial: idle,
@@ -69,13 +62,16 @@ a.send(click.create());
 Deterministic `Clock` for tests. Time advances only when you say so; drive the machine without sleeping. Delay semantics: `NaN` and `±Infinity` **throw** `RangeError` (programmer error); negative and `0` clamp to `0` for timeouts (fire at the next advance) and to a `1ms` floor for intervals (a `0ms` interval would spin the synchronous advance loop forever). Finite positive values schedule at their real deadline.
 
 ```ts
-class VirtualClock implements Clock {
+function VirtualClock(): VirtualClock;
+
+interface VirtualClock extends Clock {
   advance(ms: number): void; // fire everything due, then drain
   hasPending(): boolean;
   pendingTimers(): Array<{ id: number; deadline: number; ms: number; eventName?: string }>;
   setDrain(fn: () => void): void;
 }
-clock.setTimeout(10, () => {});
+const clock = VirtualClock();
+clock.setTimeout(10, { cb: () => {} });
 clock.advance(10); // fires now, synchronously
 ```
 
@@ -120,9 +116,10 @@ const ready = state("ready")<{ n: number }>();
 A declared state: literal name, optional payload, finality. The name is the type, so `actor.state` unions correctly.
 
 ```ts
-class StateRef<T extends string, Payload = unknown, IsFinal extends boolean = false> {
+interface StateRef<T extends string = string, Payload = unknown, IsFinal extends boolean = false> {
   readonly name: T;
   readonly isFinal: IsFinal;
+  regions(options: Record<string, { initial: string; states: Record<string, AnyStateRef> }>): this;
   final(): StateRef<T, Payload, true>;
   create(payload: Payload): { state: StateRef<T, Payload, IsFinal>; payload: Payload };
 }
@@ -132,10 +129,10 @@ const entered = ready.create({ n: 1 });
 
 ### isStateRef
 
-Type guard: narrows `unknown` to `AnyStateRef` without touching the class prototype, so fakes and structural refs pass.
+Type guard: narrows `unknown` to `StateRef`. Only a ref that `state()` made passes; an object of the same shape does not.
 
 ```ts
-function isStateRef(anyValue: unknown): anyValue is AnyStateRef;
+function isStateRef(anyValue: unknown): anyValue is StateRef;
 isStateRef(idle); // true
 isStateRef({ name: "fake" }); // false
 ```
@@ -157,7 +154,7 @@ const move = event("MOVE")<{ x: number; y: number }>();
 A declared event: literal type plus optional payload. Creates the event objects `send` accepts and handlers receive.
 
 ```ts
-class EventRef<const T extends string, Payload extends object | void = void> {
+interface EventRef<T extends string = string, Payload extends object | void = void> {
   readonly type: T;
   create(): Payload extends void ? { type: T } : void;
   create(payload: Payload): Payload extends void ? { type: T } : { type: T; payload: Payload };
@@ -172,7 +169,7 @@ if (move.is(evt)) evt.payload.x; // narrowed
 User land. The record you pass to the constructor, mutated freely in handlers. The handle passed to transition handlers and effects as `{ context }`. `get()` returns the live record; `set(value)` is the write signal. Calling `set()` emits a `change` event even when the reference is unchanged (so an object mutated in place still signals by being passed to `set`). Context is never deep-compared.
 
 ```ts
-class Context<T> {
+interface Context<T> {
   get(): T;
   set(value: T): void;
 }
@@ -255,6 +252,21 @@ type ErrorReason =
   | "unhandled";
 ```
 
+### TransitionInfo
+
+What `on("transition", { fn })` reports for one handled event.
+
+```ts
+interface TransitionInfo {
+  event: InternalEvent;
+  from: string;
+  to: string;
+  transitioned: boolean;
+  /** Names of effects invoked on entry into `to`, in registration order. */
+  effects: string[];
+}
+```
+
 ### TransitionResult
 
 What a transition handler returns: an optional target state (with optional payload), and/or events to emit. Each `emit` entry is a created event, so a declared event with a payload must be emitted with that payload; the declared `AllowedEmit` constrains the `type`.
@@ -273,21 +285,28 @@ type TransitionResult<
 
 ### ActorOptions
 
-The `Actor` constructor options, as a nameable type.
+The options of `Actor`, as a nameable type.
 
 ```ts
-type ActorOptions<States, Inputs, Internal, Outputs, ActorContext = Record<string, unknown>> = {
+interface ActorOptions<
+  States,
+  Inputs,
+  Internal,
+  Outputs,
+  ActorContext = Record<string, unknown>,
+  Time extends Clock | undefined = Clock | undefined,
+> {
   inputs: Inputs;
   outputs?: Outputs;
   internal?: Internal;
   states: States;
   context?: ActorContext;
   initial: InitialState<States[number]>;
-  clock?: Clock;
+  clock?: Time;
   internalBudget?: number;
-  setup: SetupFn<States, Inputs, Internal, Outputs, ActorContext>;
+  setup: SetupFn<States, Inputs, Internal, Outputs, ActorContext, NoInfer<Time>>;
   regions?: Record<string, AnyActor>;
-};
+}
 ```
 
 ### InitialState
@@ -313,33 +332,39 @@ Recovery does **not** re-run the target state's effects and does not re-arm its 
 actor.recover({ state: idle, context: { retries: 0 } });
 ```
 
-### on("transition", fn)
+### on("transition", { fn })
 
 Observability hook fired for every **handled** event (matched a state or `m.any().on` handler), including self-transitions and no-op results, with the real event, internal events from effects included. `from` is the state before dispatch, `to` is the event's own transition target (captured before any cascade runs, so cascaded internal events each report their own `from`/`to` correctly). `transitioned` is true when a state step was applied (including self-transitions, whose effects re-run). `effects` lists the names of the target state's effects that actually ran on entry, in registration order. Not fired for dropped events. This is the instrumentation primitive behind `@mantaq/test`'s coverage.
 
 ```ts
-actor.on("transition", ({ event, from, to, transitioned, effects }) => {
-  console.log(`${from} --${event.type}--> ${to}${transitioned ? "" : " (no-op)"}`, effects);
+actor.on("transition", {
+  fn: ({ event, from, to, transitioned, effects }) => {
+    console.log(`${from} --${event.type}--> ${to}${transitioned ? "" : " (no-op)"}`, effects);
+  },
 });
 ```
 
-### on("error", fn)
+### on("error", { fn })
 
 Fired once when the machine dies into the error state, with the `ErrorInfo` describing why. Pair it with `recover` for app-level recovery, or with `snapshot().error` for read-only observation (the error state is terminal, `done` is also set). Like all subscribers, a throw inside the handler is swallowed and never affects the machine.
 
 ```ts
-actor.on("error", (info) => {
-  console.error(`died on ${info.event.type}:`, info.error);
+actor.on("error", {
+  fn: (info) => {
+    console.error(`died on ${info.event.type}:`, info.error);
+  },
 });
 ```
 
-### on("output", fn)
+### on("output", { fn })
 
 Fires for **output** events. Events whose type is not a declared input or internal event. The primary source is regions: a parent actor automatically receives each child's declared outputs here (the child→parent wiring is built in). Any event pushed via `inject` whose type is neither an input nor an internal type also routes to output subscribers. This is the seam for fanning child work back up to a coordinator.
 
 ```ts
-actor.on("output", (event) => {
-  console.log(`child emitted ${event.type}`, event.payload);
+actor.on("output", {
+  fn: (event) => {
+    console.log(`child emitted ${event.type}`, event.payload);
+  },
 });
 ```
 
@@ -371,19 +396,23 @@ interface AnyActor<C = Record<string, unknown>> {
   clock?: Clock | undefined;
   regions: Record<string, AnyActor>;
   context?: C;
-  send(event: AnyEventRef | InternalEvent): void;
+  send(event: InternalEvent): void;
   snapshot(): Snapshot<C>;
-  on(event: "change", fn: (snapshot: Snapshot<C>, prev: Snapshot<C>) => void): () => void;
-  on(event: "done", fn: () => void): () => void;
-  on(event: "transition", fn: (info: TransitionInfo) => void): () => void;
-  on(event: "error", fn: (info: ErrorInfo) => void): () => void;
-  on(event: "output", fn: (event: InternalEvent) => void): () => void;
+  on(
+    event: "change",
+    options: { fn: (snapshot: Snapshot<C>, prev: Snapshot<C>) => void },
+  ): () => void;
+  on(event: "done", options: { fn: () => void }): () => void;
+  on(event: "transition", options: { fn: (info: TransitionInfo) => void }): () => void;
+  on(event: "error", options: { fn: (info: ErrorInfo) => void }): () => void;
+  on(event: "output", options: { fn: (event: InternalEvent) => void }): () => void;
   inject(event: InternalEvent): void;
   recover(target: { state: AnyStateRef; context: C }): void;
   settled(): Promise<void>;
   dispose(): void;
   options?: {
     transitions?: Record<string, Record<string, unknown>>;
+    targets?: Record<string, Record<string, string[]>>;
     effects?: Record<string, unknown[]>;
     states?: ReadonlyArray<{ name: string; isFinal: boolean }>;
   };
@@ -398,11 +427,10 @@ Abstraction over time so the machine is deterministic. `setDrain` is optional; `
 interface Clock {
   setTimeout(
     ms: number,
-    cb: () => void,
-    options?: { signal?: AbortSignal; eventName?: string },
+    options: { cb: () => void; signal?: AbortSignal; eventName?: string },
   ): number;
   clearTimeout(id: number): void;
-  setInterval(ms: number, cb: () => void, options?: { signal?: AbortSignal }): number;
+  setInterval(ms: number, options: { cb: () => void; signal?: AbortSignal }): number;
   clearInterval(id: number): void;
   now(): number;
   setDrain?(fn: () => void): void;
@@ -416,28 +444,28 @@ The type-safe transition/effect registrar passed to `setup`. Targets validate ag
 `to` lists every state the handler may return. The handler's return type is narrowed to `to[number]`, so returning an unlisted state fails to compile; omit `to` for a handler that only stays. The builder records `to` in `BuiltMaps.targets`, so the full transition graph is static data: tooling reads it without running a handler.
 
 ```ts
-class ActorBuilder<States, Inputs, Internal, Outputs, ActorContext> {
+interface ActorBuilder<States, Inputs, Internal, Outputs, ActorContext, Time = Clock> {
   state<S extends States[number]>(stateRef: S): StateBuilder<S>;
   any(): AnyStateBuilder;
 }
 
-class AnyStateBuilder {
+interface AnyStateBuilder {
   on<E extends Inputs[number] | Internal[number], To extends States[number][]>(
     event: E,
     options: { to?: To; handler: Handler<To[number]> },
   ): this;
 }
 
-class StateBuilder<S> extends AnyStateBuilder {
+interface StateBuilder<S> extends AnyStateBuilder {
   effect<const E extends readonly Internal[number][] | undefined>(definition: {
     name: string;
     sends?: E;
-    fn: EffectFn<ActorContext, PayloadOf<S>, EmitOf<E>>;
+    fn: EffectFn<ActorContext, PayloadOf<S>, EmitOf<E>, Time>;
   }): this;
 }
 // EmitOf<E> = the created events listed in `sends`; any InternalEvent when `sends` is omitted
-// Handler<To> = (event, opts: { context: Context<ActorContext>; actor: AnyActor }) =>
-//   { state?: To; payload?: unknown; emit?: Array<{ type: string; payload?: unknown }> }
+// Handler<To> = (event, opts: { context: Context<ActorContext>; actor: AnyActor;
+//   state: { name; payload } }) => TransitionResult<To> | void   // `state` is the current state
 m.state(idle).on(click, {
   to: [active],
   handler: () => ({ state: active, emit: [pong.create()] }),
@@ -456,11 +484,11 @@ m.state(active).effect({
 
 ### SetupFn
 
-The setup callback type. Receives the builder and wires the machine; invoked by the `Actor` constructor before any event can be sent.
+The setup callback type. Receives the builder and wires the machine; invoked by `Actor()` before any event can be sent.
 
 ```ts
-type SetupFn<States, Inputs, Internal, Outputs, ActorContext> = (
-  m: ActorBuilder<States, Inputs, Internal, Outputs, ActorContext>,
+type SetupFn<States, Inputs, Internal, Outputs, ActorContext, Time = Clock> = (
+  m: ActorBuilder<States, Inputs, Internal, Outputs, ActorContext, Time>,
 ) => void;
 ```
 
@@ -480,7 +508,7 @@ interface BuiltMaps<States extends readonly AnyStateRef[], ActorContext> {
 
 ### PayloadOf
 
-Lifts a `StateRef` to its declared payload type. The type `m.effect` infers for `state.payload`.
+Lifts a `StateRef` to its declared payload type. The type `m.state(s).effect` infers for `state.payload`.
 
 ```ts
 type PayloadOf<S extends AnyStateRef> =
@@ -498,12 +526,16 @@ type EventTypeOf<E extends AnyEventRef> =
 
 ### TransitionHandler
 
-The transition handler signature: receives the runtime event and `{ context, actor }`, returns a `TransitionResult`.
+The transition handler signature: receives the runtime event and `{ context, actor, state }`, returns a `TransitionResult`.
 
 ```ts
 type TransitionHandler<States extends readonly AnyStateRef[], ActorContext> = (
   event: InternalEvent,
-  opts: { context: Context<ActorContext>; actor: AnyActor },
+  opts: {
+    context: Context<ActorContext>;
+    actor: AnyActor;
+    state: { name: string; payload: unknown };
+  },
 ) => TransitionResult<States[number], string>;
 ```
 
@@ -544,7 +576,7 @@ type CreatedOfEvent<T extends string, P> = P extends void ? { type: T } : { type
 Argument to every effect. `signal` ties lifetime to state exit; `emit` sends events back into the machine; `state` is the entered state, `event` caused it. Effects run exactly once per state entry. The initial state runs its effects at construction (`event` is the synthetic `{ type: "__init" }`), and terminal states run theirs on entry.
 
 ```ts
-interface EffectInput<ActorContext, Payload = unknown, Emit = InternalEvent> {
+interface EffectInput<ActorContext, Payload = unknown, Emit = InternalEvent, Time = Clock> {
   signal: AbortSignal;
   state: { name: string; payload: Payload };
   event: InternalEvent;
@@ -567,9 +599,9 @@ payload generic (`state("idle")()`) keep `payload: unknown`.
 An effect function, run on state entry; the signal aborts on state exit or actor halt. May return a promise for async work. A rejected promise is contained the same way as a synchronous throw and kills the machine.
 
 ```ts
-type EffectFn<ActorContext, Payload = unknown, Emit = InternalEvent> = (
-  input: EffectInput<ActorContext, Payload, Emit>,
-) => void | Promise<void>;
+type EffectFn<ActorContext, Payload = unknown, Emit = InternalEvent, Time = Clock> = (
+  input: EffectInput<ActorContext, Payload, Emit, Time>,
+) => void | Promise<void>; // or any thenable
 m.state(loading).effect({
   name: "fetchUrl",
   fn: ({ signal, emit, state }) => {
@@ -616,11 +648,3 @@ document is the oracle for API taste. The product.
 - **Freeze discipline.** Every entry above is a promise. Changing a signature or
   removing a name is breaking; do it deliberately, update this document in the
   same commit, and let the guard prove both in sync.
-
-# `@mantaq/core` Public API Contract
-
-The frozen, hand-curated public surface of `@mantaq/core`. Everything here is
-stable; anything not here is not public.
-
-Single entry point: `packages/core/src/index.ts`. A name exported there and
-absent here is a guard violation, and vice versa.
