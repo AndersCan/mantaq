@@ -85,10 +85,17 @@ describe("live step text", () => {
   );
 
   test("the text of an event id with none of the marks is the id itself", () => {
-    const ids = ["go", "50%", "a%20b", "a@b", "jobs.DONE"];
+    const ids = ["go", "50%", "a%20b", "a%3Db", "x%25", "a@b", "jobs.DONE"];
     expect(ids.map((event) => encodeLiveStep({ kind: "event", event, payload: null }))).toEqual(
       ids,
     );
-    expect(decodeLiveSteps(ids)).toHaveLength(ids.length);
+    expect(decodeLiveSteps(ids).map((step) => step.kind === "event" && step.event)).toEqual(ids);
   });
+
+  test.each(["=", "==1", "=%E0%A4%A", "upload>=", ">=a", "=a=nope"])(
+    "%s is no step and ends the list",
+    (text) => {
+      expect(decodeLiveSteps([text, "go"])).toEqual([]);
+    },
+  );
 });

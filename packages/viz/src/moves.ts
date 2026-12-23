@@ -88,22 +88,31 @@ export function unhandledSends(
   );
 }
 
-const ESCAPES = [
-  ["%", "%25"],
-  ["=", "%3D"],
-  [">", "%3E"],
-  ["@", "%40"],
-] as const;
-
-/** An event id for a step or payload entry, where `=`, `>` and a first `@` mean something. Only an id that holds one of them, or text that reads as its escape, is changed. */
+/**
+ * An event id for a step or payload entry, where `=`, `>` and a first `@` mean something: an id
+ * that holds one is written `=<percent-encoded>`. No other entry has a `=` where its id starts, so
+ * every other id is read as written.
+ */
 export function encodeEventId(event: string): string {
-  if (!/[=>]|^@|%(25|3D|3E|40)/.test(event)) return event;
-  return ESCAPES.reduce((text, [from, to]) => text.replaceAll(from, to), event);
+  return /[=>]|^@/.test(event) ? `=${encodeURIComponent(event)}` : event;
 }
 
-/** Inverse of `encodeEventId`. */
-export function decodeEventId(text: string): string {
-  return text.replaceAll(/%(?:25|3D|3E|40)/g, (found) => decodeURIComponent(found));
+/** Inverse of `encodeEventId`; null when the text holds no id. */
+export function decodeEventId(text: string): string | null {
+  if (!text.startsWith("=")) return text === "" ? null : text;
+  const event = Either.from(() => decodeURIComponent(text.slice(1)));
+  return Either.isLeft(event) || event[1] === "" ? null : event[1];
+}
+
+/** An entry `<head>=<json>` in two: an encoded id starts with a `=` of its own at `idAt`. */
+export function splitEntry(
+  entry: string,
+  options: { idAt: number },
+): { head: string; json: string | undefined } {
+  const { idAt } = options;
+  const cut = entry.indexOf("=", entry[idAt] === "=" ? idAt + 1 : 0);
+  if (cut === -1) return { head: entry, json: undefined };
+  return { head: entry.slice(0, cut), json: entry.slice(cut + 1) };
 }
 
 /**
@@ -143,7 +152,7 @@ function parseJson(text: string): { value: VizJson } | null {
 function decodeHead(head: string): { event: string; actor: { actor?: VizActorRef } } | null {
   const arrow = head.indexOf(">");
   const event = decodeEventId(arrow === -1 ? head : head.slice(arrow + 1));
-  if (event === "" || arrow === 0) return null;
+  if (event === null || arrow === 0) return null;
   if (arrow === -1) return { event, actor: {} };
   const ref = decodeActor(head.slice(0, arrow));
   return ref === null ? null : { event, actor: { actor: ref } };
@@ -155,13 +164,12 @@ function decodeLiveStep(text: string): VizStep | null {
     const ms = Number(text.slice(1));
     return text.length > 1 && Number.isFinite(ms) && ms >= 0 ? { kind: "advance", ms } : null;
   }
-  const cut = text.indexOf("=");
-  const head = decodeHead(cut === -1 ? text : text.slice(0, cut));
-  if (head === null) return null;
-  const { event, actor } = head;
-  if (cut === -1) return { kind: "event", event, payload: null, ...actor };
-  const payload = parseJson(text.slice(cut + 1));
-  return payload === null ? null : { kind: "event", event, payload: payload.value, ...actor };
+  const actor = /^[^=>]*>/.exec(text)?.[0] ?? "";
+  const { head, json } = splitEntry(text, { idAt: actor.length });
+  const sent = decodeHead(head);
+  const payload = json === undefined ? { value: null } : parseJson(json);
+  if (sent === null || payload === null) return null;
+  return { kind: "event", event: sent.event, payload: payload.value, ...sent.actor };
 }
 
 /** Steps from a shared link, up to the first one that does not parse. */
