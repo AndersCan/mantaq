@@ -8,16 +8,14 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
 
 concurrency:
-  # Per-ref: serialize a branch's releases, don't cancel in-flight ones
+  # Per ref, which is per PR for pull requests: a new push cancels the check it
+  # supersedes. A push to main waits instead: a running release is never cancelled.
   group: bumpy-release-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
     if: github.event_name == 'pull_request' && !github.event.pull_request.draft
-    concurrency:
-      group: bumpy-check-${{ github.event.pull_request.number }}
-      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -69,21 +67,18 @@ jobs:
             done < <(git diff --name-only "$old" ${new:+"$new"} -- '*package.json' 2>/dev/null)
             return 1
           }
-          # `bumpy version` deletes the .bumpy/*.md files it consumes. A version
-          # edit by hand leaves them alone, so it must not pass as a bump PR.
-          # Args are the same as version_changed.
+          # `bumpy version` deletes the .bumpy/*.md files it consumes and bumps the
+          # packages they release; dependents follow without a file of their own.
+          # A hand edit leaves the files alone. Args are the same as version_changed.
           bump_files_consumed() {
-            local base="$1" head="${2:-}" old new
+            local base="$1" head="${2:-}" old
             if [ -n "$head" ]; then
               old=$(git merge-base "$base" "$head" 2>/dev/null) || true
-              new="$head"
             else
               old="$base"
-              new=""
             fi
             [ -n "$old" ] || return 1
-            git diff --name-only --diff-filter=D "$old" ${new:+"$new"} -- '.bumpy/*.md' 2>/dev/null \
-              | grep -vx '.bumpy/README.md' | grep -q .
+            node "$BUMP_CONSUMED" "$old" ${head:+"$head"}
           }
           base="${{ github.event.pull_request.base.sha }}"
           head="${{ github.event.pull_request.head.sha }}"
@@ -102,6 +97,7 @@ jobs:
           exit $code
         env:
           GH_TOKEN: ${{ github.token }}
+          BUMP_CONSUMED: ${{ github.workspace }}/scripts/lib/bump-consumed.ts
 
   # Versioning is manual (run `bumpy version` locally, commit via PR).
   # `plan` detects what a push to main means: `publish` when versions were

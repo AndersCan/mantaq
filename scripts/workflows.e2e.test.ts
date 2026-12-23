@@ -20,7 +20,8 @@ interface WorkflowJob {
 
 interface WorkflowFile {
   permissions?: Record<string, string>;
-  jobs?: Record<string, WorkflowJob>;
+  concurrency?: Record<string, string | boolean>;
+  jobs?: Record<string, WorkflowJob & { concurrency?: unknown }>;
 }
 
 function load(file: string): WorkflowFile {
@@ -71,7 +72,13 @@ function gateFns(): string {
     assert.ok(match, `${name} function not found in release.yml`);
     fns.push(match[0]);
   }
-  return fns.join("\n");
+  const helper = join(
+    new URL("..", import.meta.url).pathname,
+    "scripts",
+    "lib",
+    "bump-consumed.ts",
+  );
+  return [`BUMP_CONSUMED='${helper}'`, ...fns].join("\n");
 }
 
 /**
@@ -132,6 +139,8 @@ interface ClassifyOptions {
   consumed?: boolean;
   /** Name of the bump file the PR deletes. Default "feat.md". */
   bumpFile?: string;
+  /** Package the deleted bump file releases. Default "demo". */
+  releaseName?: string;
 }
 
 /**
@@ -139,13 +148,13 @@ interface ClassifyOptions {
  * that range, and returns "changed" or "unchanged".
  */
 function classify(before: string, options: ClassifyOptions): string {
-  const { after, consumed = true, bumpFile = "feat.md" } = options;
+  const { after, consumed = true, bumpFile = "feat.md", releaseName = "demo" } = options;
   const dir = mkdtempSync(join(tmpdir(), "wf-test-"));
   try {
     execFileSync("git", ["init", "-q", dir]);
     if (consumed) {
       mkdirSync(join(dir, ".bumpy"));
-      writeFileSync(join(dir, ".bumpy", bumpFile), '---\n"demo": minor\n---\n\nfeat\n');
+      writeFileSync(join(dir, ".bumpy", bumpFile), `---\n"${releaseName}": minor\n---\n\nfeat\n`);
     }
     const base = commitPackageJson({ dir, body: before, message: "base" });
     if (consumed) rmSync(join(dir, ".bumpy"), { recursive: true, force: true });
@@ -177,6 +186,17 @@ void test("a hand-edited root version with no bump file does not pass the bump c
 void test("a dependency-only edit does not bypass the bump check", () => {
   const extra = '  "dependencies": {\n    "left-pad": "1.0.0"\n  },\n';
   assert.equal(classify(pkg(), { after: pkg({ extra }) }), "unchanged");
+});
+
+void test("a hand-edited version does not pass on an unrelated deleted bump file", () => {
+  assert.equal(
+    classify(pkg(), {
+      after: pkg({ version: "1.0.1" }),
+      bumpFile: "other.md",
+      releaseName: "other",
+    }),
+    "unchanged",
+  );
 });
 
 void test("a nested version key does not bypass the bump check", () => {
@@ -311,4 +331,13 @@ void test("the fallback gate passes a committed version bump that deletes its bu
     }),
     "changed",
   );
+});
+
+void test("the release check cancels superseded PR runs and never cancels pushes to main", () => {
+  const workflow = load("release.yml");
+  assert.equal(
+    workflow.concurrency?.["cancel-in-progress"],
+    "${{ github.event_name == 'pull_request' }}",
+  );
+  assert.equal(workflow.jobs?.check?.concurrency, undefined);
 });

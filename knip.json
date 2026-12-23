@@ -9,12 +9,11 @@
     "@stryker-mutator/core",
     "@stryker-mutator/vitest-runner",
     "@typescript/native-preview",
-    "@varlock/bumpy",
     "playwright"
   ],
   "workspaces": {
     ".": {
-      "entry": ["scripts/bench-compare.ts"]
+      "entry": ["scripts/bench-compare.ts", "scripts/lib/bump-consumed.ts"]
     },
     "apps/docs": {
       "entry": ["src/content/docs/*.ts", "src/tutorial/meal-*.ts", "src/design/*.ts"],
