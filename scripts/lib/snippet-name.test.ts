@@ -29,9 +29,8 @@ void test("a long path gets a name that fits a 255-byte file name, and stays dis
 });
 
 void test("a long path of multi-byte characters gets a name that fits in 255 bytes", () => {
-  const names = ["end.mdx", "ends.mdx"].map((file) =>
-    snippetName(`docs/${"é日🍲".repeat(20)}/${file}`),
-  );
+  const folder = "é日🍲".repeat(20);
+  const names = [`docs/${folder}/end.mdx`, `docs/${folder}/ends.mdx`].map(snippetName);
   assert.equal(new Set(names).size, names.length);
   for (const name of names) assert.ok(Buffer.byteLength(`${name}__C999999.ts`) <= 255, name);
 });
