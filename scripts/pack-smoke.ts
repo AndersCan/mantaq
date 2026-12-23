@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 /**
- * Pack smoke test: install the packed tarballs of @mantaq/viz and
- * @mantaq/inspect (plus their workspace dependencies) into a directory outside
- * the workspace, next to a real `vite`, and check what a user would run: every
- * @mantaq/viz export, and the mantaqViz plugin page, which must carry a
- * stylesheet.
+ * Pack smoke test: install the packed tarball of every published package into a
+ * directory outside the workspace, next to a real `vite`, and check what a user
+ * would run: each package imports and carries its types, every @mantaq/viz
+ * export resolves, and the mantaqViz plugin page carries a stylesheet.
  *
  * Run it after `vp run ready` (not inside `vp run`: the task runner breaks the
  * nested `vp pack` that `prepack` starts).
@@ -12,6 +11,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -23,7 +23,19 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dirname, "..");
-const PACKAGES = ["utils", "core", "pbt", "traversal", "sugar", "viz", "inspect"];
+
+interface PublishedPackage {
+  name: string;
+  dir: string;
+}
+
+const PACKAGES: PublishedPackage[] = readdirSync(join(ROOT, "packages")).flatMap((entry) => {
+  const dir = join(ROOT, "packages", entry);
+  const file = join(dir, "package.json");
+  if (!existsSync(file)) return [];
+  const { name, private: isPrivate } = JSON.parse(readFileSync(file, "utf8"));
+  return isPrivate === true ? [] : [{ name, dir }];
+});
 
 interface RunOptions {
   args: string[];
@@ -57,10 +69,10 @@ function check(condition: boolean, options: CheckOptions) {
 /** Packs each package; returns its tarball path by name. */
 function packAll(tarballs: string): Record<string, string> {
   const files: Record<string, string> = {};
-  for (const name of PACKAGES) {
+  for (const { name, dir } of PACKAGES) {
     const out = run("vp", {
       args: ["pm", "pack", "--pack-destination", tarballs],
-      cwd: join(ROOT, "packages", name),
+      cwd: dir,
     });
     const file = out
       .split("\n")
@@ -83,11 +95,8 @@ interface InstallAppOptions {
  */
 function installApp(app: string, options: InstallAppOptions) {
   const { files } = options;
-  const overrides = Object.fromEntries(
-    PACKAGES.filter((name) => name !== "inspect").map((name) => [
-      `@mantaq/${name}`,
-      `file:${files[name]}`,
-    ]),
+  const tarballs = Object.fromEntries(
+    Object.entries(files).map(([name, file]) => [name, `file:${file}`]),
   );
   writeFileSync(
     join(app, "package.json"),
@@ -96,16 +105,31 @@ function installApp(app: string, options: InstallAppOptions) {
       private: true,
       type: "module",
       dependencies: {
-        "@mantaq/inspect": `file:${files.inspect}`,
-        "@mantaq/sugar": `file:${files.sugar}`,
+        ...tarballs,
         astro: "^7.2.0",
         vite: "latest",
       },
-      overrides,
+      overrides: tarballs,
     }),
   );
   run("npm", { args: ["install", "--no-audit", "--no-fund"], cwd: app });
   copyFileSync(join(ROOT, "packages/inspect/src/fixtures/retry.ts"), join(app, "retry.ts"));
+}
+
+/** Every package loads in Node, and its main entry has type declarations beside it. */
+function checkImports(app: string) {
+  for (const { name } of PACKAGES) {
+    const script = `const m = await import(${JSON.stringify(name)}); console.log(Object.keys(m).length); process.exit()`;
+    const ran = spawnSync("node", ["--input-type=module", "-e", script], {
+      cwd: app,
+      encoding: "utf8",
+    });
+    check(ran.status === 0 && Number(ran.stdout) > 0, {
+      message: `${name} imports and has exports ${ran.stderr.trim()}`.trimEnd(),
+    });
+    const types = join(app, "node_modules", name, "dist/index.d.mts");
+    check(existsSync(types), { message: `${name} has type declarations` });
+  }
 }
 
 interface InstalledPackage {
@@ -267,6 +291,7 @@ function main() {
   try {
     const files = packAll(tarballs);
     installApp(app, { files });
+    checkImports(app);
     checkBins(app);
     checkPlugin(app);
     checkAstro(app);
