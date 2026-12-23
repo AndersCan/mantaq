@@ -1,6 +1,6 @@
 // A .mjs file, as `ec.config.mjs` is: Starlight's types for it do not check under this tsconfig.
 import { expect, test } from "vite-plus/test";
-import { select, toText } from "@astrojs/starlight/expressive-code/hast";
+import { select, selectAll, toText } from "@astrojs/starlight/expressive-code/hast";
 import ecConfig from "../ec.config.mjs";
 import { ExpressiveCode } from "@astrojs/starlight/expressive-code";
 
@@ -28,4 +28,13 @@ test("the text of a code block keeps its line breaks", async () => {
 test("the llms.txt conversion, which breaks lines at each div, gets no extra lines", async () => {
   const before = toText(await renderedCode([]));
   expect(toText(await renderedCode(ecConfig.plugins))).toBe(before);
+});
+
+test("a line break is not drawn: the page's CSS reset overrides `hidden` alone", async () => {
+  const breaks = selectAll("span[hidden]", await renderedCode(ecConfig.plugins));
+  // One per line, but none for the empty line and the last line.
+  expect(breaks.map((each) => each.properties.style)).toEqual([
+    "display:none!important",
+    "display:none!important",
+  ]);
 });
