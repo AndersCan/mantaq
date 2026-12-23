@@ -238,4 +238,35 @@ describe("instrument", () => {
     ]);
     expect(instrumented.history.effects()).toEqual([]);
   });
+
+  test("records the effects that the initial states of the actor and its regions ran", () => {
+    const home = state("home")();
+    const open = state("open")();
+    const leave = event("LEAVE")();
+    const child = Actor({
+      inputs: [],
+      states: [open],
+      initial: open,
+      setup: (machine) => {
+        machine.state(open).effect({ name: "connect", fn: () => {} });
+      },
+    });
+    const actor = Actor({
+      inputs: [leave],
+      states: [home],
+      initial: home,
+      regions: { child },
+      setup: (machine) => {
+        machine
+          .state(home)
+          .effect({ name: "load", fn: () => {} })
+          .effect({ name: "greet", fn: () => {} });
+      },
+    });
+    expect(instrument(actor).history.effects()).toEqual([
+      { stateName: "home", effectName: "load" },
+      { stateName: "home", effectName: "greet" },
+      { stateName: "child.open", effectName: "connect" },
+    ]);
+  });
 });

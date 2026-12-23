@@ -1,5 +1,6 @@
 import { createHistory } from "./history.ts";
 import type { History } from "./history.ts";
+import { readEffect } from "./graph.ts";
 import type { AnyActor, ErrorInfo, InternalEvent, Snapshot, TransitionInfo } from "@mantaq/core";
 
 type SubscriberEventName = "change" | "done" | "transition" | "error" | "output";
@@ -128,10 +129,13 @@ export function instrument<C>(actor: AnyActor<C>): InstrumentedActor<C> {
 }
 
 function attach(childActor: AnyActor<unknown>, branch: { history: History; prefix: string }): void {
-  branch.history.append({
-    type: "state_visit",
-    data: { stateName: prefixId({ prefix: branch.prefix, name: childActor.state.name }) },
-  });
+  const stateName = prefixId({ prefix: branch.prefix, name: childActor.state.name });
+  branch.history.append({ type: "state_visit", data: { stateName } });
+  // The effects of the state the actor is in ran before there was a listener to record them.
+  const entered = childActor.options?.effects?.[childActor.state.name] ?? [];
+  for (const { name } of entered.flatMap(readEffect)) {
+    branch.history.append({ type: "effect", data: { stateName, effectName: name } });
+  }
 
   childActor.on("transition", {
     fn: ({ event, from, to, transitioned, effects }) => {
