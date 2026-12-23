@@ -28,7 +28,8 @@ Either.isRight(done); // true
 ```
 
 `Either.from(fn)` runs `fn` and gives its value as a right, or what it threw as
-a left. It is synchronous: an async `fn` gives a right that holds the promise,
+a left. A right holds a value, so when `fn` returns `null` or `undefined` the
+result is a left with an `Error` that says so. It is synchronous: an async `fn` gives a right that holds the promise,
 and a rejection of that promise is not caught. Turn the rejection into a left
 yourself:
 
