@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.3.0
+
+<sub>2026-12-23</sub>
+
+- _(patch)_
+  `matches(actor, "idle.toString")` is now false for an actor without a region of that name; a region segment that is the name of a built-in object property matched, or threw.
+- _(minor)_ Updated dependency `@mantaq/core` v0.13.0
+
 ## 3.2.0
 
 <sub>2026-12-16</sub>

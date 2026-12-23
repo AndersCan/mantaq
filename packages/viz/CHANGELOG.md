@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.47.0
+
+<sub>2026-12-23</sub>
+
+- _(patch)_
+  When a machine file fails to load, the live page shows which file failed and the compiler's message with its line, instead of only "HTTP 500". The page also redraws when a non-script file a machine imports (`prices.json`) changes, answers with the error instead of hanging when a project plugin throws while it builds the page, and never lets an older load that ends late replace a newer one.
+- _(patch)_
+  A viewer mounted on an element that showed another machine before keeps its own drawing when the window's width changes, and Escape on the flow board no longer reaches the machine that was open before it. The live page redraws in one element, so it no longer adds window and document listeners at every save.
+- _(patch)_
+  Two viewers on one page both keep their arrowheads when the first one is hidden, for example in a closed tab: each drawing now has its own arrowhead.
+- _(patch)_ A dead end that no known arrow leads into is no longer said to be the state the machine starts in.
+- _(patch)_
+  A link to a walk opens again when an event id holds `=` or `>`, or starts with `@`: the link escapes them. Links made before still open.
+- _(minor)_ Updated dependency `@mantaq/core` v0.13.0
+
 ## 0.46.1
 
 <sub>2026-12-19</sub>

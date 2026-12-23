@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0
+
+<sub>2026-12-23</sub>
+
+- _(minor)_
+  The history starts with the initial state and its effects, for the actor and each region, also when the actor has left that state since. Before, coverage counted these effects as never run, `assertEffectRan` failed for them and `assertEffectNeverRan` passed. When an initial effect threw or rejected before `instrument` was called, the initial state's effects are left out.
+- _(patch)_
+  State names that hold a dot are read right: `trappedNodes` no longer reports such a state of a region that an `onAny` edge leaves, and `coveringWalks` walks such a state of the root machine. `buildGraph` marks the active state of a region inside a region, and keeps both edges when hyphenated event and state names join to the same edge id. The second of those two edges gets the suffix `~2`; no other node or edge id changes, so saved visualizer documents still match.
+- _(patch)_
+  `history.entries()` returns a copy, like the other readers. Entries kept from one run were emptied by the next `history.reset()`.
+
 ## 0.5.1
 
 <sub>2026-12-19</sub>
