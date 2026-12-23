@@ -34,6 +34,9 @@ interface Pending {
   replay: (clock: VirtualClock) => Made;
 }
 
+const CONCURRENT =
+  "tests that run at the same time are not recorded, their steps cannot be told apart. Run them one after the other to record them.";
+
 /** Actors built during the running test attempt, flushed when it ends. */
 let pending: Pending[] = [];
 
@@ -55,9 +58,11 @@ function isJson(value: unknown): boolean {
 }
 
 function jsonPayload(payload: unknown): Either<string, VizJson> {
-  if (payload !== undefined && !isJson(payload)) return Either.left("payload is not JSON");
-  const text = Either.from(() => JSON.stringify(payload ?? null));
-  if (Either.isLeft(text)) return Either.left("payload is not JSON");
+  // A payload that holds itself makes both throw.
+  const text = Either.from(() =>
+    payload === undefined || isJson(payload) ? JSON.stringify(payload ?? null) : undefined,
+  );
+  if (Either.isLeft(text) || text[1] === undefined) return Either.left("payload is not JSON");
   return Either.right(JSON.parse(text[1]));
 }
 
@@ -177,8 +182,14 @@ function finish(attempt: Pending[], passed: boolean): void {
     }
     const now = timeOf(each.actor);
     if (now > each.seen) each.steps.push({ kind: "advance", ms: now - each.seen });
-    const count = (counts.get(each.name) ?? 0) + 1;
-    const name = count === 1 ? each.name : `${each.name} #${count}`;
+    const runs = files.get(each.testPath) ?? new Map<string, Recorded[]>();
+    const list = runs.get(each.id) ?? [];
+    const taken = new Set(list.map((recorded) => recorded.name));
+    const numbered = (count: number) => (count === 1 ? each.name : `${each.name} #${count}`);
+    let count = (counts.get(each.name) ?? 0) + 1;
+    // An earlier test of the file with the same name has the number already.
+    while (taken.has(numbered(count))) count += 1;
+    const name = numbered(count);
     const run = { name, end: each.actor.state.name, steps: each.steps };
     const replayed = replayProblem(each, run);
     const unreplayed = replayed === "" ? heldProblem(each, run) : replayed;
@@ -187,9 +198,7 @@ function finish(attempt: Pending[], passed: boolean): void {
       continue;
     }
     counts.set(each.name, count);
-    const runs = files.get(each.testPath) ?? new Map<string, Recorded[]>();
     files.set(each.testPath, runs);
-    const list = runs.get(each.id) ?? [];
     runs.set(each.id, list);
     list.push(run);
     flush(each.testPath, each.id, run, runs);
@@ -201,6 +210,10 @@ function finish(attempt: Pending[], passed: boolean): void {
 afterEach(({ task }) => {
   const attempt = pending;
   pending = [];
+  if (task.concurrent === true) {
+    if (attempt.length > 0) console.warn(`recordRuns: ${CONCURRENT}`);
+    return;
+  }
   const failed = task.result?.state === "fail";
   if (failed) for (const each of attempt) console.log(boardLine(each));
   finish(attempt, !failed);
@@ -215,7 +228,8 @@ afterEach(({ task }) => {
  * be built in the test or in `beforeEach`. A retried test is recorded once,
  * from the attempt that passed. A failed test is not recorded; it prints
  * `on the board: ?machine=<id>&step=…`, the board address that replays its
- * walk up to where it failed, or `on the board: not shown`. A test that passes options besides `clock` is
+ * walk up to where it failed, or `on the board: not shown`. A `test.concurrent`
+ * is not recorded and warns. A second test with the same name gets ` #2`. A test that passes options besides `clock` is
  * replayed as `machine.create({ clock })`, as the page does; if it ends
  * elsewhere, the run is not recorded and the test fails. When the factory
  * returns other machines next to `actor` (`{ actor, store }`), their steps are

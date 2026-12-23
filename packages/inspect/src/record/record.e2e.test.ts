@@ -93,6 +93,46 @@ describe("recordRuns", () => {
     ]);
   });
 
+  test("a second test with the same name is numbered, and the file is up to date with CI set", () => {
+    const dir = join(SCRATCH, "same-name");
+    const file = testFile(
+      dir,
+      `test("same", () => { make.create(); });
+test("same", () => { make.create().actor.send({ type: "start" }); });`,
+    );
+    run(dir, {});
+    const recorded = JSON.parse(readFileSync(file, "utf8")) as { timed: { name: string }[] };
+    expect(recorded.timed.map((each) => each.name)).toEqual(["same", "same #2"]);
+    expect(run(dir, { CI: "1" })).toMatchObject({ ok: true });
+  });
+
+  test("tests that run at the same time are not recorded and warn", () => {
+    const dir = join(SCRATCH, "concurrent");
+    const file = testFile(
+      dir,
+      `const later = () => new Promise((done) => setTimeout(done, 100));
+test.concurrent("passes", async () => { make.create().actor.send({ type: "start" }); });
+test.concurrent("fails", async () => { make.create(); await later(); throw new Error("no"); });`,
+    );
+    const result = run(dir, {});
+    expect(result.output).toContain("tests that run at the same time are not recorded");
+    expect(() => readFileSync(file, "utf8")).toThrow();
+  });
+
+  test("a payload that holds itself is not recorded and warns", () => {
+    const dir = join(SCRATCH, "cyclic");
+    const file = testFile(
+      dir,
+      `test("loop", () => {
+  const payload = {};
+  Object.assign(payload, { payload });
+  make.create().actor.send({ type: "start", payload } as never);
+});`,
+    );
+    expect(run(dir, {}).output).toContain('"loop" not recorded, payload is not JSON');
+    expect(() => readFileSync(file, "utf8")).toThrow();
+  });
+
   test.skipIf(!config.fullSweep)("with CI set a tampered file fails with a clear message", () => {
     const dir = join(SCRATCH, "tamper");
     const file = testFile(dir, PASSING);
