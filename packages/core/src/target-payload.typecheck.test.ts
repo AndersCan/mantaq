@@ -53,7 +53,11 @@ describe("a target state's payload is typed", () => {
           })
           .on(go, { to: [idle, other], handler: () => ({ state: isLate() ? idle : other }) })
           .on(go, { to: [maybe, empty], handler: () => ({ state: isLate() ? maybe : empty }) })
-          .on(go, { handler: () => ({}) });
+          .on(go, { handler: () => ({}) })
+          .on(go, { handler: () => ({ emit: [] }) })
+          .on(go, { to: [loaded], handler: () => ({ emit: [] }) })
+          .on(go, { to: [idle, loaded], handler: () => ({ state: isLate() ? idle : undefined }) })
+          .on(go, { to: [loaded], handler: () => {} });
         m.state(loaded).on(go, {
           to: [cached],
           handler: (_event, { state: current }) => cached.create(current.payload),
@@ -113,6 +117,27 @@ describe("a target state's payload is typed", () => {
       },
     });
     expect(actor.state.name).toBe("idle");
+  });
+
+  test("a payload without a state does not compile, and naming the current state keeps it", () => {
+    const actor = Actor({
+      inputs: [go],
+      states: [loaded],
+      initial: loaded.create({ user: "a" }),
+      setup: (m) => {
+        m.state(loaded)
+          // @ts-expect-error without a state the actor stays and the payload is lost
+          .on(go, { to: [loaded], handler: () => ({ payload: { user: "lost" } }) })
+          .on(go, {
+            to: [loaded],
+            // @ts-expect-error a state that may be undefined loses the payload too
+            handler: () => ({ state: isLate() ? loaded : undefined, payload: { user: "lost" } }),
+          })
+          .on(go, { to: [loaded], handler: () => ({ state: loaded, payload: { user: "b" } }) });
+      },
+    });
+    actor.send(go.create());
+    expect(actor.snapshot().payload).toEqual({ user: "b" });
   });
 
   test("a helper that is generic in the payload compiles", () => {

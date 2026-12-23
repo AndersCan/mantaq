@@ -290,6 +290,7 @@ handler: () => ({ state: loaded, payload: { usr: 1 } }); // error: 'usr' does no
 
 - A state declared without a payload type (`state("idle")()`) has the payload `unknown`: it needs none and takes any. `state("idle")<void>()` takes none.
 - A payload type that includes `undefined` may be left out.
+- To stay and change the payload, name the current state in `to` and in the result: `{ state: loaded, payload }`. That is a self-transition, so its effects run again. A payload without a state does not compile.
 - A state typed as `AnyStateRef`, and events passed to `inject`, are not checked: `inject` is for events from outside, whose type the machine cannot know.
 - A helper that is generic in the state itself (`<S extends AnyStateRef>`) cannot return `{ state }`, since `S` may need a payload. Make it generic in the name or the payload: `StateRef<Name>`, `StateRef<"loaded", P>`.
 

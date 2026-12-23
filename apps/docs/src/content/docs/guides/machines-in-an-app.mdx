@@ -91,6 +91,8 @@ When an event arrives in a state with a running effect or timer, the handler pic
 
 Use `{}` to record data without disturbing the work. Use the self-transition to restart it, for example to reset a timer. Core pins both in `packages/core/src/reentry.test.ts`.
 
+To stay and change the payload, name the current state in `to` and in the result: `{ state: loaded, payload }`. That is a self-transition, so its effects run again. A payload without a state does not compile.
+
 ### Export the machine
 
 The inspect Vite plugin draws and fuzzes every `machine(...)` your file exports. It calls `create` with its own `VirtualClock`, so each run gets a fresh actor. Three rules:

@@ -91,7 +91,7 @@ export type Entry<S> =
 
 /** One member per target, so each payload is checked against its own state. */
 type WithPayload<S, All = S> =
-  S extends StateRef<string, infer P, boolean> ? { state?: Accepting<All, P>; payload: P } : never;
+  S extends StateRef<string, infer P, boolean> ? { state: Accepting<All, P>; payload: P } : never;
 
 /** A payload that fits every state of `S`: `{ state: flag ? a : b, payload }`. */
 type SharedPayload<S> = (
@@ -100,7 +100,7 @@ type SharedPayload<S> = (
   ? P
   : never;
 
-/** A state that declares a payload must get one of that type. */
+/** A state that declares a payload must get one of that type. A payload needs its state. */
 export type TransitionResult<
   AllowedState extends AnyStateRef = AnyStateRef,
   AllowedEmit extends string = string,
@@ -108,5 +108,5 @@ export type TransitionResult<
 > = { emit?: Emit[] } & (
   | { state?: FreeState<AllowedState> | Entry<AllowedState>; payload?: undefined }
   | WithPayload<AllowedState>
-  | { state?: AllowedState; payload: SharedPayload<AllowedState> }
+  | { state: AllowedState; payload: SharedPayload<AllowedState> }
 );
