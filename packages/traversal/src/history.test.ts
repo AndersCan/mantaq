@@ -100,4 +100,13 @@ describe("createHistory", () => {
     expect(history.effects()).toEqual([]);
     expect(history.sends()).toEqual([]);
   });
+
+  test("entries() read before a reset stay as they were", () => {
+    const history = createHistory();
+    history.append({ type: "send", data: { event: "A" } });
+    const before = history.entries();
+    history.reset();
+    expect(before).toEqual([{ type: "send", data: { event: "A" } }]);
+    expect(history.entries()).toEqual([]);
+  });
 });
