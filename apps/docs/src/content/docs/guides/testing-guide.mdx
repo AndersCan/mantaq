@@ -20,7 +20,7 @@ npm install @mantaq/core @mantaq/sugar
 npm install -D @mantaq/test vitest
 ```
 
-The examples use `checkoutMachine`, which takes an optional `chargeCard` and returns `{ actor }`. Save [`checkout.ts`](https://github.com/AndersCan/mantaq/blob/main/apps/docs/src/content/docs/checkout.ts) as `src/checkout.ts` and the test in a folder below it, such as `src/tests/`.
+The examples use `checkoutMachine`, which takes an optional `chargeCard` and returns `{ actor }`. Save [`checkout.ts`](https://github.com/AndersCan/mantaq/blob/main/apps/docs/src/content/docs/checkout.ts) as `src/checkout.ts`. The test is `src/tests/checkout.test.ts`: the imports, then the other lines of this page inside `test("checkout", async () => { ... })` from `vitest`. Run it with `npx vitest run`.
 
 ```ts
 import { createTestHarness } from "@mantaq/test";
@@ -65,7 +65,7 @@ harness.wasTransitionVisited({ from: "payment", event: "submitPayment" });
 
 ```ts
 const report = harness.coverage();
-// report.percent.states     — 0–100
+console.log(report.percent.states); // 0–100
 // report.percent.transitions — 0–100
 // report.states.uncovered    — string[]
 // report.transitions.uncovered — Array<{ from, event }>

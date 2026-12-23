@@ -19,9 +19,14 @@ npm install -D @mantaq/pbt vitest
 
 ```ts
 import { fc, runProperty } from "@mantaq/pbt";
+import { test } from "vitest";
 
-runProperty(fc.integer({ min: 0, max: 10 }), (n) => n >= 0);
+test("no generated number is negative", () => {
+  runProperty(fc.integer({ min: 0, max: 10 }), (n) => n >= 0);
+});
 ```
+
+Save it as `src/tests/numbers.test.ts` and run `npx vitest run`. Each `runProperty` call below goes inside a `test` in the same way.
 
 ### The runner
 
@@ -34,7 +39,7 @@ runProperty(fc.integer({ min: 0, max: 10 }), (n) => n >= 0);
 
 The checkout machine in [Testing](/mantaq/guides/actor-testing/) has six states: `basicInfo`, `shippingAddress`, `payment`, `submitting`, `success` and `error`. This invariant uses a small test actor that mirrors its deadline: in `submitting`, it schedules `paymentTimeout` after `timeoutMs`. Time moves as in [Testing](/mantaq/guides/actor-testing/#assert-side-effects-with-virtualclock).
 
-The states come from [`checkout.ts`](https://github.com/AndersCan/mantaq/blob/main/apps/docs/src/content/docs/checkout.ts). Save it as `src/checkout.ts` (it needs `@mantaq/core` and `@mantaq/sugar`) and the test in a folder below it, such as `src/tests/`.
+The states come from [`checkout.ts`](https://github.com/AndersCan/mantaq/blob/main/apps/docs/src/content/docs/checkout.ts). Save it as `src/checkout.ts` (it needs `@mantaq/core` and `@mantaq/sugar`) and the test in `src/tests/`.
 
 ```ts
 import { Actor, VirtualClock } from "@mantaq/core";
