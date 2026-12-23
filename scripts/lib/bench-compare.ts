@@ -1,6 +1,44 @@
 export interface BenchSide {
   timing: Record<string, number>;
   alloc: Record<string, number>;
+  /** Values that are not a measurement; each fails the gate. */
+  problems?: string[];
+}
+
+export interface BenchSample {
+  workload: string;
+  round: string;
+  /** Read from a result file, so not checked yet. */
+  value: unknown;
+}
+
+interface BestOptions {
+  side: string;
+  kind: "timing" | "alloc";
+}
+
+export interface BestValues {
+  best: Record<string, number>;
+  problems: string[];
+}
+
+/** The lowest value per workload over the rounds. A value that is no measurement is a problem, not a 0. */
+export function bestPerWorkload(samples: BenchSample[], options: BestOptions): BestValues {
+  const best: Record<string, number> = {};
+  const problems: string[] = [];
+  for (const { workload, round, value } of samples) {
+    const isMeasured =
+      typeof value === "number" &&
+      Number.isFinite(value) &&
+      (options.kind === "timing" ? value > 0 : value >= 0);
+    if (isMeasured) best[workload] = Math.min(best[workload] ?? Infinity, value);
+    else {
+      problems.push(
+        `${options.side} ${workload} round ${round}: ${options.kind} is ${String(value)}, not a measurement`,
+      );
+    }
+  }
+  return { best, problems };
 }
 
 interface BenchLimits {
@@ -13,6 +51,8 @@ export interface CompareBenchOptions {
   pr: BenchSide;
   limits: BenchLimits;
   baseRef: string;
+  /** Workloads the base's own bench defines; it may be measured with the PR's list, which can lack one. */
+  baseWorkloads?: string[];
 }
 
 export interface BenchComparison {
@@ -20,11 +60,25 @@ export interface BenchComparison {
   failures: string[];
 }
 
+/** What is wrong with the measurements themselves, before any value is compared. */
+function measurementFailures(base: BenchSide, options: CompareBenchOptions): string[] {
+  const { pr, baseRef } = options;
+  const failures: string[] = [...(base.problems ?? []), ...(pr.problems ?? [])];
+  if (Object.keys(base.timing).length + Object.keys(base.alloc).length === 0) {
+    failures.push(`no workloads measured on ${baseRef}`);
+  }
+  for (const name of options.baseWorkloads ?? []) {
+    const isMeasured = name in pr.timing || name in base.timing;
+    if (!isMeasured) failures.push(`${name} is missing from the PR (measured on ${baseRef})`);
+  }
+  return failures;
+}
+
 // A workload measured on base must also be measured on the PR; a missing one fails.
 export function compareBench(base: BenchSide, options: CompareBenchOptions): BenchComparison {
   const { pr, limits, baseRef } = options;
   const lines: string[] = [];
-  const failures: string[] = [];
+  const failures = measurementFailures(base, options);
 
   for (const [name, baseMs] of Object.entries(base.timing)) {
     const label = name.padEnd(22);
