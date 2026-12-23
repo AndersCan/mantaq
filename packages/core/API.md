@@ -171,6 +171,8 @@ const evt = move.create({ x: 1, y: 2 }); // { type: "MOVE", payload: { x: 1, y: 
 if (move.is(evt)) evt.payload.x; // narrowed
 ```
 
+`is()` is true only for the object `create()` made. A payload-less event reaches handlers, effects and `on("transition")` as a copy with `payload: {}`, for which `is()` is false: compare `event.type` there.
+
 ### Context
 
 User land. The record you pass to the constructor, mutated freely in handlers. The handle passed to transition handlers and effects as `{ context }`. `get()` returns the live record; `set(value)` is the write signal. Calling `set()` emits a `change` event even when the reference is unchanged (so an object mutated in place still signals by being passed to `set`). Context is never deep-compared.
@@ -315,6 +317,8 @@ interface ActorOptions<
   regions?: Record<string, AnyActor>;
 }
 ```
+
+`internalBudget` (default 10 000) is the most queued events one run handles before control returns to the caller; the next one ends the actor with the reason `budget`. A loop that goes through an `await` or a timer starts a new count each round, so the budget does not end it.
 
 ### InitialState
 
@@ -509,7 +513,7 @@ The built transition/effect registries produced by `ActorBuilder.build()`. Expos
 ```ts
 interface BuiltMaps<States extends readonly AnyStateRef[], ActorContext> {
   transitions: Record<string, Record<string, TransitionHandler<States, ActorContext>>>;
-  /** Declared `to` state names per `[state][event]`; `Any` keys `onAny`. */
+  /** Declared `to` state names per `[state][event]`; `Any` keys `m.any()`. */
   targets: Record<string, Record<string, string[]>>;
   /** `sends`: declared event types per effect; absent = not declared. */
   effects: Record<string, Array<{ name: string; sends?: string[]; fn: EffectFn<ActorContext> }>>;

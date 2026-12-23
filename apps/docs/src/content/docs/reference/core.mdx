@@ -149,18 +149,18 @@ function Actor<
 
 ### Options
 
-| Option           | Type                                | What                                 |
-| ---------------- | ----------------------------------- | ------------------------------------ |
-| `inputs`         | `EventRef[]`                        | External events accepted             |
-| `outputs`        | `EventRef[]`                        | Events to parent                     |
-| `internal`       | `EventRef[]`                        | Events from effects/transitions      |
-| `states`         | `StateRef[]`                        | All states                           |
-| `initial`        | `StateRef` or `{ state, payload? }` | Start state                          |
-| `context`        | `ActorContext`                      | Initial context                      |
-| `clock`          | `Clock`                             | Default: none. No clock, no time     |
-| `setup`          | `(m: ActorBuilder) => void`         | Register transitions and effects     |
-| `regions`        | `Record<string, AnyActor>`          | Static children                      |
-| `internalBudget` | `number`                            | Max internal events (default: 10000) |
+| Option           | Type                                | What                                                                                                                                             |
+| ---------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `inputs`         | `EventRef[]`                        | External events accepted                                                                                                                         |
+| `outputs`        | `EventRef[]`                        | Events to parent                                                                                                                                 |
+| `internal`       | `EventRef[]`                        | Events from effects/transitions                                                                                                                  |
+| `states`         | `StateRef[]`                        | All states                                                                                                                                       |
+| `initial`        | `StateRef` or `{ state, payload? }` | Start state                                                                                                                                      |
+| `context`        | `ActorContext`                      | Initial context                                                                                                                                  |
+| `clock`          | `Clock`                             | Default: none. No clock, no time                                                                                                                 |
+| `setup`          | `(m: ActorBuilder) => void`         | Register transitions and effects                                                                                                                 |
+| `regions`        | `Record<string, AnyActor>`          | Static children                                                                                                                                  |
+| `internalBudget` | `number`                            | Max queued events handled in one run, before control returns to the caller (default: 10000). A loop through an `await` or a timer is not counted |
 
 ### Methods
 

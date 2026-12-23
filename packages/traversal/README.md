@@ -156,7 +156,10 @@ history.sends(); // { event: string }[] — every event sent in
 history.entries(); // HistoryEntry[] — the raw, ordered record
 ```
 
-`History` records state visits, transitions, effects, and sends. Call
+`History` records state visits, transitions, effects, and sends.
+An event that a handler ran on counts as a fired transition,
+also when the actor stayed. A state in a region is named `region.state`. A step
+that throws, the move to `__error` it causes, and `recover()` are not recorded. Call
 `history.reset()` to reuse a wrapper across independent runs.
 
 Combine static and runtime views to assert coverage. E.g. that every

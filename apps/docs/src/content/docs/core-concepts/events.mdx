@@ -47,6 +47,8 @@ back.is(someEvent); // true (type guard)
 back.is({ type: "back" }); // false
 ```
 
+An event without a payload reaches handlers, effects and `on("transition")` as a copy with `payload: {}`. `is()` returns false for that copy: compare `event.type` there. An event with a payload arrives as the object that `create()` made.
+
 ### Use in transitions
 
 The handler reads and writes [context](/mantaq/core-concepts/context/). `setup` registers the handlers for each [state](/mantaq/core-concepts/states/).

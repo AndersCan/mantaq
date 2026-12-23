@@ -116,8 +116,11 @@ interface History {
 Log of runtime entries. Query by type or get derived sets.
 
 - `visitedStates()`: unique state names entered
-- `firedTransitions()`: `"from:event"` strings for fired transitions
-- `reset()`: clear all entries
+- `firedTransitions()`: `"from:event"` strings for every event a handler ran on, also when the actor stayed
+- `sends()`: every `send` on the wrapped actor, also when nothing handled the event
+- `reset()`: clear all entries, the visit of the current state included
+
+A state inside a region is named `region.state`. A step that throws, the move to `__error` it causes, `recover()` and the call to `inject()` are not recorded; a transition that an injected event causes is.
 
 ### `createHistory()`
 
