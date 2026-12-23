@@ -24,7 +24,7 @@
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { exportedNames } from "./lib/export-names.ts";
+import { readExports } from "./lib/export-names.ts";
 
 const CORE_SRC = join(import.meta.dirname, "..", "packages", "core", "src");
 const CLOCK_FILE = join(CORE_SRC, "real-clock.ts");
@@ -60,8 +60,8 @@ const BUDGET_FILE_LINES = 650;
 const BUDGET_EXPORTS = 33;
 
 const FORBIDDEN = [
-  { name: "as any", pattern: /\bas any\b/g },
-  { name: "as unknown as", pattern: /\bas unknown as\b/g },
+  { name: "as any", pattern: /\bas\s+any\b/g },
+  { name: "as unknown as", pattern: /\bas\s+unknown\s+as\b/g },
   { name: "@ts-expect-error", pattern: /@ts-expect-error/g },
   { name: "@ts-ignore", pattern: /@ts-ignore/g },
   { name: "@ts-nocheck", pattern: /@ts-nocheck/g },
@@ -70,10 +70,11 @@ const FORBIDDEN = [
 const ALLOWED_INTERNAL_EXPORTS = new Set(["InternalEvent"]);
 
 const NONDETERMINISTIC = [
-  { name: "Date.now", pattern: /Date\.now/g },
+  { name: "Date.now", pattern: /Date\s*\.\s*now/g },
   { name: "new Date()", pattern: /new\s+Date\s*\(\s*\)/g },
-  { name: "Math.random", pattern: /Math\.random/g },
-  { name: "performance.now", pattern: /performance\.now/g },
+  { name: "Math.random", pattern: /Math\s*\.\s*random/g },
+  { name: "crypto randomness", pattern: /\b(?:randomUUID|getRandomValues)\b/g },
+  { name: "performance.now", pattern: /performance\s*\.\s*now/g },
 ];
 
 let failures = 0;
@@ -121,14 +122,21 @@ for (const file of files) {
 }
 
 const indexText = readFileSync(join(CORE_SRC, "index.ts"), "utf8");
-const exported = exportedNames(indexText);
+const { names: exported, unreadable } = readExports(indexText);
+for (const statement of unreadable) {
+  fail(
+    `public export "${statement}" hides its names; list each name in packages/core/src/index.ts`,
+  );
+}
 for (const name of exported) {
   if (name.startsWith("Internal") && !ALLOWED_INTERNAL_EXPORTS.has(name)) {
     fail(`public export "${name}" leaks internals; nothing Internal* may be public`);
   }
 }
-if (exported.size > BUDGET_EXPORTS) {
-  fail(`export surface ${exported.size} exceeds budget ${BUDGET_EXPORTS}`);
+// The allowlisted contract does not use up the budget.
+const surface = [...exported].filter((name) => !ALLOWED_INTERNAL_EXPORTS.has(name)).length;
+if (surface > BUDGET_EXPORTS) {
+  fail(`export surface ${surface} exceeds budget ${BUDGET_EXPORTS}`);
 }
 
 const apiDocPath = join(import.meta.dirname, "..", "packages", "core", "API.md");
@@ -156,5 +164,5 @@ if (failures > 0) {
   process.exit(1);
 }
 console.log(
-  `vision-guard: pass — core is clean (${files.length} files, ${total} lines, ${exported.size} exports)`,
+  `vision-guard: pass — core is clean (${files.length} files, ${total} lines, ${surface} exports)`,
 );
