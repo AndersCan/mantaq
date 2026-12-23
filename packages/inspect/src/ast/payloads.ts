@@ -76,7 +76,7 @@ function objectSamples(type: ts.Type, walk: Walk): VizJson[] {
 }
 
 /** JSON samples a value of `type` could take. Empty when the type has no JSON form (void, functions). */
-export function samplesOf(given: ts.Type, walk: Walk): VizJson[] {
+function samplesOf(given: ts.Type, walk: Walk): VizJson[] {
   const type = unbranded(given);
   if (walk.depth > MAX_DEPTH) return [null];
   const flags = type.getFlags();
