@@ -33,7 +33,7 @@ Effects do not run on the live page. The Step tab names each effect that waits a
 
 A final state ends the walk. **Back** and **Reset** undo steps. `?machine=checkout&run=<name>` opens a recorded run by name (a walk saved in the machine's `tests`, see [the design gate guide](/mantaq/guides/design-gate/)); use it for links in docs and issues. The viewer does not write the walk to the address, so a reload opens the page as its link says: a plain link opens the walk at its start. `step=` takes one step of a walk, repeated in order: an event (`go`), an event with a payload (`waiter>go={"a":1}`) or a wait (`@800`). `run=` is the same walk by name.
 
-On the live page (the Vite plugin) each step runs the real actor, so guards are evaluated.
+On the live page (the [Vite plugin](/mantaq/getting-started/with-an-agent/#3-what-you-get)) each step runs the real actor, so guards are evaluated.
 
 ### Moving around
 
