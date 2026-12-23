@@ -1,8 +1,10 @@
+import { Actor, machine, state } from "@mantaq/core";
 import { EXAMPLE_ROOT } from "./examples.ts";
 import { checkout } from "../fixtures/checkout.ts";
 import { door as doorMachine } from "../fixtures/factories.ts";
 import { expected } from "../fixtures/expected.ts";
 import { lockout } from "../fixtures/lockout.ts";
+import { nestedRegions } from "../fixtures/nested-regions.ts";
 import { timerThrow } from "../fixtures/timer-throw.ts";
 import { inspect, inspectModule } from "./inspect.ts";
 import { join } from "node:path";
@@ -25,6 +27,21 @@ describe("inspect: what cannot be done is a warning, never a guess", () => {
     expect(inspect({ machine: doorMachine, fuzz: false }).unreadSource).toBeNull();
     const open = machine.edges.find((edge) => edge.event === "open");
     expect(open?.explanation?.status).toBe("not_analyzed");
+  });
+
+  test("a state name with a dot, which the diagram reads as a state in a region", () => {
+    const idle = state("idle")();
+    const open = state("cart.open")();
+    const shop = machine("shop", {
+      create: () => ({
+        actor: Actor({ states: [idle, open], initial: idle, inputs: [], setup: () => {} }),
+      }),
+    });
+    expect(inspect({ machine: shop, fuzz: false }).warnings).toEqual([
+      'state "cart.open" has a dot in its name, so the diagram reads it as a state of region "cart". Rename it.',
+    ]);
+    // The dot in the id of a real region's state is not in its name.
+    expect(inspect({ machine: nestedRegions, fuzz: false }).warnings).toEqual([]);
   });
 
   test("a file with no machine export", async () => {
