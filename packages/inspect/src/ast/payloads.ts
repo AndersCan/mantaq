@@ -25,6 +25,18 @@ function unique(values: ReadonlyArray<VizJson>): VizJson[] {
     .slice(0, MAX_SAMPLES);
 }
 
+const PRIMITIVE =
+  ts.TypeFlags.StringLike |
+  ts.TypeFlags.NumberLike |
+  ts.TypeFlags.BooleanLike |
+  ts.TypeFlags.BigIntLike;
+
+/** The primitive a branded type (`string & { __brand: "UserId" }`) stands for; any other type as it is. */
+function unbranded(type: ts.Type): ts.Type {
+  if (!type.isIntersection()) return type;
+  return type.types.find((member) => (member.getFlags() & PRIMITIVE) !== 0) ?? type;
+}
+
 function primitiveSamples(type: ts.Type, checker: ts.TypeChecker): VizJson[] | null {
   if (type.isStringLiteral()) return [type.value];
   if (type.isNumberLiteral()) return [type.value];
@@ -64,12 +76,13 @@ function objectSamples(type: ts.Type, walk: Walk): VizJson[] {
 }
 
 /** JSON samples a value of `type` could take. Empty when the type has no JSON form (void, functions). */
-export function samplesOf(type: ts.Type, walk: Walk): VizJson[] {
+export function samplesOf(given: ts.Type, walk: Walk): VizJson[] {
+  const type = unbranded(given);
   if (walk.depth > MAX_DEPTH) return [null];
   const flags = type.getFlags();
   if (flags & (ts.TypeFlags.Void | ts.TypeFlags.Undefined | ts.TypeFlags.Never)) return [];
   // `boolean` is the union `true | false`, so it yields both.
-  if (type.isUnion()) return unique(type.types.flatMap((member) => samplesOf(member, walk)));
+  if (type.isUnion()) return samplesOfAny(type.types, walk);
   const { checker } = walk;
   const primitive = primitiveSamples(type, checker);
   if (primitive !== null) return primitive;
@@ -83,6 +96,11 @@ export function samplesOf(type: ts.Type, walk: Walk): VizJson[] {
   return flags & ts.TypeFlags.Object || type.isIntersection() ? objectSamples(type, walk) : [null];
 }
 
+/** Samples of every shape a payload can take. */
+export function samplesOfAny(types: ReadonlyArray<ts.Type>, walk: Walk): VizJson[] {
+  return unique(types.flatMap((type) => samplesOf(type, walk)));
+}
+
 function literalValue(type: ts.Type, checker: ts.TypeChecker): VizJson | undefined {
   if (type.isStringLiteral()) return type.value;
   if (type.isNumberLiteral()) return type.value;
@@ -90,10 +108,14 @@ function literalValue(type: ts.Type, checker: ts.TypeChecker): VizJson | undefin
   return undefined;
 }
 
+/** The members of a union, each without its brand, or the one type. */
+function membersOf(type: ts.Type): ts.Type[] {
+  return (type.isUnion() ? type.types : [type]).map(unbranded);
+}
+
 /** Literal members of a union (or the one literal), or null when any member is not a literal. */
 function literalChoices(type: ts.Type, checker: ts.TypeChecker): VizJson[] | null {
-  const members = type.isUnion() ? type.types : [type];
-  const values = members.map((member) => literalValue(member, checker));
+  const values = membersOf(type).map((member) => literalValue(member, checker));
   const literals = values.filter((value) => value !== undefined);
   return literals.length === values.length && literals.length > 0 ? literals : null;
 }
@@ -101,9 +123,10 @@ function literalChoices(type: ts.Type, checker: ts.TypeChecker): VizJson[] | nul
 function inputOf(type: ts.Type, checker: ts.TypeChecker): Pick<VizField, "input" | "choices"> {
   const choices = literalChoices(type, checker);
   if (choices !== null) return { input: "choice", choices };
-  const flags = type.getFlags();
-  if (!type.isUnion() && flags & ts.TypeFlags.StringLike) return { input: "text", choices: [] };
-  if (!type.isUnion() && flags & ts.TypeFlags.NumberLike) return { input: "number", choices: [] };
+  const every = (kind: ts.TypeFlags) =>
+    membersOf(type).every((member) => (member.getFlags() & kind) !== 0);
+  if (every(ts.TypeFlags.StringLike)) return { input: "text", choices: [] };
+  if (every(ts.TypeFlags.NumberLike)) return { input: "number", choices: [] };
   return { input: "json", choices: [] };
 }
 
@@ -142,11 +165,13 @@ function exampleOf(
 
 /**
  * Top-level fields of an object type, in declaration order, with their doc
- * comment and how a form should ask for them. Null when the type is not a
- * plain object type. Function-typed properties are skipped.
+ * comment and how a form should ask for them. A union has the fields of all its
+ * members. Null when the type is not a plain object type. Function-typed
+ * properties are skipped.
  */
 export function fieldsOf(type: ts.Type, walk: Walk): VizField[] | null {
   const { checker } = walk;
+  if (type.isUnion()) return fieldsOfAny(type.types, walk);
   const plain =
     (type.getFlags() & ts.TypeFlags.Object || type.isIntersection()) &&
     !checker.isArrayType(type) &&
@@ -172,6 +197,32 @@ export function fieldsOf(type: ts.Type, walk: Walk): VizField[] | null {
           null,
       },
     ];
+  });
+}
+
+/** One field for a name several shapes have: the choices of all of them, or JSON when they ask for different kinds of value. */
+function oneField(fields: ReadonlyArray<VizField>): VizField {
+  const [first] = fields;
+  const alike = fields.every((field) => field.input === first.input);
+  return {
+    ...first,
+    type: [...new Set(fields.map((field) => field.type))].join(" | "),
+    optional: fields.some((field) => field.optional),
+    doc: fields.find((field) => field.doc !== null)?.doc ?? null,
+    input: alike ? first.input : "json",
+    choices: alike ? unique(fields.flatMap((field) => field.choices)) : [],
+  };
+}
+
+/** The fields of every shape a payload can take, optional unless every shape has them. Null when a shape is not a plain object type. */
+export function fieldsOfAny(types: ReadonlyArray<ts.Type>, walk: Walk): VizField[] | null {
+  const shapes = types.map((type) => fieldsOf(type, walk));
+  const known = shapes.filter((fields) => fields !== null);
+  if (known.length < shapes.length) return null;
+  const names = new Set(known.flat().map((field) => field.name));
+  return [...names].map((name) => {
+    const same = known.flat().filter((field) => field.name === name);
+    return same.length === known.length ? oneField(same) : { ...oneField(same), optional: true };
   });
 }
 
