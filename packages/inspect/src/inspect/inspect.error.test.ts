@@ -35,6 +35,13 @@ describe("inspect: what cannot be done is a warning, never a guess", () => {
     });
   });
 
+  test("a machine whose create always throws is reported, not left out", async () => {
+    const file = join(FIXTURES, "stub-create.ts");
+    await expect(inspectModule(file, { load, fuzz: false })).rejects.toThrow(
+      'machine "refund": refund is not written yet',
+    );
+  });
+
   test("an actor instance is not a machine", async () => {
     const file = join(FIXTURES, "instance.ts");
     expect(await inspectModule(file, { load })).toEqual({
