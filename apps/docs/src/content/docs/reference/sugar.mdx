@@ -424,7 +424,7 @@ function poolEvents<T, const N extends string>(name: N): PoolEvents<T, N>;
 
 One inbox (`actor`: `allWorkersFree`, `workersBusy` or `workWaiting`) and `workers` workers `w1`..`wn` (`free` or `working`). The inbox hands items to free workers only. `run` resolves: the items are done. `run` rejects or throws: the items go back to the front. Send `events.ITEM_ARRIVED.create({ item })` to `actor`. Event ids are `${name}.ITEM_ARRIVED`, `ITEMS_ASSIGNED`, `ITEMS_FINISHED`, `ITEMS_FAILED`, `RUN_SUCCEEDED`, `RUN_FAILED` and `WORKERS_RESIZED`.
 
-`resize(count)` keeps `count` workers (below 1 counts as 1, fractions round down). Growing adds free workers that take waiting items at once. Shrinking removes the highest ids: free workers at once, running ones after they report.
+`resize(count)` keeps `count` workers (below 1 counts as 1, fractions round down). Growing adds free workers that take waiting items at once. Shrinking removes the highest ids: free workers at once, running ones after they report. A count of 2^32 or more, such as `Infinity`, is not a size: `createPool` throws a `RangeError` for it, and `resize` changes nothing.
 
 `keep: "set"` skips an item whose `key` (default `JSON.stringify`) already waits. `batch` is the most items one worker takes (default 1, `Infinity` for all that wait). Waiting items are in memory and unbounded.
 

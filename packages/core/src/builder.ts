@@ -28,7 +28,7 @@ type SendList<I extends readonly AnyEventRef[]> = readonly I[number][] | undefin
 
 export interface BuiltMaps<States extends readonly AnyStateRef[], ActorContext> {
   transitions: Record<string, Record<string, TransitionHandler<States, ActorContext>>>;
-  /** Declared `to` state names per `[state][event]`; `Any` keys `onAny`. Static graph for tooling. */
+  /** Declared `to` state names per `[state][event]`; `Any` keys `m.any()`. Static graph for tooling. */
   targets: Record<string, Record<string, string[]>>;
   effects: Record<string, Array<EffectEntry<ActorContext>>>;
 }

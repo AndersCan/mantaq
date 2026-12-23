@@ -278,7 +278,7 @@ actor.send(tickEvent.create());
 
 ### Effect Pattern
 
-Effects run on state entry. They receive the typed context, an `AbortSignal`, the clock, and an `emit` function. Each effect carries a required camelCase `name` describing what it does. Tests can assert on it (`harness.assertEffectRan(stateName, effectName)`), and executed effects appear in history as `{ stateName, effectName }`. `sends` lists the internal events the effect may emit; `emit` then only accepts those.
+Effects run on state entry. They receive the typed context, an `AbortSignal`, the clock, and an `emit` function. Each effect carries a required camelCase `name` describing what it does. Tests can assert on it (`harness.assertEffectRan({ stateName, effectName })`), and executed effects appear in history as `{ stateName, effectName }`. `sends` lists the internal events the effect may emit; `emit` then only accepts those.
 
 ```ts
 import { Actor, machine, state, event } from "@mantaq/core";

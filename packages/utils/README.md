@@ -27,4 +27,21 @@ const done: Either<Error, void> = Either.right(); // [undefined, undefined]
 Either.isRight(done); // true
 ```
 
+`Either.from(fn)` runs `fn` and gives its value as a right, or what it threw as
+a left. It is synchronous: an async `fn` gives a right that holds the promise,
+and a rejection of that promise is not caught. Turn the rejection into a left
+yourself:
+
+```ts
+import { Either } from "@mantaq/utils";
+
+const parsed = Either.from(() => JSON.parse("{")); // [SyntaxError, undefined]
+
+const load = async () => ({ id: 1 });
+const loaded = await load().then(
+  (value) => Either.right(value),
+  (error: unknown) => Either.left(error ?? new Error("rejected without a reason")),
+);
+```
+
 Errors flow as values. No exceptions.

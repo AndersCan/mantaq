@@ -185,6 +185,8 @@ interface CoverageReport {
 }
 ```
 
+`effects` counts states, not single effects: `total` is the number of states that have effects, `ran` how many of them ran theirs, `unexecuted` the names of the rest. Entering a state runs all its effects, so one entry covers them. To check one effect, use `assertEffectRan`. A `percent` is 0 when there is nothing to count, for example `effects` in a machine without effects.
+
 ---
 
 ## Types
