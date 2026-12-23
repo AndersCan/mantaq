@@ -88,13 +88,32 @@ export function unhandledSends(
   );
 }
 
+const ESCAPES = [
+  ["%", "%25"],
+  ["=", "%3D"],
+  [">", "%3E"],
+  ["@", "%40"],
+] as const;
+
+/** An event id for a step or payload entry, where `=`, `>` and a first `@` mean something. Only an id that holds one of them, or text that reads as its escape, is changed. */
+export function encodeEventId(event: string): string {
+  if (!/[=>]|^@|%(25|3D|3E|40)/.test(event)) return event;
+  return ESCAPES.reduce((text, [from, to]) => text.replaceAll(from, to), event);
+}
+
+/** Inverse of `encodeEventId`. */
+export function decodeEventId(text: string): string {
+  return text.replaceAll(/%(?:25|3D|3E|40)/g, (found) => decodeURIComponent(found));
+}
+
 /**
  * A live step as text for a URL: `@800` advances the clock 800 ms, `go` sends
  * `go` with no payload, `pay={"amount":5}` sends `pay` with a JSON payload.
  */
 export function encodeLiveStep(step: VizStep): string {
   if (step.kind === "advance") return `@${step.ms}`;
-  const event = step.actor === undefined ? step.event : `${actorText(step.actor)}>${step.event}`;
+  const id = encodeEventId(step.event);
+  const event = step.actor === undefined ? id : `${actorText(step.actor)}>${id}`;
   return step.payload === null ? event : `${event}=${JSON.stringify(step.payload)}`;
 }
 
@@ -123,7 +142,7 @@ function parseJson(text: string): { value: VizJson } | null {
 /** The `[actor>]event` part of a step's text. */
 function decodeHead(head: string): { event: string; actor: { actor?: VizActorRef } } | null {
   const arrow = head.indexOf(">");
-  const event = arrow === -1 ? head : head.slice(arrow + 1);
+  const event = decodeEventId(arrow === -1 ? head : head.slice(arrow + 1));
   if (event === "" || arrow === 0) return null;
   if (arrow === -1) return { event, actor: {} };
   const ref = decodeActor(head.slice(0, arrow));

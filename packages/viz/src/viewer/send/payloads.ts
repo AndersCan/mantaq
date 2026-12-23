@@ -1,6 +1,7 @@
 import type { VizEvent, VizJson } from "../../schema.ts";
 import { Either } from "@mantaq/utils";
 import type { Values } from "../fill.ts";
+import { decodeEventId, encodeEventId } from "../../moves.ts";
 
 /** Event id → the payload fields a person changed in that event's send form; every send of the event uses them. */
 export type Payloads = Readonly<Record<string, Values>>;
@@ -26,7 +27,9 @@ function isFields(value: unknown): value is Values {
 
 /** `event=<json>` per event, as kept in the address (`?payload=`). */
 export function encodePayloads(payloads: Payloads): string[] {
-  return Object.entries(payloads).map(([event, fields]) => `${event}=${JSON.stringify(fields)}`);
+  return Object.entries(payloads).map(
+    ([event, fields]) => `${encodeEventId(event)}=${JSON.stringify(fields)}`,
+  );
 }
 
 function parsedFields(text: string): Values | undefined {
@@ -41,7 +44,7 @@ export function decodePayloads(encoded: ReadonlyArray<string>): Payloads {
     const at = entry.indexOf("=");
     if (at <= 0) continue;
     const fields = parsedFields(entry.slice(at + 1));
-    if (fields !== undefined) payloads[entry.slice(0, at)] = fields;
+    if (fields !== undefined) payloads[decodeEventId(entry.slice(0, at))] = fields;
   }
   return payloads;
 }

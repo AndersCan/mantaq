@@ -70,4 +70,25 @@ describe("live step text", () => {
     expect(decodeLiveSteps(["upload>", "go"])).toEqual([]);
     expect(decodeLiveSteps([">go", "go"])).toEqual([]);
   });
+
+  test.each(["a=b", "a>b", "@noon", "100%3D", "50%", "a@b", "ü/ä b"])(
+    "a step of the event %s round-trips, alone, in a region and with a payload",
+    (event) => {
+      const alone: VizStep = { kind: "event", event, payload: null };
+      const steps: VizStep[] = [
+        alone,
+        { ...alone, payload: { a: "=>" } },
+        { ...alone, actor: { region: "upload" } },
+      ];
+      expect(decodeLiveSteps(steps.map(encodeLiveStep))).toEqual(steps);
+    },
+  );
+
+  test("the text of an event id with none of the marks is the id itself", () => {
+    const ids = ["go", "50%", "a%20b", "a@b", "jobs.DONE"];
+    expect(ids.map((event) => encodeLiveStep({ kind: "event", event, payload: null }))).toEqual(
+      ids,
+    );
+    expect(decodeLiveSteps(ids)).toHaveLength(ids.length);
+  });
 });
