@@ -7,6 +7,8 @@ import { toVizMachine } from "../../structure/structure.ts";
 import type { VizInput } from "../../structure/structure.ts";
 import {
   fan,
+  helperA,
+  helperDone,
   lamp,
   opaque,
   sales,
@@ -17,12 +19,12 @@ import {
 } from "../../fixtures/same-state-name.ts";
 
 const FILE = join(EXAMPLE_ROOT, "packages/inspect/src/fixtures/same-state-name.ts");
-const REGION_LINE = 20;
-const ROOT_LINE = 33;
-const SHOP_LINE = 69;
-const SALES_LINE = 82;
-const LAMP_LINE = 107;
-const FAN_LINE = 124;
+const REGION_LINE = 22;
+const ROOT_LINE = 35;
+const SHOP_LINE = 71;
+const SALES_LINE = 84;
+const LAMP_LINE = 109;
+const FAN_LINE = 126;
 
 function annotated(input: VizInput) {
   return annotateMachine(toVizMachine(input), { file: FILE, root: EXAMPLE_ROOT });
@@ -68,6 +70,18 @@ describe("a state name that two actors of one file both handle", () => {
         status: "not_analyzed",
         reason: `handlers for (idle, reset) found in more than one actor of packages/inspect/src/fixtures/same-state-name.ts`,
       });
+    }
+  });
+});
+
+describe("handlers that a helper function registers", () => {
+  test("two helpers for the same state and event make the arrow not analyzed", () => {
+    for (const [id, actor] of [
+      ["helperA", helperA],
+      ["helperDone", helperDone],
+    ] as const) {
+      const machine = annotated({ id, actor });
+      expect(explanationOf(machine, { from: "idle", event: "wire" })?.status).toBe("not_analyzed");
     }
   });
 });

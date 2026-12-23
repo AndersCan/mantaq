@@ -1,4 +1,5 @@
 import { Actor, event, machine, state } from "@mantaq/core";
+import type { ActorBuilder } from "@mantaq/core";
 
 const idle = state("idle")();
 const a = state("a")();
@@ -11,6 +12,7 @@ const pay = event("pay")();
 const quote = event("quote")();
 const hold = event("hold")();
 const toggle = event("toggle")();
+const wire = event("wire")();
 
 const child = Actor({
   inputs: [start],
@@ -128,4 +130,38 @@ export const fan = machine("fan", {
       },
     }),
   }),
+});
+
+type WireBuilder = ActorBuilder<
+  readonly [typeof idle, typeof a, typeof done],
+  readonly [typeof wire],
+  readonly [],
+  readonly [],
+  Record<string, unknown>
+>;
+
+function wireToA(m: WireBuilder): void {
+  m.state(idle).on(wire, { to: [a], handler: () => ({ state: a }) });
+}
+
+function wireToDone(m: WireBuilder): void {
+  m.state(idle).on(wire, { to: [done], handler: () => ({ state: done }) });
+}
+
+export const helperA = Actor({
+  inputs: [wire],
+  states: [idle, a, done],
+  initial: idle,
+  setup: (m) => {
+    wireToA(m);
+  },
+});
+
+export const helperDone = Actor({
+  inputs: [wire],
+  states: [idle, a, done],
+  initial: idle,
+  setup: (m) => {
+    wireToDone(m);
+  },
 });

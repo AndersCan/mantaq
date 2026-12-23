@@ -14,9 +14,9 @@ export interface AnalysisSource {
   tsconfig?: string;
 }
 
-/** The `Actor({...})` call a registration is written in. */
+/** The `Actor({...})` call a registration is written in, or the function that registers for an actor made elsewhere. */
 export interface ActorSource {
-  /** Where the call starts in its file: tells two actors of one file apart. */
+  /** Where the call or the function starts in its file: tells two actors of one file apart. */
   at: number;
   /** Names of its `states`; null when one is not a literal. */
   states: ReadonlyArray<string> | null;
@@ -489,10 +489,12 @@ function stateNamesOf(checker: ts.TypeChecker, options: ts.Expression): string[]
   return names;
 }
 
-/** The nearest `Actor({...})` call around a link, and the `machine("id", ...)` around that. */
+/** The nearest `Actor({...})` call around a link and the `machine("id", ...)` around that, else the outermost function around the link. */
 function actorAround(checker: ts.TypeChecker, link: ts.Node): ActorSource | null {
   let found: Omit<ActorSource, "machine"> | undefined;
+  let helper: ActorSource | null = null;
   for (let node = link.parent; !ts.isSourceFile(node); node = node.parent) {
+    if (ts.isFunctionLike(node)) helper = { at: node.getStart(), states: null, machine: null };
     if (!ts.isCallExpression(node) || !ts.isIdentifier(node.expression)) continue;
     const [first] = node.arguments;
     if (first === undefined) continue;
@@ -502,7 +504,7 @@ function actorAround(checker: ts.TypeChecker, link: ts.Node): ActorSource | null
       return { ...found, machine: ts.isStringLiteralLike(first) ? first.text : null };
     }
   }
-  return found === undefined ? null : { ...found, machine: null };
+  return found === undefined ? helper : { ...found, machine: null };
 }
 
 /** One registration per state name a loop over states can give; one with a null state when a name is not a literal. */
