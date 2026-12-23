@@ -928,3 +928,136 @@ describe("Handlers that return nothing", () => {
     expect(actor.snapshot().path).toEqual(["unlocked"]);
   });
 });
+
+describe("Actor event identity and lookups", () => {
+  test("is() narrows an event with a payload in handler, effect and transition hook", () => {
+    const start = event("GO")<{ id: number }>();
+    const idle = state("idle")();
+    const busy = state("busy")();
+    const seen: boolean[] = [];
+    const actor = Actor({
+      inputs: [start],
+      states: [idle, busy],
+      initial: idle,
+      setup: (m) => {
+        m.state(idle).on(start, {
+          to: [busy],
+          handler: (e) => {
+            seen.push(start.is(e));
+            return { state: busy };
+          },
+        });
+        m.state(busy).effect({
+          name: "x",
+          fn: ({ event: e }) => {
+            seen.push(start.is(e));
+          },
+        });
+      },
+    });
+    actor.on("transition", { fn: ({ event: e }) => seen.push(start.is(e)) });
+    actor.send(start.create({ id: 1 }));
+    expect(seen).toEqual([true, true, true]);
+  });
+
+  test("an event without a payload reaches the handler with an empty one, and the caller's object is not changed", () => {
+    const start = event("GO")();
+    const idle = state("idle")();
+    const seen: unknown[] = [];
+    const actor = Actor({
+      inputs: [start],
+      states: [idle],
+      initial: idle,
+      setup: (m) => {
+        m.state(idle).on(start, {
+          handler: (e) => {
+            seen.push(e);
+          },
+        });
+      },
+    });
+    const frozen = Object.freeze(start.create());
+    actor.send(frozen);
+    expect([seen, "payload" in frozen]).toEqual([[{ type: "GO", payload: {} }], false]);
+  });
+
+  test("a hand-built event without the brand is still rejected by is()", () => {
+    const start = event("GO")();
+    const idle = state("idle")();
+    const seen: boolean[] = [];
+    const actor = Actor({
+      inputs: [start],
+      states: [idle],
+      initial: idle,
+      setup: (m) => {
+        m.state(idle).on(start, {
+          handler: (e) => {
+            seen.push(start.is(e));
+          },
+        });
+      },
+    });
+    const handBuilt = { type: start.type };
+    actor.send(handBuilt);
+    expect(seen).toEqual([false]);
+  });
+
+  test("an event named after an Object.prototype member with no handler is not handled", () => {
+    const toStringEvent = event("toString")();
+    const idle = state("idle")();
+    const busy = state("busy")();
+    const start = event("GO")();
+    const transitions: string[] = [];
+    const actor = Actor({
+      inputs: [toStringEvent, start],
+      states: [idle, busy],
+      initial: idle,
+      setup: (m) => {
+        m.state(idle).on(start, { to: [busy], handler: () => ({ state: busy }) });
+      },
+    });
+    actor.on("transition", { fn: (i) => transitions.push(i.event.type) });
+    actor.send(toStringEvent.create());
+    expect([actor.state.name, transitions]).toEqual(["idle", []]);
+  });
+
+  test("a state named constructor builds and runs", () => {
+    const constructor = state("constructor")();
+    const start = event("GO")();
+    const actor = Actor({
+      inputs: [start],
+      states: [constructor],
+      initial: constructor,
+      setup: (m) => {
+        m.state(constructor).on(start, { handler: () => {} });
+      },
+    });
+    expect(actor.state.name).toBe("constructor");
+  });
+
+  test("a change subscriber that sends does not leave later subscribers on an older snapshot", () => {
+    const start = event("GO")();
+    const other = event("OTHER")();
+    const idle = state("idle")();
+    const busy = state("busy")();
+    const end = state("end")();
+    const seen: string[] = [];
+    const actor = Actor({
+      inputs: [start, other],
+      states: [idle, busy, end],
+      initial: idle,
+      setup: (m) => {
+        m.state(idle).on(start, { to: [busy], handler: () => ({ state: busy }) });
+        m.state(busy).on(other, { to: [end], handler: () => ({ state: end }) });
+      },
+    });
+    actor.on("change", {
+      fn: (s) => {
+        if (s.path[0] === "busy") actor.send(other.create());
+      },
+    });
+    actor.on("change", { fn: (s) => seen.push(s.path[0] ?? "") });
+    actor.send(start.create());
+    expect(seen).toEqual(["idle", "end"]);
+  });
+});

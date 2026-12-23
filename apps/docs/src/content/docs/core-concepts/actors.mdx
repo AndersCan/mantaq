@@ -55,7 +55,7 @@ const unsub = checkout.on("change", {
 unsub(); // stop listening
 ```
 
-Fires at once, then on every change.
+Fires at once, then on every change. If a subscriber sends an event, the subscribers after it get only the newest snapshot.
 
 `actor.on(...)` subscribes to what a running actor does. It is not the builder's `.on`: inside `setup`, `m.state(s).on(event, …)` declares the handler state `s` runs for `event`.
 

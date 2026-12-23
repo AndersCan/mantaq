@@ -3,11 +3,6 @@ import type { InternalEvent } from "./index.ts";
 import { Either } from "@mantaq/utils";
 
 export interface Subscribers<C> {
-  readonly change: Set<(snapshot: Snapshot<C>, prev: Snapshot<C>) => void>;
-  readonly done: Set<() => void>;
-  readonly transition: Set<(info: TransitionInfo) => void>;
-  readonly error: Set<(info: ErrorInfo) => void>;
-  readonly output: Set<(event: InternalEvent) => void>;
   seed(snapshot: Snapshot<C>): void;
   addChange(fn: (snapshot: Snapshot<C>, prev: Snapshot<C>) => void): () => void;
   addDone(fn: () => void): () => void;
@@ -22,12 +17,24 @@ export interface Subscribers<C> {
   clear(): void;
 }
 
+/** One subscription. A function subscribed twice is called once per event, until both have ended. */
+function subscribe<Fn>(live: Map<Fn, number>, fn: Fn): () => void {
+  live.set(fn, (live.get(fn) ?? 0) + 1);
+  let held = 1;
+  return () => {
+    const left = (live.get(fn) ?? 0) - held;
+    held = 0;
+    if (left > 0) live.set(fn, left);
+    else live.delete(fn);
+  };
+}
+
 export function Subscribers<C>(): Subscribers<C> {
-  const change = new Set<(snapshot: Snapshot<C>, prev: Snapshot<C>) => void>();
-  const done = new Set<() => void>();
-  const transition = new Set<(info: TransitionInfo) => void>();
-  const error = new Set<(info: ErrorInfo) => void>();
-  const output = new Set<(event: InternalEvent) => void>();
+  const change = new Map<(snapshot: Snapshot<C>, prev: Snapshot<C>) => void, number>();
+  const done = new Map<() => void, number>();
+  const transition = new Map<(info: TransitionInfo) => void, number>();
+  const error = new Map<(info: ErrorInfo) => void, number>();
+  const output = new Map<(event: InternalEvent) => void, number>();
 
   let last: Snapshot<C> | undefined;
 
@@ -40,71 +47,56 @@ export function Subscribers<C>(): Subscribers<C> {
   }
 
   return {
-    change,
-    done,
-    transition,
-    error,
-    output,
-
     seed(snapshot: Snapshot<C>): void {
       last = snapshot;
     },
 
     addChange(fn): () => void {
-      change.add(fn);
+      const unsubscribe = subscribe(change, fn);
       const seeded = last;
       if (seeded) safe(() => fn(seeded, seeded));
-      return () => change.delete(fn);
+      return unsubscribe;
     },
 
     addDone(fn): () => void {
-      done.add(fn);
-      return () => done.delete(fn);
+      return subscribe(done, fn);
     },
 
     addTransition(fn): () => void {
-      transition.add(fn);
-      return () => transition.delete(fn);
+      return subscribe(transition, fn);
     },
 
     addError(fn): () => void {
-      error.add(fn);
+      const unsubscribe = subscribe(error, fn);
       const seeded = last?.error;
-      if (seeded) {
-        safe(() => fn(seeded));
-      }
-      return () => error.delete(fn);
+      if (seeded) safe(() => fn(seeded));
+      return unsubscribe;
     },
 
     addOutput(fn): () => void {
-      output.add(fn);
-      return () => output.delete(fn);
+      return subscribe(output, fn);
     },
 
     emitChange(snapshot: Snapshot<C>): void {
       const prev = last ?? snapshot;
       last = snapshot;
-      for (const callback of change) {
+      for (const callback of change.keys()) {
+        // A subscriber that sent an event emitted a newer snapshot to everyone already; stop so no one ends on this older one.
+        if (last !== snapshot) break;
         safe(() => callback(snapshot, prev));
       }
     },
 
     emitDone(): void {
-      for (const callback of done) {
-        safe(callback);
-      }
+      for (const callback of done.keys()) safe(callback);
     },
 
     emitTransition(info: TransitionInfo): void {
-      for (const callback of transition) {
-        safe(() => callback(info));
-      }
+      for (const callback of transition.keys()) safe(() => callback(info));
     },
 
     emitError(info: ErrorInfo): void {
-      for (const callback of error) {
-        safe(() => callback(info));
-      }
+      for (const callback of error.keys()) safe(() => callback(info));
     },
 
     /**
@@ -113,9 +105,7 @@ export function Subscribers<C>(): Subscribers<C> {
      * here. The actor wraps this call in its own guard.
      */
     emitOutput(event: InternalEvent): void {
-      for (const callback of output) {
-        callback(event);
-      }
+      for (const callback of output.keys()) callback(event);
     },
 
     clear(): void {
