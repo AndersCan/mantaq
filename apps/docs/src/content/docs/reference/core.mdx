@@ -171,7 +171,7 @@ function Actor<
 | `dispose()`                | `() => void`                                 | Stop: abort effect, clear queue + subscribers                                           |
 | `recover(target)`          | `(target: { state; context }) => void`       | Restart dead machine from caller-supplied state                                         |
 | `snapshot()`               | `() => Snapshot`                             | State tree                                                                              |
-| `on("change", { fn })`     | `(options) => () => void`                    | State or context changed (`fn: (snap, prev) => void`)                                   |
+| `on("change", { fn })`     | `(options) => () => void`                    | State or context changed, and once at subscribe (`fn: (snap, prev) => void`)            |
 | `on("transition", { fn })` | `(options) => () => void`                    | Each transition (`fn: (info: TransitionInfo) => void`)                                  |
 | `on("done", { fn })`       | `(options) => () => void`                    | Final or error state                                                                    |
 | `on("error", { fn })`      | `(options) => () => void`                    | Death signal, seeded to late subscribers (`fn: (info) => void`)                         |
