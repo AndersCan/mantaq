@@ -89,6 +89,17 @@ function probeAll(registration: Registration, pass: TransitionPass): Probe[] {
   return probes;
 }
 
+interface TakenOptions {
+  registration: Registration;
+  pass: TransitionPass;
+}
+
+/** Whether an edge of another event holds this id. */
+function isTaken(edgeId: string, options: TakenOptions): boolean {
+  const holder = options.pass.edgeMap.get(edgeId);
+  return holder !== undefined && holder.label !== options.registration.eventId;
+}
+
 /**
  * One edge per declared target, a `stay` edge when `to` is empty, or one
  * undetermined edge when the actor carries no declaration. Probing only labels
@@ -108,7 +119,12 @@ function addRegistration(registration: Registration, pass: TransitionPass): void
       ? nodeId({ prefix: pass.traversal.pathPrefix, name: targetName })
       : pass.sourceId;
     const suffix = targetName ? targetId : undetermined ? "undetermined" : "stay";
-    const edgeId = `${pass.sourceId}-${registration.eventId}-${suffix}`;
+    const baseId = `${pass.sourceId}-${registration.eventId}-${suffix}`;
+    // Names with hyphens can join to one id ("a-b" to "c", "a" to "b-c"): number the later edge.
+    let edgeId = baseId;
+    for (let copy = 2; isTaken(edgeId, { registration, pass }); copy++) {
+      edgeId = `${baseId}~${copy}`;
+    }
     pass.edgeMap.set(edgeId, {
       id: edgeId,
       source: pass.sourceId,

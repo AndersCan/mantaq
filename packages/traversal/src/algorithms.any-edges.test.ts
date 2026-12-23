@@ -1,3 +1,5 @@
+import { Actor, event, state } from "@mantaq/core";
+import { buildGraph } from "./graph.ts";
 import { trappedNodes } from "./algorithms.ts";
 import type { ActorGraph } from "./types.ts";
 import { describe, expect, test } from "vite-plus/test";
@@ -92,5 +94,34 @@ describe("trappedNodes with onAny edges", () => {
       ],
     };
     expect(trappedNodes(graph)).toEqual(["a.b.stuck"]);
+  });
+
+  test("frees a dotted state name of a region, also under the region's any edge of a built graph", () => {
+    const start = event("START")();
+    const finish = event("FINISH")();
+    const idle = state("idle")();
+    const waiting = state("wait.ing")();
+    const done = state("done")().final();
+    const child = Actor({
+      inputs: [start, finish],
+      states: [idle, waiting, done],
+      initial: idle,
+      setup: (m) => {
+        m.state(idle).on(start, { to: [waiting], handler: () => ({ state: waiting }) });
+        m.any().on(finish, { to: [done], handler: () => ({ state: done }) });
+      },
+    });
+    const open = state("open")();
+    const closed = state("closed")().final();
+    const parent = Actor({
+      inputs: [finish],
+      states: [open, closed],
+      initial: open,
+      regions: { side: child },
+      setup: (m) => {
+        m.state(open).on(finish, { to: [closed], handler: () => ({ state: closed }) });
+      },
+    });
+    expect(trappedNodes(buildGraph(parent))).toEqual([]);
   });
 });

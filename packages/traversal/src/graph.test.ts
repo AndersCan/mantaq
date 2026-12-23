@@ -616,3 +616,50 @@ describe("buildGraph with sampleContexts", () => {
     ]);
   });
 });
+
+test("marks the active state of a region inside a region", () => {
+  const go = event("GO")();
+  const leafState = state("leaf")();
+  const leaf = Actor({ inputs: [go], states: [leafState], initial: leafState, setup: () => {} });
+  const middleState = state("middle")();
+  const middle = Actor({
+    inputs: [go],
+    states: [middleState],
+    initial: middleState,
+    regions: { inner: leaf },
+    setup: () => {},
+  });
+  const topState = state("top")();
+  const top = Actor({
+    inputs: [go],
+    states: [topState],
+    initial: topState,
+    regions: { outer: middle },
+    setup: () => {},
+  });
+  const active = buildGraph(top).nodes.filter((node) => node.isActive);
+  expect(active.map((node) => node.id)).toEqual(["top", "outer.middle", "outer.inner.leaf"]);
+});
+
+test("keeps both edges when hyphenated names join to one id", () => {
+  const source = state("s")();
+  const short = state("c")();
+  const long = state("b-c")();
+  const first = event("a-b")();
+  const second = event("a")();
+  const actor = Actor({
+    inputs: [first, second],
+    states: [source, short, long],
+    initial: source,
+    setup: (m) => {
+      m.state(source)
+        .on(first, { to: [short], handler: () => ({ state: short }) })
+        .on(second, { to: [long], handler: () => ({ state: long }) });
+    },
+  });
+  const edges = buildGraph(actor).edges.filter((edge) => edge.source === "s");
+  expect(edges.map(({ id, label, target }) => [id, label, target])).toEqual([
+    ["s-a-b-c", "a-b", "c"],
+    ["s-a-b-c~2", "a", "b-c"],
+  ]);
+});

@@ -219,4 +219,23 @@ describe("coveringWalks", () => {
 
     expect(coveringWalks(graph)).toEqual({ walks: [], unreachable: ["cart>PAY>paid"] });
   });
+
+  test("walks through a root state whose name holds a dot", () => {
+    const home = state("home")();
+    const open = state("menu.open")();
+    const show = event("SHOW")();
+    const hide = event("HIDE")();
+    const actor = Actor({
+      inputs: [show, hide],
+      states: [home, open],
+      initial: home,
+      setup: (m) => {
+        m.state(home).on(show, { to: [open], handler: () => ({ state: open }) });
+        m.state(open).on(hide, { to: [home], handler: () => ({ state: home }) });
+      },
+    });
+    const { walks, unreachable } = coveringWalks(buildGraph(actor));
+    expect(walks.map((walk) => walk.map((step) => step.event))).toEqual([["SHOW", "HIDE"]]);
+    expect(unreachable).toEqual([]);
+  });
 });
