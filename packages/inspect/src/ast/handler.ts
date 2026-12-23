@@ -116,6 +116,29 @@ function branchesOf(expr: ts.Expression | undefined, at: Path): void {
   forkedBranches(expr, { ...at, read: returnedBranch });
 }
 
+/** Conditions that all hold, as one: each that binds weaker than `&&` in parentheses. */
+function all(conditions: ReadonlyArray<string>): string {
+  const isLoose = (condition: string) => / (\|\||\?\?|\?|=>) /.test(condition);
+  return conditions.map((each) => (isLoose(each) ? `(${each})` : each)).join(" && ");
+}
+
+interface Arms {
+  condition: string;
+  /** What else holds when the `if` side goes on, and when the `else` side does. */
+  whenTrue: ReadonlyArray<string>;
+  whenFalse: ReadonlyArray<string>;
+}
+
+/** What holds after an `if` whose arms both go on; nothing when neither can leave. */
+function afterBoth({ condition, whenTrue, whenFalse }: Arms): string[] {
+  const otherwise = negate(condition);
+  if (whenTrue.length === 0 && whenFalse.length === 0) return [];
+  // `a && b || !(a)` says the same as `!(a) || b`.
+  if (whenFalse.length === 0) return [`${otherwise} || ${all(whenTrue)}`];
+  if (whenTrue.length === 0) return [`${all([condition])} || ${all(whenFalse)}`];
+  return [`${all([condition, ...whenTrue])} || ${all([otherwise, ...whenFalse])}`];
+}
+
 /** What holds after a run of statements: undefined when no path gets past them, else the conditions of the paths that do. */
 type After = string[] | undefined;
 
@@ -149,8 +172,13 @@ function walkStatement(statement: ts.Statement, at: Path): After {
       ? whenFalse
       : walkStatement(elseStatement, { walk, conditions: whenFalse });
   if (afterThen === undefined) return afterElse;
-  // Both arms go on: what follows runs whichever way the `if` went.
-  return afterElse === undefined ? afterThen : conditions;
+  if (afterElse === undefined) return afterThen;
+  const added = afterBoth({
+    condition,
+    whenTrue: afterThen.slice(whenTrue.length),
+    whenFalse: afterElse.slice(whenFalse.length),
+  });
+  return [...conditions, ...added];
 }
 
 function countReturns(body: ts.Node): number {

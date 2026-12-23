@@ -29,6 +29,9 @@ const nestedParam = event("nestedParam")<Shape>();
 const aliasedParam = event("aliasedParam")<Shape>();
 const constDestructured = event("constDestructured")<Shape>();
 const restAndDefault = event("restAndDefault")<Partial<Shape>>();
+const nestedGuard = event("nestedGuard")<Shape>();
+const nestedElse = event("nestedElse")<Shape>();
+const bothArms = event("bothArms")<Shape>();
 
 const extra = { note: 1 };
 const toA = { state: a };
@@ -56,6 +59,9 @@ export const handlerShapes = machine("handler-shapes", {
         aliasedParam,
         constDestructured,
         restAndDefault,
+        nestedGuard,
+        nestedElse,
+        bothArms,
       ],
       states: [idle, a, b, c],
       initial: idle,
@@ -159,6 +165,36 @@ export const handlerShapes = machine("handler-shapes", {
           handler: ({ payload: { amount = 2, ...others } }) => ({
             state: amount > 5 ? a : others.ok ? b : a,
           }),
+        });
+        m.state(idle).on(nestedGuard, {
+          to: [a, b],
+          handler: (e) => {
+            if (e.payload.ok) {
+              if (e.payload.amount > 5) return { state: a };
+            }
+            return { state: b };
+          },
+        });
+        m.state(idle).on(nestedElse, {
+          to: [a, b],
+          handler: (e) => {
+            if (e.payload.ok) {
+              const note = 1;
+              void note;
+            } else if (e.payload.amount > 5) return { state: a };
+            return { state: b };
+          },
+        });
+        m.state(idle).on(bothArms, {
+          to: [a, b, c],
+          handler: (e) => {
+            if (e.payload.ok) {
+              if (e.payload.amount > 5) return { state: a };
+            } else {
+              if (e.payload.amount > 9 || e.payload.amount < 1) return { state: b };
+            }
+            return { state: c };
+          },
         });
       },
     }),

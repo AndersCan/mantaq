@@ -56,6 +56,20 @@ describe("handler branches after an if", () => {
   });
 });
 
+describe("handler branches after an if whose arms only sometimes return", () => {
+  test.each([
+    { event: "nestedGuard", after: "!(e.payload.ok) || !(e.payload.amount > 5)" },
+    { event: "nestedElse", after: "e.payload.ok || !(e.payload.amount > 5)" },
+    {
+      event: "bothArms",
+      after:
+        "e.payload.ok && !(e.payload.amount > 5) || !(e.payload.ok) && (!(e.payload.amount > 9 || e.payload.amount < 1))",
+    },
+  ])("$event: what follows holds only when neither return was taken", ({ event, after }) => {
+    expect(analyzed(event)?.branches.at(-1)?.conditions).toEqual([after]);
+  });
+});
+
 describe("handler returned literals", () => {
   test("a returned object that spreads with no state is unresolved, with its text", () => {
     expect(analyzed("spreadOnly")?.branches).toEqual([
