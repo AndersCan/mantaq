@@ -18,6 +18,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkFrontmatter } from "./lib/skill-frontmatter.ts";
+import { checkStamps } from "./lib/skill-stamps.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const SKILL_DIR = join(ROOT, "skills", "mantaq");
@@ -41,25 +42,11 @@ for (const dir of readdirSync(join(ROOT, "skills"))) {
 let skillStamped = false;
 for (const name of readdirSync(SKILL_DIR)) {
   if (!name.endsWith(".md")) continue;
-  const lines = readFileSync(join(SKILL_DIR, name), "utf8").split("\n");
-  lines.forEach((line, index) => {
-    if (!/written against/i.test(line)) return;
-    const where = `skills/mantaq/${name}:${index + 1}`;
-    const stamps = [...line.matchAll(/`(@mantaq\/[\w-]+)`\s+(\d+)\.(\d+)/g)];
-    if (stamps.length === 0) return;
-    if (name === "SKILL.md") skillStamped = true;
-    for (const [, pkg, major, minor] of stamps) {
-      const actual = versions.get(pkg);
-      if (actual === undefined) {
-        failures.push(`${where}: ${pkg} is not a published workspace package`);
-        continue;
-      }
-      const [wantMajor, wantMinor] = actual.split(".");
-      if (major !== wantMajor || minor !== wantMinor) {
-        failures.push(`${where}: ${pkg} stamped ${major}.${minor}, workspace has ${actual}`);
-      }
-    }
-  });
+  const stamps = checkStamps(readFileSync(join(SKILL_DIR, name), "utf8"), { versions });
+  if (name === "SKILL.md") skillStamped = stamps.isStamped;
+  for (const { line, message } of stamps.problems) {
+    failures.push(`skills/mantaq/${name}:${line}: ${message}`);
+  }
 }
 if (!skillStamped) failures.push("skills/mantaq/SKILL.md: no 'Written against' version stamp");
 

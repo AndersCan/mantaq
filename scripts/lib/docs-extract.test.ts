@@ -86,3 +86,41 @@ void test("a side-effect import stays in its block and does not swallow the line
   assert.equal(joined.headerLines, 0);
   assert.equal(joined.code, 'import "./setup";\nconst a = 1;\nexport { a } from "./other";\n');
 });
+
+void test("a ts fence with attributes, tildes or more backticks is extracted", () => {
+  for (const [open, close] of [
+    ['```ts title="a.ts" {1}', "```"],
+    ["~~~typescript", "~~~"],
+    ["````ts", "````"],
+  ]) {
+    const [block] = extractTsBlocks([open, "const a = 1;", close, "text"].join("\n"));
+    assert.deepEqual([block?.line, block?.code], [1, "const a = 1;"]);
+  }
+});
+
+void test("a ts fence shown inside another block is not extracted; one after it is", () => {
+  const source = [
+    "````md",
+    "```ts",
+    "shown",
+    "```",
+    "````",
+    "```tsx",
+    "```",
+    "```ts",
+    "real",
+    "```",
+  ];
+  assert.deepEqual(
+    extractTsBlocks(source.join("\n")).map(({ line, code }) => ({ line, code })),
+    [{ line: 8, code: "real" }],
+  );
+});
+
+void test("an unclosed block of another language does not hide a later ts block", () => {
+  const source = ["```mermaid", "graph TD", "", "```ts", "const a = 1;", "```"].join("\n");
+  assert.deepEqual(
+    extractTsBlocks(source).map(({ line, code }) => ({ line, code })),
+    [{ line: 4, code: "const a = 1;" }],
+  );
+});

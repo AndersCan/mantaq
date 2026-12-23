@@ -81,6 +81,9 @@ function splitImportNames(list: string): string[] {
 const SNIPPET_MARKER =
   /^(?:<!--\s*docs-check:\s*(\w+)\s*-->|\{\/\*\s*docs-check:\s*(\w+)\s*\*\/\})$/;
 
+/** A fence line: its indent, its run of backticks or tildes, and the language (any attributes after it are ignored). */
+const FENCE = /^(\s*)(`{3,}(?!.*`)|~{3,})\s*([\w-]*)/;
+
 interface TsBlock {
   line: number;
   code: string;
@@ -88,8 +91,23 @@ interface TsBlock {
   separate: boolean;
 }
 
+/** Whether a line opens a block with a language, in a fence that could also have closed `fence`. */
+function opensFence(line: string, fence: string): boolean {
+  const [, , inner, language] = line.match(FENCE) ?? [];
+  return inner !== undefined && inner.startsWith(fence) && language !== "";
+}
+
+/** The marker on the last non-blank line before a block. */
+function markerOf(before: string[]): string | undefined {
+  const previous = before.findLast((line) => line.trim() !== "") ?? "";
+  const [, inHtml, inMdx] = previous.trim().match(SNIPPET_MARKER) ?? [];
+  return inHtml ?? inMdx;
+}
+
 /**
- * ```ts fenced blocks in a markdown file, with their 1-based start line.
+ * `ts` and `typescript` fenced blocks in a markdown file, with their 1-based start line.
+ * A block ends at a fence of the same character that is at least as long, so a block of
+ * another language can show a `ts` fence without it being extracted.
  * The previous non-blank line may hold a marker: `skip` flags the block `skip`;
  * `separate` flags it `separate` (it starts a new chain, see snippetChains).
  */
@@ -97,26 +115,28 @@ export function extractTsBlocks(source: string): TsBlock[] {
   const lines = source.split("\n");
   const blocks: TsBlock[] = [];
   for (let index = 0; index < lines.length; index++) {
-    const open = lines[index].match(/^(\s*)```(?:ts|typescript)\s*$/);
-    if (!open) continue;
-    const indent = open[1].length;
+    const [, space, fence, language] = lines[index].match(FENCE) ?? [];
+    if (fence === undefined) continue;
+    const indent = space.length;
+    const closing = new RegExp(`^\\s*${fence[0]}{${fence.length},}\\s*$`);
     const body: string[] = [];
     let close = index + 1;
-    while (close < lines.length && !/^\s*```\s*$/.test(lines[close])) {
+    while (close < lines.length && !closing.test(lines[close])) {
       body.push(lines[close].slice(Math.min(indent, lines[close].search(/\S|$/))));
       close++;
     }
-    let previous = index - 1;
-    while (previous >= 0 && lines[previous].trim() === "") previous--;
-    const marker = previous >= 0 ? (lines[previous].trim().match(SNIPPET_MARKER) ?? []) : [];
-    const name = marker[1] ?? marker[2];
+    const start = index;
+    const isTs = language === "ts" || language === "typescript";
+    // A block of another language that was never closed must not hide the ts blocks after it.
+    if (isTs || !body.some((line) => opensFence(line, fence))) index = close;
+    if (!isTs) continue;
+    const marker = markerOf(lines.slice(0, start));
     blocks.push({
-      line: index + 1,
+      line: start + 1,
       code: body.join("\n"),
-      skip: name === "skip",
-      separate: name === "separate",
+      skip: marker === "skip",
+      separate: marker === "separate",
     });
-    index = close;
   }
   return blocks;
 }
