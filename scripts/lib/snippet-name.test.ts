@@ -16,3 +16,14 @@ void test("a name never contains a double underscore, so suffixes cannot collide
 void test("letters and digits pass through unchanged", () => {
   assert.equal(snippetName("Docs2a"), "Docs2a");
 });
+
+void test("a long path gets a name that fits a 255-byte file name, and stays distinct", () => {
+  const folder = `apps/docs/src/content/docs/${"a-".repeat(40)}`;
+  const names = ["end.mdx", "ends.mdx", "e-nd.mdx"].map((file) => snippetName(folder + file));
+  assert.equal(new Set(names).size, names.length);
+  for (const name of names) {
+    assert.ok(`${name}__C999999.ts`.length <= 255, `${name.length} characters`);
+    assert.match(name, /^\w+$/);
+    assert.equal(name.includes("__"), false);
+  }
+});
