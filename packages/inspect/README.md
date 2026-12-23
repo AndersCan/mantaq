@@ -34,7 +34,7 @@ The live page runs the real actor, built by `create({ clock })` on a virtual clo
 
 Effects do not run on the live page: the driver holds them and the Step tab names each one that waits and the arrows that answer it. The initial state's effects are the exception (core runs them while the actor is built). `createDriver(target, { effectMode: "real" })` from `@mantaq/inspect/drive` runs them.
 
-`vite build` with the plugin also writes the page as a static site: `index.html`, `viz.json` and a script under `base` (set `base: "/"` to put them at the output root). Machines load through your Vite config, and the fuzz runs at build time.
+`vite build` with the plugin also writes the page as a static site: `index.html` and `viz.json` under `base` (set `base: "/"` to put them at the output root), and the page's script in Vite's assets folder. Machines load through your Vite config, and the fuzz runs at build time.
 
 Options: `base` (default `/__mantaq/`), `fuzz` (`false`, or `{ seed, iterations, timeLimitMs }`).
 
