@@ -534,7 +534,7 @@ ${body}`,
     }
   });
 
-  test("a compiled sibling does not clash: the .ts file records as before", () => {
+  test("a compiled sibling, and one that does not use recordRuns, do not clash", () => {
     const dir = join(SCRATCH, "compiled-sibling");
     mkdirSync(dir, { recursive: true });
     sibling(dir, "cart.test.ts", ADDS);
@@ -542,6 +542,10 @@ ${body}`,
     writeFileSync(
       join(dir, "cart.test.js"),
       `import { test } from "vitest";\n// compiled from recordRuns\ntest("compiled", () => {});\n`,
+    );
+    writeFileSync(
+      join(dir, "cart.test.tsx"),
+      `import { test } from "vitest";\n// recordRuns is used in cart.test.ts only\ntest("view", () => {});\n`,
     );
     expect(run(dir, {})).toMatchObject({ ok: true });
     const recorded = JSON.parse(readFileSync(join(dir, "__runs__", "cart.test.json"), "utf8")) as {

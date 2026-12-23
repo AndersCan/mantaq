@@ -77,6 +77,7 @@ function textOf(runs: Map<string, Recorded[]>): string {
 
 const SCRIPT = /\.[cm]?[jt]sx?$/;
 const COMPILED = /\.[cm]?jsx?$/;
+const IMPORTS_RECORD = /^\s*import\b[^;]*\brecordRuns\b/m;
 
 function sidecarOf(testPath: string): string {
   return join(dirname(testPath), "__runs__", `${basename(testPath).replace(SCRIPT, "")}.json`);
@@ -96,7 +97,7 @@ function clashOf(testPath: string): string | undefined {
     }
     if (sidecarOf(join(dir, name)) !== file) return false;
     const text = Either.from(() => readFileSync(join(dir, name), "utf8"));
-    return Either.isRight(text) && text[1].includes("recordRuns");
+    return Either.isRight(text) && IMPORTS_RECORD.test(text[1]);
   });
 }
 
