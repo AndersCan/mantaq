@@ -38,9 +38,10 @@ export interface HandlerSite {
   explanation: VizExplanation;
   /** Leading JSDoc of the registration. null = undocumented. */
   doc: string | null;
-  /** The actor whose `setup` holds the registration; unset or null when that is not known. */
-  actor?: Registration["actor"];
 }
+
+/** The actor whose `setup` holds a site's registration; no entry when that is not known. */
+const actorOf = new WeakMap<HandlerSite, NonNullable<Registration["actor"]>>();
 
 /** Handlers and descriptions of one source file. */
 interface FileDocs {
@@ -66,25 +67,24 @@ function sitesOf(options: { loaded: LoadedSource; read: FileRead }): HandlerSite
     const explanation = Either.from(() =>
       explainRegistration(registration, { checker: loaded.checker, root: loaded.root }),
     );
-    return [
-      {
-        state: registration.state,
-        unresolved: registration.unresolved,
-        event: registration.event ?? "",
-        eventPattern: registration.eventPattern,
-        eventDoc: registration.eventDoc,
-        doc: registration.doc,
-        actor: registration.actor,
-        explanation: Either.getOrElse(explanation, {
-          onLeft: (error): VizExplanation => ({
-            status: "not_analyzed",
-            location: null,
-            reason: `analysis failed: ${String(error)}`,
-            snippet: null,
-          }),
+    const site: HandlerSite = {
+      state: registration.state,
+      unresolved: registration.unresolved,
+      event: registration.event ?? "",
+      eventPattern: registration.eventPattern,
+      eventDoc: registration.eventDoc,
+      doc: registration.doc,
+      explanation: Either.getOrElse(explanation, {
+        onLeft: (error): VizExplanation => ({
+          status: "not_analyzed",
+          location: null,
+          reason: `analysis failed: ${String(error)}`,
+          snippet: null,
         }),
-      },
-    ];
+      }),
+    };
+    if (registration.actor !== null) actorOf.set(site, registration.actor);
+    return [site];
   });
 }
 
@@ -163,7 +163,7 @@ function actorPrefix(site: HandlerSite, arrow: Arrow): string | undefined {
   const names = stateNameCandidates(from).filter((name) => (site.state ?? name) === name);
   const prefixes = names.map((name) => from.slice(0, from.length - name.length));
   const drawn = new Set(arrow.machine.states.map((state) => state.id));
-  const states = site.actor?.states ?? [];
+  const states = actorOf.get(site)?.states ?? [];
   return prefixes.find((prefix) => states.every((name) => drawn.has(`${prefix}${name}`)));
 }
 
@@ -172,9 +172,9 @@ function ownersFirst(sites: ReadonlyArray<HandlerSite>, arrow: Arrow): ReadonlyA
   const { edge, machine } = arrow;
   const region = machine.states.find((state) => state.id === edge.from)?.region;
   const beside = machine.states.filter((state) => state.region === region).length;
-  const sameStates = sites.filter((site) => site.actor?.states?.length === beside);
+  const sameStates = sites.filter((site) => actorOf.get(site)?.states?.length === beside);
   const fitting = sameStates.length === 0 ? sites : sameStates;
-  const written = fitting.filter((site) => site.actor?.machine === machine.id);
+  const written = fitting.filter((site) => actorOf.get(site)?.machine === machine.id);
   return written.length === 0 ? fitting : written;
 }
 
@@ -193,7 +193,7 @@ function siteFor(
   const owners = ownersFirst(matching, arrow);
   const named = owners.filter((site) => site.state !== null);
   const serving = named.length === 0 ? owners : named;
-  const actors = new Set(serving.map((site) => site.actor?.at));
+  const actors = new Set(serving.map((site) => actorOf.get(site)?.at));
   return actors.size > 1 ? "ambiguous" : serving.at(-1);
 }
 
