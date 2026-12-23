@@ -61,15 +61,12 @@ Assert no leaked timers at the end of a test with the clock's pending-timer insp
 
 ## Failure-Path Injection
 
-`actor.send()` only accepts declared input events. To exercise an error branch, inject an internal event by id through the harness's `send` (or the actor's `inject`):
+`actor.send()` only accepts declared input events. To exercise an error branch, put an internal event into the machine with `inject`. Sent with `send`, an internal event is a bug: the actor stops in `__error`.
 
 <!-- docs-check: skip -->
 
 ```ts
-import { createTestHarness } from "@mantaq/test";
-
-const h = createTestHarness(actor);
-h.send({ type: "CONNECTION_FAILED" });
+actor.inject({ type: "CONNECTION_FAILED" });
 clock.advance(2000);
 expect(matches(actor, "reconnecting")).toBe(true);
 ```
@@ -79,7 +76,7 @@ Use this for internal failure events (`PAYMENT_FAILED`, timeouts, retries) witho
 ## Assertions
 
 - `matches(actor, "state.path")`. Sugar state check.
-- `actor.snapshot()`: path, context, regions, `done`, `error`. Snapshot context is a copy.
+- `actor.snapshot()`: path, context, regions, `done`, `error`. Its context is the live object, not a copy.
 - `actor.context`: live accumulated data.
 
 ## An App That Does Not Use Mantaq

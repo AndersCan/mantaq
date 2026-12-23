@@ -117,7 +117,7 @@ const json = serializeViz(vizDocument([machine]));
 
 `inspectFile(file)` / `inspectModule(file, { load })` do the discovery the Vite plugin does, and read recorded runs from `__runs__/*.json` next to the machine file (`{ [machineId]: { name, end, steps }[] }`). A run is replayed on a fresh actor; internal events the replay already produces are dropped (a page that holds effects keeps the ones only a running effect sends, a timer's event for example), and a run that replays to a different state than `end` is dropped with a warning. The building blocks (`toVizMachine`, `annotateMachine`, `fuzz`, `fuzzedMachine`, `withTestCoverage`, `guidance`) stay exported for custom pipelines.
 
-`machineBrief(machine)` turns a machine into a Markdown brief of its states, the events each takes and under which condition, entry effects and ignored events, for whoever builds the feature.
+`machineBrief(machine)` turns the `machine` that `inspect(...)` returns into a Markdown brief of its states, the events each takes and under which condition, entry effects and ignored events, for whoever builds the feature.
 
 ## Write viz.json without Vite
 
@@ -206,7 +206,7 @@ Every passing test that builds an actor with `make.create(…)` writes its event
 ## What it cannot show
 
 - **Guards** are not evaluated. A declared edge says "the handler may return this", not "some input reaches it". Fuzz coverage and the AST's branch conditions are the evidence; neither is proof.
-- **`m.any().on` routing on live actor state** (`actor.state.name`) cannot be drawn exactly: the `*` edges say "from any state, may go to X", not which state leads where. Register per-state `m.state(s).on` handlers instead, as checkout's `back` does. `routingWarnings(machine)` lists these handlers (the viewer and `inspect` warnings show them); it needs AST explanations.
+- **`m.any().on` routing on live actor state** (`actor.state.name`) cannot be drawn exactly: the `*` edges say "from any state, may go to X", not which state leads where. Register per-state `m.state(s).on` handlers instead, as checkout's `back` does. `routingWarnings(machine)` from `@mantaq/viz` lists these handlers (the viewer and `inspect` warnings show them); it needs AST explanations.
 - **Payload types** come from the source. Without `source`, the fuzzer knows only the shapes you sample. Loose types (`string`, `unknown`) give loose samples. Context and payload fields (`machine.context`, `events[].payload`) are read from the types and their JSDoc; `inspect(target)` leaves `context` null because the target names no export.
 - **Effects** are known by name and declared `sends` only. An effect without `sends` shows `sends not declared`, and its events fall under "other internal events". `inspect` warns when a declared send has no handler in the effect's state. Example fixtures stub effects, and the fuzzer stands in for them by injecting internal events. It can therefore produce event orders a real effect never would, but only in states that handle the event.
 - **Regions**: the fuzzer observes the root actor only. Region transitions are probed but not fuzzed.
