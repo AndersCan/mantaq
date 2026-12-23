@@ -18,7 +18,8 @@ void test("letters and digits pass through unchanged", () => {
 });
 
 void test("a long path gets a name that fits a 255-byte file name, and stays distinct", () => {
-  const folder = `apps/docs/src/content/docs/${"a-".repeat(40)}`;
+  const punctuation = "a-".repeat(40);
+  const folder = `apps/docs/src/content/docs/${punctuation}`;
   const names = ["end.mdx", "ends.mdx", "e-nd.mdx"].map((file) => snippetName(folder + file));
   assert.equal(new Set(names).size, names.length);
   for (const name of names) {
