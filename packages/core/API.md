@@ -377,7 +377,7 @@ actor.on("output", {
 
 ### inject
 
-Push an event into the machine's internal queue and drain. If the event's type is a declared input or internal event it is dispatched like any other event; otherwise it routes to `on("output")` subscribers. It is the external bridge for feeding the machine events that originate outside the normal `send` path. E.g. a timer, a network callback, or a test harness. Called while a handler runs, the event waits until that step's transition is reported. No-op once the actor is `dispose`d.
+Push an event into the machine's internal queue and drain. If the event's type is a declared input or internal event it is dispatched like any other event; otherwise it routes to `on("output")` subscribers. It is the external bridge for feeding the machine events that originate outside the normal `send` path. E.g. a timer, a network callback, or a test harness. Called while a handler runs, the event waits until that step's transition is reported. `send` waits in the same way. No-op once the actor is `dispose`d.
 
 ```ts
 actor.inject(sync.create({ peer: "alice" })); // declared internal/input -> dispatched

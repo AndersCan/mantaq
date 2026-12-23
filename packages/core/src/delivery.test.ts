@@ -96,3 +96,50 @@ describe("onAny next to a state handler", () => {
     });
   });
 });
+
+describe("an actor that sends to itself during a step", () => {
+  const idle = state("idle")();
+  const busy = state("busy")();
+  const end = state("end")();
+  const go = event("go")();
+  const stop = event("stop")();
+
+  test("handles the event once the step is reported, in the state it entered", () => {
+    const actor = Actor({
+      inputs: [go, stop],
+      states: [idle, busy, end],
+      initial: idle,
+      setup: (m) => {
+        m.state(idle).on(go, {
+          to: [busy],
+          handler: (_event, { actor: self }) => {
+            self.send(stop.create());
+            return { state: busy };
+          },
+        });
+        m.any().on(stop, { to: [end], handler: () => ({ state: end }) });
+      },
+    });
+    const steps: string[] = [];
+    actor.on("transition", { fn: (step) => void steps.push(`${step.from}->${step.to}`) });
+    actor.send(go.create());
+    expect({ state: actor.state.name, steps }).toEqual({
+      state: "end",
+      steps: ["idle->busy", "busy->end"],
+    });
+  });
+
+  test("ends an endless loop of sends with the event budget", () => {
+    const actor = Actor({
+      inputs: [go],
+      states: [idle],
+      initial: idle,
+      internalBudget: 20,
+      setup: (m) => {
+        m.state(idle).on(go, { handler: (_event, { actor: self }) => self.send(go.create()) });
+      },
+    });
+    actor.send(go.create());
+    expect(actor.snapshot().error?.reason).toBe("budget");
+  });
+});

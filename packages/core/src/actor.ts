@@ -263,6 +263,7 @@ export function Actor<
       if (internalIds.has(event.type) && !inputIds.has(event.type)) {
         return enterError("unhandled", { event, error: new Error("[Actor] internal event sent") });
       }
+      if (stepping) return queue.push(event);
       dispatch(event);
       emitChangeIfDirty();
     },
