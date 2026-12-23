@@ -50,7 +50,7 @@ interface Actor<
   on(event: "error", options: { fn: (info: ErrorInfo) => void }): () => void;
   on(event: "output", options: { fn: (event: InternalEvent) => void }): () => void;
   inject(event: InternalEvent): void;
-  recover(target: { state: States[number]; context: ActorContext }): void;
+  recover(target: { state: /* a state that needs no payload */; context: ActorContext }): void;
   settled(): Promise<void>;
   pendingEffectCount(): number;
   dispose(): void;
@@ -278,19 +278,20 @@ interface TransitionInfo {
 
 ### TransitionResult
 
-What a transition handler returns: an optional target state (with optional payload), and/or events to emit. Each `emit` entry is a created event, so a declared event with a payload must be emitted with that payload; the declared `AllowedEmit` constrains the `type`.
+What a transition handler returns: an optional target state with its payload, and/or events to emit. A target that declares a payload must get one of that type: a wrong or a missing payload does not compile. Each target in `to` is checked against its own payload. Each `emit` entry is a created event, so a declared event with a payload must be emitted with that payload; the declared `AllowedEmit` constrains the `type`.
 
 ```ts
-type TransitionResult<
-  AllowedState extends AnyStateRef = AnyStateRef,
-  AllowedEmit extends string = string,
-  Emit = { type: AllowedEmit; payload?: unknown },
-> = {
-  state?: AllowedState | { state: AllowedState; payload?: unknown };
-  payload?: unknown;
-  emit?: Emit[];
-};
+const loaded = state("loaded")<{ user: string }>();
+
+handler: () => ({ state: loaded, payload: { user: "Ann" } }); // or loaded.create({ user: "Ann" })
+handler: () => ({ state: loaded }); // error: Property 'payload' is missing in type ...
+handler: () => ({ state: loaded, payload: { usr: 1 } }); // error: 'usr' does not exist in type '{ user: string; }'
 ```
+
+- A state declared without a payload type (`state("idle")()`) has the payload `unknown`: it needs none and takes any. `state("idle")<void>()` takes none.
+- A payload type that includes `undefined` may be left out.
+- A state typed as `AnyStateRef`, and events passed to `inject`, are not checked: `inject` is for events from outside, whose type the machine cannot know.
+- A helper that is generic in the state itself (`<S extends AnyStateRef>`) cannot return `{ state }`, since `S` may need a payload. Make it generic in the name or the payload: `StateRef<Name>`, `StateRef<"loaded", P>`.
 
 ### ActorOptions
 
@@ -322,22 +323,19 @@ interface ActorOptions<
 
 ### InitialState
 
-The `initial` option type: either a bare `StateRef` or `{ state, payload }` when the initial state carries a payload.
+The `initial` option type: a bare `StateRef`, or `{ state, payload }`, which a state that declares a payload needs.
 
 ```ts
 type InitialState<S extends AnyStateRef> =
-  S extends StateRef<infer _N extends string, infer P>
-    ? [unknown] extends [P]
-      ? S | { state: S; payload?: P }
-      : { state: S; payload: P }
-    : never;
+  | /* each state of S that needs no payload */
+  | { state: S; payload: /* the payload of that state */ };
 ```
 
 ### recover
 
 `actor.recover({ state, context })` manually restores a dead machine. It is **inherently dangerous**. The caller injects state and context, so the trajectory is no longer deterministic ("same inputs, same trace" no longer holds). It is an explicit escape hatch for app-level recovery, not part of the normal flow. Prefer fixing the root cause and recreating the actor.
 
-Recovery does **not** re-run the target state's effects and does not re-arm its timers. The machine resumes event processing only. Send an event (or transition through the state) to re-trigger effects. Recovering into the same state whose effect killed the machine is safe because nothing re-runs.
+Recovery does **not** re-run the target state's effects and does not re-arm its timers. The machine resumes event processing only. Send an event (or transition through the state) to re-trigger effects. Recovering into the same state whose effect killed the machine is safe because nothing re-runs. The state gets no payload, so a state that needs one does not compile as a target.
 
 ```ts
 actor.recover({ state: idle, context: { retries: 0 } });

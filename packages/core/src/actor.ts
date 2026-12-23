@@ -6,11 +6,13 @@ import type {
 } from "./actor-internal.ts";
 import type {
   CreatedOf,
+  Entry,
   ErrorInfo,
   ErrorReason,
   ErrorState,
+  FreeState,
   LastKnownState,
-  TransitionResult,
+  StepResult,
 } from "./actor-types.ts";
 import { ActorBuilder } from "./builder.ts";
 import type { EffectEntry, SetupFn } from "./builder.ts";
@@ -33,12 +35,7 @@ import { Either } from "@mantaq/utils";
 export { VirtualClock };
 export type { Clock, Snapshot, AnyActor };
 
-export type InitialState<S extends AnyStateRef> =
-  S extends StateRef<infer _N extends string, infer P, infer _I extends boolean>
-    ? [unknown] extends [P]
-      ? S | { state: S; payload?: P }
-      : { state: S; payload: P }
-    : never;
+export type InitialState<S extends AnyStateRef> = FreeState<S> | Entry<S>;
 
 function resolveInitial<S extends AnyStateRef>(initial: S | { state: S }): S {
   if ("state" in initial) {
@@ -112,7 +109,7 @@ type TransitionStepFn<States extends readonly AnyStateRef[], ActorContext> = (
     actor: AnyActor<ActorContext>;
     state: { name: string; payload: unknown };
   },
-) => TransitionResult<States[number], string>;
+) => StepResult<States[number]>;
 
 interface StepOutcome {
   transitioned: boolean;
@@ -141,7 +138,8 @@ export interface Actor<
   settled(): Promise<void>;
   pendingEffectCount(): number;
   send(event: CreatedOf<Inputs[number]>): void;
-  recover(target: { state: States[number]; context: ActorContext }): void;
+  /** The state is entered without a payload, so one that needs a payload is no target. */
+  recover(target: { state: FreeState<States[number]>; context: ActorContext }): void;
   snapshot(): Snapshot<ActorContext>;
   inject(event: InternalEvent): void;
   dispose(): void;
@@ -468,7 +466,7 @@ export function Actor<
 
   function applyTransition(
     event: InternalEvent,
-    next: { step: TransitionResult<States[number], string> },
+    next: { step: StepResult<States[number]> },
   ): { target?: string; effects?: string[] } {
     const resolved = parseTarget<States[number]>(next.step);
     if (!resolved) return {};

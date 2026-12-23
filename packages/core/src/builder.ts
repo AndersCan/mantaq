@@ -59,7 +59,7 @@ interface HandlerOptions<
   E extends AnyEventRef,
 > {
   to?: To;
-  handler: HandlerFn<Current, NoInfer<To[number]>, Outputs, ActorContext, E>;
+  handler: HandlerFn<Current, To[number], Outputs, ActorContext, E>;
 }
 
 /** What `m.any()` returns (handlers for every state; no effects), and the `.on` of `m.state(s)`. Same event twice on one state: the later handler wins. */

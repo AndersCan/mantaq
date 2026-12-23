@@ -653,7 +653,7 @@ describe("Actor snapshot payload", () => {
 
   test("a state entered without a payload returns no snapshot payload", () => {
     const idle = state("idle")();
-    const ready = state("ready")<{ items: string[] }>();
+    const ready = state("ready")<{ items: string[] } | undefined>();
     const trigger = event("GO")();
     const actor = Actor({
       inputs: [trigger],

@@ -203,7 +203,7 @@ const flow = Actor({
   setup: (m) => {
     m.state(basicInfo).on(submitBasicInfo, {
       to: [payment],
-      handler: () => ({ state: payment }),
+      handler: () => payment.create({ cardNumber: "4111" }),
     });
     m.any().on(back, {
       to: [basicInfo],
@@ -220,7 +220,7 @@ const flow = Actor({
 | `any().on(event, { to, handler })`    | `() => AnyStateBuilder`, then `on(event, { to?, handler }) => this`      | Handler in every state  |
 | `state(s).effect({ name, fn })`       | `(stateRef) => StateBuilder`, then `effect({ name, fn }) => this`        | Run `fn` on state entry |
 
-Handler return: `{ state?; payload?; emit? }` or `{}` to stay in place. `state` must be listed in `to`; omit `to` when the handler only stays. `to` is what the builder records, so diagrams show every transition without running handlers.
+Handler return: `{ state?; payload?; emit? }` or `{}` to stay in place. `payload` must be the one the target state declares. `state` must be listed in `to`; omit `to` when the handler only stays. `to` is what the builder records, so diagrams show every transition without running handlers.
 
 Handlers are called as `(event, { context, actor, state })`. `state` is `{ name, payload }` for the current state: in `state(s).on(...)` the payload is typed from `s`; in `any().on(...)` it is a union you narrow on `state.name`. Inside handlers `state.payload` is the typed read; `actor.snapshot()` is for readers outside the machine.
 
@@ -317,17 +317,11 @@ type EffectInput<
 
 ### `TransitionResult`
 
-```ts
-type TransitionResult<
-  AllowedState = AnyStateRef,
-  AllowedEmit = string,
-  Emit = { type: AllowedEmit; payload?: unknown },
-> = {
-  state?: AllowedState | { state: AllowedState; payload?: unknown };
-  payload?: unknown;
-  emit?: Emit[];
-};
-```
+| Field     | Type                                                                                      |
+| --------- | ----------------------------------------------------------------------------------------- |
+| `state`   | A state in `to`, or what its `create()` returns. Left out: the actor stays                |
+| `payload` | The payload that state declares. Required when it declares one that cannot be `undefined` |
+| `emit`    | Created events: internal events and outputs                                               |
 
 A handler's return type is derived from `TransitionResult`. A handler's `emit` takes created events (`chosen.create({ x: 1 })`), so an internal event or output with a required payload does not compile without it, as in an effect's `emit`.
 

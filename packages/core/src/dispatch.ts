@@ -1,8 +1,8 @@
-import type { TransitionResult } from "./actor-types.ts";
+import type { StepResult } from "./actor-types.ts";
 import { type AnyStateRef } from "./state.ts";
 
 export function parseTarget<S extends AnyStateRef>(
-  step: TransitionResult<S, string>,
+  step: StepResult<S>,
 ): { state: S; payload?: unknown } | undefined {
   const raw = step.state;
   if (!raw) return undefined;
