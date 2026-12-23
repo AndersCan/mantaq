@@ -48,3 +48,15 @@ describe("payload changes", () => {
     });
   });
 });
+
+test("the changed fields of an event whose id holds = or > round-trip", () => {
+  const payloads = { "a=b": { n: 1 }, "a>b": { n: 2 }, go: { n: 3 } };
+  expect(decodePayloads(encodePayloads(payloads))).toEqual(payloads);
+});
+
+test("an entry of an older link whose id holds > or % is read as written", () => {
+  expect(decodePayloads(['a>={"n":1}', 'a%3Db={"n":2}'])).toEqual({
+    "a>": { n: 1 },
+    "a%3Db": { n: 2 },
+  });
+});
