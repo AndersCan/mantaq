@@ -15,6 +15,11 @@ export type LoadedFile = InspectedModule & { failed: boolean };
 const ESC = String.fromCharCode(27);
 const ANSI = new RegExp(`${ESC}\\[[0-9;]*m`, "g");
 
+/** What a failed load says, without the colours a compiler's code frame carries. */
+export function errorText(error: unknown): string {
+  return (error instanceof Error ? error.message : String(error)).replace(ANSI, "");
+}
+
 /** Which Vite config and mode load the file; without a config, no project config is read. */
 export interface LoadOptions {
   config?: string;
@@ -144,8 +149,7 @@ export async function inspectFile(
     )
     .then(
       (value) => Either.right(value),
-      (error: unknown) =>
-        Either.left((error instanceof Error ? error.message : String(error)).replace(ANSI, "")),
+      (error: unknown) => Either.left(errorText(error)),
     );
   if (Either.isLeft(loaded)) {
     return { machines: [], warnings: [`${file}: ${loaded[0]}`], failed: true };

@@ -12,15 +12,22 @@
  * Vite config (aliases, tsconfig paths), are inspected on the server, and the
  * page redraws, keeping the walk, when you save a file.
  */
-import { basename, dirname, isAbsolute, posix, resolve } from "node:path";
+import { basename, dirname, isAbsolute, posix, relative, resolve } from "node:path";
 import {
   createProgramStore,
   forgetFile,
   forgetPrograms,
   hasProgram,
 } from "../ast/programs/program-store.ts";
-import { entryId, entryModuleId, inspectEntry, inspectFile, runOf } from "../inspect/load.ts";
-import type { EnvironmentModuleNode, Plugin, ViteDevServer } from "vite";
+import {
+  entryId,
+  entryModuleId,
+  errorText,
+  inspectEntry,
+  inspectFile,
+  runOf,
+} from "../inspect/load.ts";
+import type { Connect, EnvironmentModuleNode, Plugin, ViteDevServer } from "vite";
 import { existsSync, globSync, readFileSync } from "node:fs";
 import type { FuzzSettings, InspectedModule } from "../inspect/inspect.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -202,15 +209,26 @@ async function inspectDevFile(server: ViteDevServer, options: DevFile): Promise<
     : run({ fuzz, programs });
 }
 
+/** Rejects with the machine file's name first: an error the file throws on load does not carry it. */
+function rejectNamed(
+  server: ViteDevServer,
+  failure: { file: string; error: unknown },
+): Promise<never> {
+  const { file, error } = failure;
+  const name = normalizePath(relative(server.config.root, file));
+  return Promise.reject(new Error(`${name}: ${errorText(error)}`, { cause: error }));
+}
+
 /** The document of the dev server for one file, inspected once and kept until a save touches it. */
 function fileDocument(server: ViteDevServer, options: DocumentFile): Promise<InspectedModule> {
   const { documents, file } = options;
   const known = documents.get(file);
   if (known !== undefined) return known.inspected;
-  const document: FileDocument = {
-    inspected: inspectDevFile(server, { file, fuzz: options.fuzz, programs: options.programs }),
-    modules: undefined,
-  };
+  const { fuzz, programs } = options;
+  const inspected = inspectDevFile(server, { file, fuzz, programs }).catch((error: unknown) =>
+    rejectNamed(server, { file, error }),
+  );
+  const document: FileDocument = { inspected, modules: undefined };
   documents.set(file, document);
   document.inspected.then(
     () => {
@@ -258,6 +276,15 @@ function readsRuns(file: string, options: SavedFile): boolean {
   );
 }
 
+const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
+const RUNS_FILE = /[\\/]__runs__[\\/][^\\/]+\.json$/;
+
+/** Whether a machine file loaded the saved file, of any kind (a script, a `prices.json`). */
+function isLoaded(documents: ReadonlyMap<string, FileDocument>, options: SavedFile): boolean {
+  const { path } = options;
+  return [...documents.values()].some((document) => document.modules?.has(path) === true);
+}
+
 /**
  * Forget what a save may have changed: the programs that read the file, and
  * the documents whose program or loaded modules read it. Adding or removing a
@@ -284,15 +311,15 @@ function forgetSave(documents: Map<string, FileDocument>, save: Save): void {
 /** The frame page: the app's preview entry on an empty, inert body. */
 function servePreview(
   server: ViteDevServer,
-  http: { request: IncomingMessage; response: ServerResponse },
+  http: { request: IncomingMessage; response: ServerResponse; next: Connect.NextFunction },
 ): void {
-  const { request, response } = http;
+  const { request, response, next } = http;
   const frame = entryPath("preview-entry");
   const page = `<!doctype html><html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>mantaq screen</title></head><body style="margin:0" inert><script type="module" src="/@fs${frame}"></script></body></html>`;
-  void server.transformIndexHtml(request.url ?? "/", page).then((html) => {
+  server.transformIndexHtml(request.url ?? "/", page).then((html) => {
     response.setHeader("content-type", "text/html");
     response.end(html);
-  });
+  }, next);
 }
 
 /** One stylesheet `@mantaq/viz` ships, read from where it is installed. */
@@ -438,18 +465,23 @@ export function mantaqViz(options: MantaqVizOptions): Plugin[] {
     }),
     configureServer(server) {
       let cached: Promise<Built> | null = null;
+      // After a failure any save may be the fix: the files the failed load read are not known.
+      let hasFailed = false;
       const documents = new Map<string, FileDocument>();
       async function build(): Promise<Built> {
         const files = machineFiles(server.config.root, { patterns });
         const context = { documents, files, fuzz, programs: shared.programs };
         const { text, warnings } = await documentText(server, context);
+        hasFailed = false;
         for (const warning of warnings) server.config.logger.warn(`[mantaq-viz] ${warning}`);
         return { text };
       }
-      server.watcher.on("all", (event, path) => {
-        if (!/\.[cm]?[jt]sx?$/.test(path) && !/[\\/]__runs__[\\/][^\\/]+\.json$/.test(path)) return;
+      server.watcher.on("all", (event, file) => {
+        const path = normalizePath(file);
+        const isKnownKind = SCRIPT_FILE.test(path) || RUNS_FILE.test(path);
+        if (!isKnownKind && !hasFailed && !isLoaded(documents, { path })) return;
         cached = null;
-        forgetSave(documents, { event, path: normalizePath(path), programs: shared.programs });
+        forgetSave(documents, { event, path, programs: shared.programs });
         invalidateVirtual(server);
         server.environments.ssr.moduleGraph.invalidateAll();
         server.ws.send({ type: "custom", event: UPDATE_EVENT });
@@ -465,14 +497,16 @@ export function mantaqViz(options: MantaqVizOptions): Plugin[] {
             },
             (error: unknown) => {
               cached = null;
+              hasFailed = true;
               response.statusCode = 500;
-              response.end(String(error));
+              response.setHeader("content-type", "text/plain; charset=utf-8");
+              response.end(errorText(error));
             },
           );
           return;
         }
         if (path === `${base}preview`) {
-          servePreview(server, { request, response });
+          servePreview(server, { request, response, next });
           return;
         }
         if (path !== base && path !== base.slice(0, -1)) {
@@ -484,10 +518,10 @@ export function mantaqViz(options: MantaqVizOptions): Plugin[] {
           script: { url: `/@fs${live}` },
           css: { text: stylesheets() },
         });
-        void server.transformIndexHtml(request.url ?? base, html).then((page) => {
+        server.transformIndexHtml(request.url ?? base, html).then((page) => {
           response.setHeader("content-type", "text/html");
           response.end(page);
-        });
+        }, next);
       });
       server.httpServer?.once("listening", () => {
         server.config.logger.info(`  mantaq viz: ${base}`);
