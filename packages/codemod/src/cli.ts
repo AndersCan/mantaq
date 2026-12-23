@@ -3,7 +3,8 @@
  * Usage: mantaq-codemod <tsconfig.json>... [--dry-run]
  *
  * Rewrites every source file of each project in place. Files belonging to
- * several projects are migrated once. Run `vp fmt` and `vp check` afterwards:
+ * several projects are migrated once. A bad config or flag exits 1 before any
+ * file is written. Run `vp fmt` and `vp check` afterwards:
  * the type checker is the oracle, and unresolved sites fail there on purpose.
  */
 import { readFileSync, writeFileSync } from "node:fs";
@@ -11,26 +12,84 @@ import { dirname, resolve } from "node:path";
 import ts from "typescript";
 import { migrate } from "./migrate.ts";
 
-function project(configPath: string): ts.ParsedCommandLine {
-  const read = ts.readConfigFile(configPath, (path) => ts.sys.readFile(path));
-  return ts.parseJsonConfigFileContent(read.config, ts.sys, dirname(configPath));
+const USAGE = "Usage: mantaq-codemod <tsconfig.json>... [--dry-run]";
+
+interface Project {
+  config: string;
+  parsed: ts.ParsedCommandLine;
 }
 
-const args = process.argv.slice(2);
-const dryRun = args.includes("--dry-run");
-const seen = new Set<string>();
-let changed = 0;
-for (const config of args.filter((arg) => !arg.startsWith("--"))) {
-  const parsed = project(resolve(config));
-  const paths = parsed.fileNames.filter(
-    (path) => !path.includes("/node_modules/") && !seen.has(path),
-  );
-  for (const path of paths) seen.add(path);
-  const files = new Map(paths.map((path) => [path, readFileSync(path, "utf8")]));
-  for (const [path, text] of migrate({ files, options: parsed.options })) {
-    changed++;
-    console.log(`${dryRun ? "would migrate" : "migrated"} ${path}`);
-    if (!dryRun) writeFileSync(path, text);
-  }
+function readProject(config: string): Project {
+  const path = resolve(config);
+  const read = ts.readConfigFile(path, (file) => ts.sys.readFile(file));
+  const parsed = ts.parseJsonConfigFileContent(read.config ?? {}, ts.sys, dirname(path));
+  // Without a readable config, the errors of parsing it say nothing more.
+  return { config, parsed: read.error ? { ...parsed, errors: [read.error] } : parsed };
 }
-console.log(`${changed} file(s) ${dryRun ? "to migrate" : "migrated"}`);
+
+/** What stops this project from being migrated, or undefined. */
+function problemOf(project: Project): string | undefined {
+  const { config, parsed } = project;
+  if (parsed.errors.length > 0) {
+    const text = ts
+      .formatDiagnostics(parsed.errors, {
+        getCanonicalFileName: (path) => path,
+        getCurrentDirectory: () => process.cwd(),
+        getNewLine: () => "\n",
+      })
+      .trimEnd();
+    return `${config}: ${text}`;
+  }
+  if (parsed.fileNames.length === 0) return `${config}: no source files`;
+  return undefined;
+}
+
+function argumentProblem(args: string[]): string | undefined {
+  const unknown = args.find((arg) => arg.startsWith("--") && arg !== "--dry-run");
+  if (unknown !== undefined) return `unknown flag ${unknown}\n${USAGE}`;
+  if (args.every((arg) => arg.startsWith("--"))) return USAGE;
+  return undefined;
+}
+
+interface MigrateOptions {
+  dryRun: boolean;
+}
+
+function migrateProjects(projects: Project[], options: MigrateOptions): void {
+  const { dryRun } = options;
+  const seen = new Set<string>();
+  let changed = 0;
+  for (const { parsed } of projects) {
+    const paths = parsed.fileNames.filter(
+      (path) => !path.includes("/node_modules/") && !seen.has(path),
+    );
+    for (const path of paths) seen.add(path);
+    const files = new Map(paths.map((path) => [path, readFileSync(path, "utf8")]));
+    for (const [path, text] of migrate({ files, options: parsed.options })) {
+      changed++;
+      console.log(`${dryRun ? "would migrate" : "migrated"} ${path}`);
+      if (!dryRun) writeFileSync(path, text);
+    }
+  }
+  console.log(`${changed} file(s) ${dryRun ? "to migrate" : "migrated"}`);
+}
+
+function main(args: string[]): void {
+  const wrongArguments = argumentProblem(args);
+  if (wrongArguments !== undefined) {
+    console.error(wrongArguments);
+    process.exitCode = 1;
+    return;
+  }
+  const configs = args.filter((arg) => !arg.startsWith("--"));
+  const projects = configs.map(readProject);
+  const problems = projects.flatMap((project) => problemOf(project) ?? []);
+  if (problems.length > 0) {
+    console.error(problems.join("\n"));
+    process.exitCode = 1;
+    return;
+  }
+  migrateProjects(projects, { dryRun: args.includes("--dry-run") });
+}
+
+main(process.argv.slice(2));

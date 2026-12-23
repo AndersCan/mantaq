@@ -1,0 +1,168 @@
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, test } from "vite-plus/test";
+import { machine, run } from "./fixture.ts";
+
+const CLI = join(import.meta.dirname, "cli.ts");
+const PACKAGE = join(import.meta.dirname, "..");
+const roots: string[] = [];
+
+interface RunCliOptions {
+  cwd: string;
+}
+
+interface Outcome {
+  code: number;
+  stdout: string;
+  stderr: string;
+}
+
+/** Runs the CLI with plain Node, as a user's shell would. Temp paths read as `<root>`. */
+function runCli(args: string[], options: RunCliOptions): Outcome {
+  const ran = spawnSync(process.execPath, [CLI, ...args], { cwd: options.cwd, encoding: "utf8" });
+  return {
+    code: ran.status ?? -1,
+    stdout: hideRoot(ran.stdout, options),
+    stderr: hideRoot(ran.stderr, options),
+  };
+}
+
+function hideRoot(text: string, options: RunCliOptions): string {
+  return text.replaceAll(options.cwd, "<root>");
+}
+
+/**
+ * A project folder with `@mantaq/core` resolvable from it, a `tsconfig.json`
+ * (an object is written as JSON, a string as is) and the given source files.
+ */
+function project(config: object | string, sources: Record<string, string> = {}): string {
+  const root = mkdtempSync(join(tmpdir(), "mantaq-codemod-"));
+  roots.push(root);
+  symlinkSync(join(PACKAGE, "node_modules"), join(root, "node_modules"), "dir");
+  writeFileSync(
+    join(root, "tsconfig.json"),
+    typeof config === "string" ? config : JSON.stringify(config),
+  );
+  for (const [name, text] of Object.entries(sources)) {
+    mkdirSync(join(root, name, ".."), { recursive: true });
+    writeFileSync(join(root, name), text);
+  }
+  return root;
+}
+
+/** The compiler options of `fixture.ts`, as a tsconfig. */
+const COMPILER_OPTIONS = {
+  module: "NodeNext",
+  moduleResolution: "NodeNext",
+  target: "ESNext",
+  strict: true,
+  noEmit: true,
+  allowImportingTsExtensions: true,
+  skipLibCheck: true,
+  lib: ["ESNext"],
+  types: [],
+};
+
+const CONFIG = { compilerOptions: COMPILER_OPTIONS, include: ["src"] };
+const SOURCE = "src/machine.ts";
+/** A source that the event-key transform changes. */
+const TEXT = machine(`    m.on(idle, { eventRef: go, handler: () => ({}) });`);
+
+interface ReadOptions {
+  root: string;
+  name: string;
+}
+
+function read(options: ReadOptions): string {
+  return readFileSync(join(options.root, options.name), "utf8");
+}
+
+afterAll(() => {
+  for (const root of roots) rmSync(root, { recursive: true, force: true });
+});
+
+const USAGE = "Usage: mantaq-codemod <tsconfig.json>... [--dry-run]\n";
+
+describe("mantaq-codemod CLI", () => {
+  test("a missing config fails", () => {
+    const root = project(CONFIG, { [SOURCE]: TEXT });
+    const ran = runCli(["missing/tsconfig.json"], { cwd: root });
+    expect(ran).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: expect.stringContaining("missing/tsconfig.json: error"),
+    });
+  });
+
+  test("a config with broken JSON fails and writes nothing", () => {
+    const root = project('{ "include": ["src"], ', { [SOURCE]: TEXT });
+    const ran = runCli(["tsconfig.json"], { cwd: root });
+    expect(ran).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: expect.stringContaining("tsconfig.json: "),
+    });
+    expect(read({ root, name: SOURCE })).toBe(TEXT);
+  });
+
+  test("a bad config leaves the good project's file untouched", () => {
+    const root = project(CONFIG, { [SOURCE]: TEXT });
+    const bad = project({ extends: "./missing.json", include: ["src"] }, { [SOURCE]: TEXT });
+    const ran = runCli(["tsconfig.json", join(bad, "tsconfig.json")], { cwd: root });
+    expect(ran).toEqual({ code: 1, stdout: "", stderr: expect.stringContaining("missing.json") });
+    expect(read({ root, name: SOURCE })).toBe(TEXT);
+  });
+
+  test("a config that matches no source file fails", () => {
+    const root = project(CONFIG);
+    const ran = runCli(["tsconfig.json"], { cwd: root });
+    expect(ran).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: expect.stringContaining("No inputs were found"),
+    });
+  });
+
+  test("a config with only references fails", () => {
+    const root = project({ files: [], references: [{ path: "./app" }] });
+    expect(runCli(["tsconfig.json"], { cwd: root })).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: "tsconfig.json: no source files\n",
+    });
+  });
+
+  test("a mistyped --dry-run fails and writes nothing", () => {
+    const root = project(CONFIG, { [SOURCE]: TEXT });
+    expect(runCli(["tsconfig.json", "--dryrun"], { cwd: root })).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: `unknown flag --dryrun\n${USAGE}`,
+    });
+    expect(read({ root, name: SOURCE })).toBe(TEXT);
+  });
+
+  test.each([[[]], [["--dry-run"]]])("without a config it prints the usage: %j", (args) => {
+    const root = project(CONFIG);
+    expect(runCli(args, { cwd: root })).toEqual({ code: 1, stdout: "", stderr: USAGE });
+  });
+
+  test("a dry run reports the file and writes nothing; a real run migrates it", () => {
+    const root = project(CONFIG, { [SOURCE]: TEXT });
+    expect(runCli(["tsconfig.json", "--dry-run"], { cwd: root })).toEqual({
+      code: 0,
+      stdout: `would migrate <root>/${SOURCE}\n1 file(s) to migrate\n`,
+      stderr: "",
+    });
+    expect(read({ root, name: SOURCE })).toBe(TEXT);
+
+    expect(runCli(["tsconfig.json"], { cwd: root })).toEqual({
+      code: 0,
+      stdout: `migrated <root>/${SOURCE}\n1 file(s) migrated\n`,
+      stderr: "",
+    });
+    expect(read({ root, name: SOURCE })).toBe(run(TEXT));
+  });
+});
