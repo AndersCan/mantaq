@@ -248,8 +248,8 @@ test("a receiver that sends itself the same event while handling it keeps each m
   );
   const live = driver.step(send("GO"));
   expect(live.after.map((entry) => [entry.from, entry.to, entry.message])).toEqual([
-    ["target.second", "target.second", { sender: null, dropped: null }],
     ["target.first", "target.second", { sender: "", dropped: null }],
+    ["target.second", "target.second", { sender: null, dropped: null }],
   ]);
 });
 
