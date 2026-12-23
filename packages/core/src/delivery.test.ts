@@ -96,3 +96,111 @@ describe("onAny next to a state handler", () => {
     });
   });
 });
+
+describe("an actor that sends to itself during a step", () => {
+  const idle = state("idle")();
+  const busy = state("busy")();
+  const end = state("end")();
+  const go = event("go")();
+  const stop = event("stop")();
+
+  test("handles the event once the step is reported, in the state it entered", () => {
+    const actor = Actor({
+      inputs: [go, stop],
+      states: [idle, busy, end],
+      initial: idle,
+      setup: (m) => {
+        m.state(idle).on(go, {
+          to: [busy],
+          handler: (_event, { actor: self }) => {
+            self.send(stop.create());
+            return { state: busy };
+          },
+        });
+        m.any().on(stop, { to: [end], handler: () => ({ state: end }) });
+      },
+    });
+    const steps: string[] = [];
+    actor.on("transition", { fn: (step) => void steps.push(`${step.from}->${step.to}`) });
+    actor.send(go.create());
+    expect({ state: actor.state.name, steps }).toEqual({
+      state: "end",
+      steps: ["idle->busy", "busy->end"],
+    });
+  });
+
+  test("returns before the event is handled in a transition subscriber and in an entry effect", () => {
+    const seen: string[] = [];
+    let sendStop = () => {};
+    const actor = Actor({
+      inputs: [go, stop],
+      states: [idle, busy, end],
+      initial: idle,
+      setup: (m) => {
+        m.state(idle).on(go, { to: [busy], handler: () => ({ state: busy }) });
+        m.state(busy)
+          .effect({ name: "sendStop", fn: () => sendStop() })
+          .on(stop, { to: [end], handler: () => ({ state: end }) });
+        m.state(end).on(go, { to: [idle], handler: () => ({ state: idle }) });
+      },
+    });
+    sendStop = () => {
+      actor.send(stop.create());
+      seen.push(`effect: ${actor.state.name}`);
+    };
+    actor.on("transition", {
+      fn: ({ to }) => {
+        if (to !== "end") return;
+        actor.send(go.create());
+        seen.push(`subscriber: ${actor.state.name}`);
+      },
+    });
+    actor.send(go.create());
+    expect({ state: actor.state.name, seen }).toEqual({
+      state: "idle",
+      seen: ["effect: busy", "subscriber: end"],
+    });
+  });
+
+  test("two actors that send to each other during a step both keep their moves", () => {
+    const first = Actor({
+      inputs: [go, stop],
+      states: [idle, busy, end],
+      initial: idle,
+      setup: (m) => {
+        m.state(idle).on(go, {
+          to: [busy],
+          handler: () => {
+            second.send(go.create());
+            return { state: busy };
+          },
+        });
+        m.any().on(stop, { to: [end], handler: () => ({ state: end }) });
+      },
+    });
+    const second = Actor({
+      inputs: [go],
+      states: [idle],
+      initial: idle,
+      setup: (m) => {
+        m.state(idle).on(go, { handler: () => first.send(stop.create()) });
+      },
+    });
+    first.send(go.create());
+    expect(first.state.name).toBe("end");
+  });
+
+  test("ends an endless loop of sends with the event budget", () => {
+    const actor = Actor({
+      inputs: [go],
+      states: [idle],
+      initial: idle,
+      internalBudget: 20,
+      setup: (m) => {
+        m.state(idle).on(go, { handler: (_event, { actor: self }) => self.send(go.create()) });
+      },
+    });
+    actor.send(go.create());
+    expect(actor.snapshot().error?.reason).toBe("budget");
+  });
+});

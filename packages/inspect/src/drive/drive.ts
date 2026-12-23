@@ -13,6 +13,7 @@ import { applyStep, contextText, eventCatalog, targetOf } from "../fuzz/run.ts";
 import type { AnyActor, VirtualClock } from "@mantaq/core";
 import { Either } from "@mantaq/utils";
 import type { FuzzTarget } from "../fuzz/run.ts";
+import { watchDeliveries } from "../fuzz/deliveries.ts";
 import { watchSession } from "./session/session.ts";
 import type { WatchedSession } from "./session/session.ts";
 
@@ -108,56 +109,56 @@ function noteMover(hearing: Hearing, entry: VizLiveStep): void {
     hearing.mover = nameOf(entry.actor);
 }
 
+/** A message a part was sent. */
+interface Mail {
+  event: string;
+  message: VizMessage;
+}
+
+interface TakenMail extends Mail {
+  ref: VizActorRef | undefined;
+}
+
+/** The messages a session's parts were sent and have not reported yet. */
+interface MailRoom {
+  /** Their handler runs now: the next entry of the part for the event is theirs. */
+  taking: TakenMail[];
+  /** Per part, drops the messages it never looked at. */
+  flushes: Array<() => void>;
+}
+
+/** Put a message on the entry of the handler that took it. */
+function stampMessage(mail: MailRoom, entry: VizLiveStep): void {
+  const index = mail.taking.findIndex(
+    (each) => each.event === entry.event && sameActor(each.ref, entry.actor),
+  );
+  const [taken] = index === -1 ? [] : mail.taking.splice(index, 1);
+  if (taken !== undefined) entry.message = taken.message;
+}
+
 /**
  * Wrap a part's `send` so each message another part sends it is recorded: taken
- * when a handler ran, else dropped with an `ignored` entry. The step's own send is skipped.
+ * when a handler ran, else dropped with an `ignored` entry. A message sent during
+ * the part's own step is judged when the part gets to it. The step's own send is skipped.
  */
 function wrapSend(
   actor: AnyActor<unknown>,
   part: Part,
   at: {
     root: AnyActor<unknown>;
-    log: VizLiveStep[];
-    flags: { own: { actor: AnyActor<unknown>; event: string } | null };
+    flags: Session["flags"];
     hearing: Hearing;
+    mail: MailRoom;
     record: (e: VizLiveStep) => void;
   },
 ): void {
-  const { root, log, flags, hearing, record } = at;
+  const { root, flags, hearing, mail, record } = at;
   const send = actor.send.bind(actor);
-  actor.send = (event) => {
-    const type = event.type;
-    if (flags.own?.actor === actor && flags.own.event === type) {
-      flags.own = null;
-      send(event);
-      return;
-    }
-    const known = new Set(log);
-    const before = hearing.mover;
-    const sender = before === nameOf(part.ref) ? null : before;
-    hearing.mover = nameOf(part.ref);
-    try {
-      send(event);
-    } finally {
-      hearing.mover = before;
-    }
-    const taken = log.find(
-      (entry) => !known.has(entry) && entry.event === type && entry.message === undefined,
-    );
-    const payload = "payload" in event ? jsonOf(event.payload) : undefined;
-    const message: VizMessage = {
-      sender,
-      dropped: taken === undefined ? "noHandler" : null,
-      ...(payload === undefined ? {} : { payload }),
-    };
-    if (taken !== undefined) {
-      taken.message = message;
-      return;
-    }
+  const drop = ({ event, message }: Mail): void => {
     const state = `${prefixOf(part)}${actor.state.name}`;
     record({
       from: state,
-      event: type,
+      event,
       to: state,
       outcome: "ignored",
       ...(part.ref === undefined ? {} : { actor: part.ref }),
@@ -165,7 +166,50 @@ function wrapSend(
       context: contextJson(root) ?? null,
       error: null,
       sent: [],
-      message,
+      message: { ...message, dropped: "noHandler" },
+    });
+  };
+  const deliveries = watchDeliveries<Mail>(actor, {
+    taken: (each) => {
+      mail.taking.push({ ...each, ref: part.ref });
+      hearing.mover = nameOf(part.ref);
+    },
+    dropped: drop,
+  });
+  const flush = (): void => {
+    deliveries.flush();
+    const unreported = mail.taking.filter((each) => sameActor(each.ref, part.ref));
+    mail.taking = mail.taking.filter((each) => !unreported.includes(each));
+    for (const each of unreported) drop(each);
+  };
+  mail.flushes.push(flush);
+  actor.send = (event) => {
+    const type = event.type;
+    if (flags.own?.actor === actor && flags.own.event === type) {
+      flags.own = null;
+      send(event);
+      return;
+    }
+    const before = hearing.mover;
+    const sender = before === nameOf(part.ref) ? null : before;
+    const payload = "payload" in event ? jsonOf(event.payload) : undefined;
+    const message: VizMessage = {
+      sender,
+      dropped: null,
+      ...(payload === undefined ? {} : { payload }),
+    };
+    hearing.mover = nameOf(part.ref);
+    try {
+      deliveries.send({ event: type, message }, () => {
+        send(event);
+      });
+    } finally {
+      hearing.mover = before;
+    }
+    if (flags.inside) return;
+    // No step ends here: what still waits after the running code is never handled.
+    queueMicrotask(() => {
+      if (!flags.disposed) flush();
     });
   };
 }
@@ -219,13 +263,14 @@ interface Stepping {
   };
   /** The part that last moved, for naming a message's sender. */
   hearing: Hearing;
+  mail: MailRoom;
   maps: Record<string, ActorMapLike>;
   actors: Record<string, AnyActor<unknown>>;
 }
 
 /** Apply one step to a session and return the log entry it produced. */
 function stepOn(at: Stepping, step: VizStep): VizLiveStep | undefined {
-  const { actor, clock, internal, log, steps, flags, maps, actors, hearing } = at;
+  const { actor, clock, internal, log, steps, flags, maps, actors, hearing, mail } = at;
   log.length = 0;
   hearing.mover = null;
   flags.segment = 0;
@@ -239,6 +284,7 @@ function stepOn(at: Stepping, step: VizStep): VizLiveStep | undefined {
   try {
     applyStep(actor, { step, clock, internal, maps, actors });
   } finally {
+    for (const flush of mail.flushes) flush();
     flags.inside = false;
     flags.pending = 0;
     hearing.mover = null;
@@ -317,6 +363,7 @@ function disposeParts(at: Stepping): void {
 }
 
 interface Session extends Stepping {
+  flags: Stepping["flags"] & { disposed: boolean };
   held: HeldEffect[];
   watched: WatchedSession;
 }
@@ -337,6 +384,7 @@ export function createDriver(target: FuzzTarget, options: DriverOptions = {}): V
     const steps: VizStep[] = [];
     const flags = newFlags(quiet);
     const hearing: Hearing = { mover: null };
+    const mail: MailRoom = { taking: [], flushes: [] };
     const held: HeldEffect[] = [];
     const holding = quiet || effectMode === "held";
     if (holding) holdEffects(actor, held);
@@ -346,6 +394,7 @@ export function createDriver(target: FuzzTarget, options: DriverOptions = {}): V
     });
 
     function record(entry: VizLiveStep): void {
+      if (entry.message === undefined) stampMessage(mail, entry);
       noteMover(hearing, entry);
       if (startedFollowUp(entry, { log, flags })) log.splice(flags.segment, 0, entry);
       else log.push(entry);
@@ -358,7 +407,7 @@ export function createDriver(target: FuzzTarget, options: DriverOptions = {}): V
 
     function joined(receiver: AnyActor<unknown>, part: Part): void {
       if (holding && part.kind !== "root") holdEffects(receiver, held);
-      wrapSend(receiver, part, { root: actor, log, flags, hearing, record });
+      wrapSend(receiver, part, { root: actor, flags, hearing, mail, record });
     }
 
     function count(): number {
@@ -375,6 +424,7 @@ export function createDriver(target: FuzzTarget, options: DriverOptions = {}): V
       steps,
       flags,
       hearing,
+      mail,
       held,
       maps: watched.maps,
       actors: watched.actors,

@@ -5,7 +5,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vite-plus/test";
 import { cookMachine } from "../../../../apps/docs/src/design/dropped-message.ts";
-import { inspectModule, vizDocument } from "../index.ts";
+import { answered, answeredLate } from "../fixtures/reply-in-step.ts";
+import { inspect, inspectModule, vizDocument } from "../index.ts";
 import { mountDriven } from "./live-page.ts";
 import { sendVia } from "./send-via.ts";
 
@@ -60,4 +61,31 @@ test("the design gate page quotes the lost row its recorded run shows", async ()
     "utf8",
   );
   expect(page).toContain(`\`${row}\``);
+});
+
+test("an answer sent while the machine is in its own step is lost only when nobody takes it", () => {
+  const rows = [answered, answeredLate].map((machine) => {
+    history.replaceState(null, "", "?");
+    const root = document.createElement("div");
+    document.body.append(root);
+    mountDriven(root, {
+      source: "test",
+      text: serializeViz(vizDocument([inspect({ machine, fuzz: false }).machine])),
+      targets: {
+        [machine.id]: () => {
+          const clock = VirtualClock();
+          const made = machine.create({ clock });
+          return { actor: made.actor, clock, made };
+        },
+      },
+    });
+    sendVia(root, "ASKED");
+    const texts = [...root.querySelectorAll("[data-live-after]")].map((row) => row.textContent);
+    root.remove();
+    return texts.at(-1);
+  });
+  expect(rows).toEqual([
+    "stock sent STOCK_FOUND to answered: checkingStock → offered",
+    "! stock sent STOCK_FOUND to answeredLate: lost, nobody took it in checkingStock",
+  ]);
 });

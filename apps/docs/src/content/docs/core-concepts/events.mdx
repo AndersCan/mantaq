@@ -107,7 +107,7 @@ A plain `if` picks the `{ state }`; `return {}` stays put. See [Guards](/mantaq/
 
 ### Internal events
 
-Declared in `internal`, emitted by effects or by a transition handler. `send()` does not accept them: its type rejects them, and at runtime one sent from outside puts the actor in its error state (`unhandled`). Tests fire them with `inject()`. Processed after the current transition. A handler's emit is handled in the same send. An effect's is handled when the effect emits, except one emitted synchronously while its state is entered: that waits until the step that entered the state is reported, and until that step's handler emits are handled. An event that a region child outputs, or that `inject()` adds, while a handler runs waits for that step too.
+Declared in `internal`, emitted by effects or by a transition handler. `send()` does not accept them: its type rejects them, and at runtime one sent from outside puts the actor in its error state (`unhandled`). Tests fire them with `inject()`. Processed after the current transition. A handler's emit is handled in the same send. An effect's is handled when the effect emits, except one emitted synchronously while its state is entered: that waits until the step that entered the state is reported, and until that step's handler emits are handled. An event that a region child outputs, or that `send()` or `inject()` adds, during a step waits for that step too. A step is the handler, the effects of the state it enters, and the `on("transition")` subscribers. There `send()` returns before the event is handled: the state on the next line is still the current step's.
 
 ```ts
 import { Actor } from "@mantaq/core";

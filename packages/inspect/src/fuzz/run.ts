@@ -1,3 +1,4 @@
+import { watchDeliveries } from "./deliveries.ts";
 import type { VizActorRef, VizJson, VizStep } from "@mantaq/viz";
 import type { AnyActor, InternalEvent, VirtualClock } from "@mantaq/core";
 import { Either } from "@mantaq/utils";
@@ -81,11 +82,15 @@ export interface Trace {
   wires: Wire[];
 }
 
-/** The send a part is taking now, and the state it took it in. */
-interface Receiving {
-  name: string;
+/** A message on its way to a part; `senderId` is the state its sender was in, null when no part is known to have sent it. */
+interface Delivery {
+  sender: string | null;
+  senderId: string | null;
   event: string;
-  took: string | null;
+  /** What became of it: the state it was taken in, null when dropped. undefined = not judged yet. */
+  took?: string | null;
+  /** Its `send` has returned. A message is noted once it is judged too, so an answer to it comes first. */
+  returned: boolean;
 }
 
 /** A message from the state a sender was in to the state of the receiver that took it. */
@@ -343,11 +348,12 @@ export function applyStep(
   } else actor.send(toEvent(step, context.emptyPayload));
 }
 
-/** True when a machine declares transitions and no state, `Any` included, has a row for the event. */
-function handlesNowhere(actor: AnyActor<unknown>, event: string): boolean {
+/** Per event, true when a machine declares transitions and no state, `Any` included, has a row for it. */
+function nowhereHandled(actor: AnyActor<unknown>): (event: string) => boolean {
   const transitions = actor.options?.transitions;
-  if (typeof transitions !== "object" || transitions === null) return false;
-  return Object.values(transitions).every((row) => row?.[event] === undefined);
+  if (typeof transitions !== "object" || transitions === null) return () => false;
+  const rows = Object.values(transitions);
+  return (event) => rows.every((row) => row?.[event] === undefined);
 }
 
 /** Record a send with a known sender: the message when a state took it, the wire when the receiver handles the event somewhere. */
@@ -376,7 +382,7 @@ function noteDelivery(
  * handles the event in no state, else the wire, and the message when a state
  * took it. The sender is the machine whose `send` is running, or the one that
  * last moved this step (a timer-driven output). With no known sender nothing
- * is noted. `step` starts a step: the fuzzer's own send has no sender.
+ * is noted. `step` ends the step before it and starts one: the fuzzer's own send has no sender.
  */
 function watchSends(context: {
   parts: Readonly<Record<string, AnyActor<unknown>>>;
@@ -389,7 +395,6 @@ function watchSends(context: {
   const sent: SentMessage[] = [];
   const wires: Wire[] = [];
   let mover: string | null = null;
-  let receiving: Receiving | null = null;
   const idOf = (name: string, state: string): string =>
     name === root ? state : `${name}.${state}`;
   const restoring = (run: () => void): void => {
@@ -400,49 +405,72 @@ function watchSends(context: {
       mover = saved;
     }
   };
+  const settle: Array<() => void> = [];
   for (const [name, part] of Object.entries(parts)) {
     const send = part.send.bind(part);
+    const isLost = nowhereHandled(part);
+    /** The message whose handler runs now; its transition says in which state it was taken. */
+    let taking: Delivery | null = null;
+    const note = (delivery: Delivery): void => {
+      const { sender, senderId, event, took } = delivery;
+      if (!delivery.returned || took === undefined) return;
+      if (sender === null || senderId === null) return;
+      noteDelivery(
+        { sent, wires },
+        { sender, senderId, event, receiver: name, took },
+        !isLost(event),
+      );
+    };
+    const judge = (delivery: Delivery, took: string | null): void => {
+      delivery.took = took;
+      note(delivery);
+    };
     Either.from(() => {
+      const deliveries = watchDeliveries<Delivery>(part, {
+        taken: (delivery) => {
+          taking = delivery;
+          mover = name;
+        },
+        dropped: (delivery) => {
+          judge(delivery, null);
+        },
+      });
+      settle.push(() => {
+        deliveries.flush();
+        if (taking !== null) judge(taking, null);
+        taking = null;
+      });
       part.on("transition", {
         fn: (change) => {
-          // The first transition of the send being run is the arrow that took it;
-          // an entry effect or a message the receiver sends itself moves it later.
-          if (
-            receiving !== null &&
-            receiving.name === name &&
-            receiving.event === change.event.type &&
-            receiving.took === null
-          )
-            receiving.took = idOf(name, change.from);
+          if (taking?.event === change.event.type) {
+            judge(taking, idOf(name, change.from));
+            taking = null;
+          }
           mover = name;
         },
       });
       part.send = (event) => {
-        const sender = mover;
         const senderState = mover === null || mover === name ? undefined : parts[mover]?.state.name;
         const senderId =
           mover === null || senderState === undefined ? null : idOf(mover, senderState);
         if (
           mover !== null &&
-          handlesNowhere(part, event.type) &&
+          isLost(event.type) &&
           !lost.some(
             (each) => each.sender === mover && each.receiver === name && each.event === event.type,
           )
         ) {
           lost.push({ sender: mover, receiver: name, event: event.type, step: at() });
         }
-        const outer = receiving;
-        const now: Receiving = { name, event: event.type, took: null };
-        receiving = now;
+        const delivery: Delivery = { sender: mover, senderId, event: event.type, returned: false };
         restoring(() => {
           mover = name;
-          send(event);
+          deliveries.send(delivery, () => {
+            send(event);
+          });
         });
-        receiving = outer;
-        if (sender !== null && senderId !== null) {
-          const delivery = { sender, senderId, event: event.type, receiver: name, took: now.took };
-          noteDelivery({ sent, wires }, delivery, !handlesNowhere(part, event.type));
-        }
+        delivery.returned = true;
+        note(delivery);
       };
     });
   }
@@ -463,6 +491,7 @@ function watchSends(context: {
     sent,
     wires,
     step: () => {
+      for (const each of settle) each();
       mover = null;
     },
   };
@@ -666,6 +695,7 @@ export function execute(target: FuzzTarget, steps: ReadonlyArray<VizStep>): Trac
     }
     index += 1;
   }
+  sends.step();
   for (const map of Object.values(maps)) map.dispose();
   for (const part of Object.values(actors)) part.dispose();
   actor.dispose();
