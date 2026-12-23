@@ -25,10 +25,18 @@ for (const file of walk(docs)) {
     .replace(/\.mdx?$/, "")
     .replace(/(^|\/)index$/, "");
   const html = join(dist, slug, "index.html");
-  if (!existsSync(html)) continue;
+  if (!existsSync(html)) {
+    // The build may leave out a draft; one it does build is checked like any page.
+    const isDraft = /^draft:\s*true\s*$/m.test(front);
+    if (!isDraft) failures.push(`${slug}: no built page at ${html}`);
+    continue;
+  }
   const page = readFileSync(html, "utf8");
   const h1 = page.match(/<h1 id="_top"[^>]*>(.*?)<\/h1>/s)?.[1];
-  if (h1 === undefined) continue; // redirect stub
+  if (h1 === undefined) {
+    failures.push(`${slug}: the built page has no _top h1`);
+    continue;
+  }
   const title = h1
     .replace(/<[^>]*>/g, "")
     .replace(/\s+/g, " ")
@@ -39,8 +47,12 @@ for (const file of walk(docs)) {
   const link = page.match(
     new RegExp(`href="/mantaq/${slug}${slug ? "/" : ""}"[^>]*>(.*?)</a>`, "s"),
   );
-  if (link && /sl-badge[^>]*>🤖/.test(link[1]) !== ai)
+  const hiddenFromSidebar = /^sidebar:\s*\n\s+hidden:\s*true\s*$/m.test(front);
+  if (link === null) {
+    if (!hiddenFromSidebar) failures.push(`${slug}: no sidebar link in the built site`);
+  } else if (/sl-badge[^>]*>🤖/.test(link[1]) !== ai) {
     failures.push(`${slug}: sidebar badge (ai=${ai})`);
+  }
 }
 
 if (checked === 0) failures.push("no built pages found: run the docs build first");

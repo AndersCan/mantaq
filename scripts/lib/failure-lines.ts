@@ -5,10 +5,19 @@ export function firstLine(error: unknown): string {
 
 export interface GuardedFailuresOptions {
   name: string;
-  check: () => Promise<string[]>;
+  check: (found: string[]) => Promise<void>;
 }
 
-/** Runs one check; a throw becomes one failure line, so the failures collected before it still print. */
-export function guardedFailures(options: GuardedFailuresOptions): Promise<string[]> {
-  return options.check().catch((error: unknown) => [`${options.name}: ${firstLine(error)}`]);
+/**
+ * Runs one check, which adds its failure lines to the array it is given. A throw adds one
+ * line after those, so the failures collected before it still print. Returns the array.
+ */
+export async function guardedFailures(options: GuardedFailuresOptions): Promise<string[]> {
+  const found: string[] = [];
+  try {
+    await options.check(found);
+  } catch (error) {
+    found.push(`${options.name}: ${firstLine(error)}`);
+  }
+  return found;
 }

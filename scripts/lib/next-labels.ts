@@ -5,6 +5,8 @@
  * `unseenLabels` too.
  */
 
+import { guardedFailures } from "./failure-lines.ts";
+
 /** The part of a Playwright locator the checks use. */
 interface Locator {
   first(): Locator;
@@ -122,9 +124,10 @@ interface WalkScreen {
 /** The walk's options: the shared ones, and the width it runs at. */
 interface CheckoutOptions extends WalkOptions {
   screen: WalkScreen;
+  failures: string[];
 }
 
-/** The checkout walk in one tab sized as `options.screen`. */
+/** The checkout walk in one tab sized as `options.screen`; its failure lines go to `options.failures`. */
 async function checkoutWalk(options: CheckoutOptions) {
   const { screen } = options;
   const tab = await options.browser.newPage({ viewport: screen.viewport });
@@ -133,7 +136,7 @@ async function checkoutWalk(options: CheckoutOptions) {
   await tab.goto(`${options.origin}${options.base}${VISUALIZER_GUIDE}`);
   await tab.locator(".viz .graph g.current").first().waitFor({ timeout: MOUNT_MS });
   const at = `${VISUALIZER_GUIDE} at ${screen.name} width`;
-  const failures = [];
+  const { failures } = options;
   for (const said of await unseenLabels(tab)) failures.push(`${at}, at the start: ${said}`);
   for (const [index, name] of CHECKOUT_STEPS.entries()) {
     const number = index + 1;
@@ -156,13 +159,17 @@ async function checkoutWalk(options: CheckoutOptions) {
   }
   for (const error of errors) failures.push(`${VISUALIZER_GUIDE}: page error: ${error}`);
   await tab.close();
-  return failures;
 }
 
 /** Walks the checkout of the visualizer guide at each width; one line per step whose next arrows the reader would have to scroll to. */
 export async function visualizerWalkFailures(options: WalkOptions) {
   const walks = await Promise.all(
-    WALK_SCREENS.map((screen) => checkoutWalk({ ...options, screen })),
+    WALK_SCREENS.map((screen) =>
+      guardedFailures({
+        name: `${VISUALIZER_GUIDE} at ${screen.name} width`,
+        check: (found) => checkoutWalk({ ...options, screen, failures: found }),
+      }),
+    ),
   );
   return walks.flat();
 }
