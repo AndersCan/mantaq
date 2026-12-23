@@ -50,14 +50,26 @@ describe("renderGraph arrowheads", () => {
     const graph = renderGraph(document, machine, {
       select: () => undefined,
     });
-    expect(graph.querySelector("#viz-arrow-loop")).toBeNull();
-    for (const id of ["viz-arrow"]) {
-      const marker = graph.querySelector(`#${id}`);
-      expect(marker?.getAttribute("markerUnits")).toBe("userSpaceOnUse");
-      expect(marker?.getAttribute("markerWidth")).toBe(String(ARROW_SIZE));
-      expect(marker?.getAttribute("markerHeight")).toBe(String(ARROW_SIZE));
-      expect(marker?.getAttribute("refX")).toBe("10");
-    }
+    const markers = graph.querySelectorAll("marker");
+    expect(markers).toHaveLength(1);
+    expect(markers[0].getAttribute("markerUnits")).toBe("userSpaceOnUse");
+    expect(markers[0].getAttribute("markerWidth")).toBe(String(ARROW_SIZE));
+    expect(markers[0].getAttribute("markerHeight")).toBe(String(ARROW_SIZE));
+    expect(markers[0].getAttribute("refX")).toBe("10");
+  });
+
+  test("each drawing on a page points at its own arrowhead", () => {
+    const [first, second] = [document, document].map((doc) =>
+      renderGraph(doc, machine, { select: () => undefined }),
+    );
+    const arrowhead = (graph: Element) => graph.querySelector("marker")?.id;
+    const used = (graph: Element) =>
+      new Set(
+        [...graph.querySelectorAll("[marker-end]")].map((at) => at.getAttribute("marker-end")),
+      );
+    expect(arrowhead(first)).not.toBe(arrowhead(second));
+    expect(used(first)).toEqual(new Set([`url(#${arrowhead(first)})`]));
+    expect(used(second)).toEqual(new Set([`url(#${arrowhead(second)})`]));
   });
 });
 
