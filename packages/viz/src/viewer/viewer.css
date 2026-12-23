@@ -495,6 +495,13 @@
   color: var(--unknown);
 }
 
+/* A compiler's message comes with a code frame: its lines and columns carry meaning. */
+.viz .load-error li {
+  font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 /* Above a drawing that overlaps itself: drawn anyway, and it says so. */
 .viz .overlap-warning,
 .viz .focus-notice {

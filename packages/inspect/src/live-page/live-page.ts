@@ -5,7 +5,7 @@
  * redraw after a save replays it on the new code and a reload starts again.
  */
 import { flowOrderOf, mountFlowBoard, mountViewer, showIssues } from "@mantaq/viz/viewer";
-import type { VizDocument, VizDriver, VizOutputRoutes } from "@mantaq/viz";
+import type { VizDocument, VizDriver, VizIssue, VizOutputRoutes } from "@mantaq/viz";
 import { createDriver } from "../drive/drive.ts";
 import { replaySteps } from "./replay.ts";
 import { Either } from "@mantaq/utils";
@@ -275,6 +275,17 @@ function showBoard(root: HTMLElement, place: PlaceOptions): void {
   );
 }
 
+/** What the server says of a failed request: its plain-text body (the dev server names the machine file there), or the status alone, as for the HTML page of a static host. */
+async function failureOf(response: Response): Promise<VizIssue> {
+  const status = `HTTP ${response.status}`;
+  const isText = response.headers.get("content-type")?.startsWith("text/plain") === true;
+  const body = isText ? await response.text() : "";
+  return body === "" ? { path: "$", message: status } : { path: status, message: body };
+}
+
+/** Each root's newest load: an older one that ends later draws nothing. */
+const loads = new WeakMap<HTMLElement, symbol>();
+
 /** Fetch the document from `source` and mount it; call again to redraw, keeping the walk the reader took. */
 export async function mountLiveDriven(
   root: HTMLElement,
@@ -284,17 +295,19 @@ export async function mountLiveDriven(
     preview?: { path: string; machines: ReadonlyArray<string> };
   },
 ): Promise<void> {
+  const load = Symbol("load");
+  loads.set(root, load);
   const response = await fetch(context.source).catch(() => null);
-  if (response === null || !response.ok) {
-    const status = response === null ? "network error" : `HTTP ${response.status}`;
-    showIssues(root, {
-      source: context.source,
-      issues: [{ path: "$", message: status }],
-    });
-    return;
-  }
-  const text = await response.text();
-  mountDriven(root, { ...context, text });
+  const issue =
+    response === null
+      ? { path: "$", message: "network error" }
+      : response.ok
+        ? undefined
+        : await failureOf(response);
+  const text = issue === undefined ? await response?.text() : undefined;
+  if (loads.get(root) !== load) return;
+  if (issue !== undefined) showIssues(root, { source: context.source, issues: [issue] });
+  else mountDriven(root, { ...context, text: text ?? "" });
 }
 
 function liveDriver(

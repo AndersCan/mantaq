@@ -5,6 +5,7 @@ import type { AnyActor, Machine } from "@mantaq/core";
 import type { AnyExpectations, CheckedExpectation } from "../gate/expectations.ts";
 import type { FuzzOptions, FuzzStop, LostMessage } from "../fuzz/fuzz.ts";
 import type { FuzzTarget, MissingPayload } from "../fuzz/run.ts";
+import type { MachineExport } from "../ast/discover.ts";
 import type { ModuleAnalysis } from "../ast/annotate/annotate.ts";
 import type { RecordedRuns } from "../record/runs.ts";
 import type { VizDocument, VizJson, VizMachine, VizRun } from "@mantaq/viz";
@@ -448,16 +449,16 @@ export async function inspectModule(
   }
   const exports = await options.load(file);
   const { runs: recorded, warnings: runWarnings } = readRuns(dirname(file));
-  const results = found.map((each) => {
+  function inspected(each: MachineExport): { machine?: VizMachine; warnings: string[] } {
     const id = each.id;
     const value = exports[each.name];
     if (!isMachine(value)) {
-      return { machine: undefined, warnings: [`${id}: ${each.name} is not a machine(...) value`] };
+      return { warnings: [`${id}: ${each.name} is not a machine(...) value`] };
     }
     const base: InspectTarget = { machine: value };
     const replayed = replayedRuns(base, recorded);
     const claimed = expectationsFor(exports, id);
-    const inspected = inspectWith(
+    const { machine, warnings } = inspectWith(
       {
         ...base,
         source,
@@ -468,10 +469,10 @@ export async function inspectModule(
       { analysis, fromTypes: each.samples, runs: replayed.held },
     );
     const withContext: VizMachine = {
-      ...inspected.machine,
+      ...machine,
       context: each.context,
       partContext: each.partContext,
-      events: inspected.machine.events.map((event) => {
+      events: machine.events.map((event) => {
         const fields = each.fields[event.id];
         return event.payload === null && fields !== undefined
           ? { ...event, payload: fields }
@@ -480,9 +481,19 @@ export async function inspectModule(
     };
     return {
       machine: withContext,
-      warnings: [...replayed.warnings, ...inspected.warnings].map((warning) => `${id}: ${warning}`),
+      warnings: [...replayed.warnings, ...warnings].map((warning) => `${id}: ${warning}`),
     };
-  });
+  }
+  const results: ReturnType<typeof inspected>[] = [];
+  for (const each of found) {
+    const result = Either.from(() => inspected(each));
+    if (Either.isLeft(result)) {
+      const [cause] = result;
+      const reason = cause instanceof Error ? cause.message : String(cause);
+      return Promise.reject(new Error(`machine "${each.id}": ${reason}`, { cause }));
+    }
+    results.push(result[1]);
+  }
   const machines: VizMachine[] = [];
   for (const result of results) {
     if (result.machine !== undefined) machines.push(result.machine);

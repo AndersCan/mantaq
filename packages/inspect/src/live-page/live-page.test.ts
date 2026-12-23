@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { VirtualClock } from "@mantaq/core";
 import { join } from "node:path";
-import { describe, expect, test } from "vite-plus/test";
+import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { answer as answerMachine } from "../fixtures/answer.ts";
 import { checkout as checkoutMachine } from "../fixtures/checkout.ts";
 import { stateRouting } from "../fixtures/state-routing.ts";
@@ -885,5 +885,69 @@ describe("mountDriven: a machine(...) built on a clock it was not given", () => 
     history.replaceState(null, "", "?");
     expect(root.querySelector(".explore")).toBeNull();
     expect(root.querySelector("[data-tab=details]")).not.toBeNull();
+  });
+});
+
+interface FailureOptions {
+  body: string;
+  contentType: string;
+}
+
+function failure(status: number, options: FailureOptions): Response {
+  return new Response(options.body, {
+    status,
+    headers: { "content-type": options.contentType },
+  });
+}
+
+describe("mountLiveDriven when the viz.json request fails", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function rootElement(): HTMLElement {
+    const root = document.createElement("div");
+    document.body.append(root);
+    return root;
+  }
+
+  test("a plain-text error body is shown under its HTTP status", async () => {
+    vi.stubGlobal("fetch", async () =>
+      failure(500, { body: "door.machine.ts: boom", contentType: "text/plain; charset=utf-8" }),
+    );
+    const root = rootElement();
+    await mountLiveDriven(root, { source: "/__mantaq/viz.json", targets: {} });
+    expect(root.textContent).toContain("HTTP 500: door.machine.ts: boom");
+  });
+
+  test("an HTML error page from a static host is not shown as the message", async () => {
+    vi.stubGlobal("fetch", async () =>
+      failure(404, { body: "<title>Not found</title>", contentType: "text/html" }),
+    );
+    const root = rootElement();
+    await mountLiveDriven(root, { source: "/__mantaq/viz.json", targets: {} });
+    expect(root.textContent).toContain("$: HTTP 404");
+    expect(root.textContent).not.toContain("Not found");
+  });
+
+  test("when two loads overlap, an older failure that lands last does not replace the newer one", async () => {
+    let calls = 0;
+    let releaseFirst: (response: Response) => void = () => undefined;
+    vi.stubGlobal("fetch", () => {
+      calls += 1;
+      if (calls === 1) {
+        return new Promise<Response>((resolve) => {
+          releaseFirst = resolve;
+        });
+      }
+      return Promise.resolve(failure(500, { body: "newer", contentType: "text/plain" }));
+    });
+    const root = rootElement();
+    const older = mountLiveDriven(root, { source: "/__mantaq/viz.json", targets: {} });
+    await mountLiveDriven(root, { source: "/__mantaq/viz.json", targets: {} });
+    releaseFirst(failure(500, { body: "older", contentType: "text/plain" }));
+    await older;
+    expect(root.textContent).toContain("HTTP 500: newer");
+    expect(root.textContent).not.toContain("older");
   });
 });
