@@ -19,6 +19,16 @@ BASE_DIR="$(mktemp -d)/base"
 git -C "$ROOT" worktree add --detach "$BASE_DIR" "$BASE_REF"
 trap 'git -C "$ROOT" worktree remove --force "$BASE_DIR"' EXIT
 
+# The workloads the base defines, so one the PR drops is reported as missing.
+BASE_WORKLOADS=""
+if [ -d "$BASE_DIR/packages/bench" ]; then
+  BASE_WORKLOADS="$(sed -n 's/^ *{ name: "\([^"]*\)", make:.*/\1/p' "$BASE_DIR/packages/bench/src/core.bench.ts" | paste -sd, -)"
+  if [ -z "$BASE_WORKLOADS" ]; then
+    echo "no workload names found in packages/bench/src/core.bench.ts on $BASE_REF" >&2
+    exit 1
+  fi
+fi
+
 OWN_BENCH="$(mktemp -d)/bench"
 [ -d "$BASE_DIR/packages/bench" ] && mv "$BASE_DIR/packages/bench" "$OWN_BENCH"
 mkdir -p "$BASE_DIR/packages/bench"
@@ -46,4 +56,4 @@ for round in $(seq "$ROUNDS"); do
   done
 done
 
-node "$ROOT/scripts/bench-compare.ts" "$RESULTS" "$BASE_REF"
+node "$ROOT/scripts/bench-compare.ts" "$RESULTS" "$BASE_REF" "$BASE_WORKLOADS"
