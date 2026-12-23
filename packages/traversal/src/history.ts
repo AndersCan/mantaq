@@ -39,7 +39,7 @@ export function createHistory(): History {
   }
 
   function entries(): readonly HistoryEntry[] {
-    return recordedEntries;
+    return [...recordedEntries];
   }
 
   function stateVisits(): StateVisit[] {
