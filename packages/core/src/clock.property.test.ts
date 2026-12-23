@@ -1,6 +1,7 @@
+import { RealClock } from "./real-clock.ts";
 import { VirtualClock } from "./virtual-clock.ts";
 import { fc, anyDuration, anySmallDuration, runProperty } from "@mantaq/pbt";
-import { test, describe } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test, describe, vi } from "vite-plus/test";
 
 interface TimerJob {
   id: number;
@@ -288,6 +289,113 @@ describe("VirtualClock pre-aborted signal property tests", () => {
       }
       if (clock.hasPending()) return false;
       return true;
+    });
+  });
+});
+
+describe("VirtualClock time is monotonic", () => {
+  test("advance() called inside a timer callback never moves now backwards", () => {
+    const clock = VirtualClock();
+    let seenInCallback = -1;
+    clock.setTimeout(5, {
+      cb: () => {
+        clock.advance(100);
+        seenInCallback = clock.now();
+      },
+    });
+    clock.advance(20);
+    expect(seenInCallback).toBe(105);
+    expect(clock.now()).toBe(105);
+  });
+});
+
+/** The longest delay a platform timer holds. */
+const PLATFORM_MAX_DELAY = 2_147_483_647;
+
+/** Delays around whole platform steps, and short ones. */
+const anyRealDelay = fc.oneof(
+  fc.integer({ min: 1, max: 1_000 }),
+  fc
+    .tuple(fc.integer({ min: 1, max: 3 }), fc.integer({ min: -2, max: 2 }))
+    .map(([steps, offset]) => steps * PLATFORM_MAX_DELAY + offset),
+);
+
+const anyRealTimer = fc.record({
+  delay: anyRealDelay,
+  repeats: fc.boolean(),
+  /** Whole periods that pass before the timer is stopped. */
+  periods: fc.integer({ min: 0, max: 3 }),
+  stopBy: fc.constantFrom("clear", "abort"),
+});
+
+/** An abort controller that counts the "abort" listeners on its signal. */
+function countingController() {
+  const controller = new AbortController();
+  const listeners = new Set<unknown>();
+  const { signal } = controller;
+  vi.spyOn(signal, "addEventListener").mockImplementation((type, listener) => {
+    if (type === "abort") listeners.add(listener);
+  });
+  vi.spyOn(signal, "removeEventListener").mockImplementation((type, listener) => {
+    if (type === "abort") listeners.delete(listener);
+  });
+  function abort(): void {
+    for (const listener of listeners) if (typeof listener === "function") listener();
+  }
+  return { signal, abort, count: () => listeners.size };
+}
+
+describe("RealClock property tests", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test("a timer fires at each full delay until it ends or is stopped, and leaves nothing behind", () => {
+    runProperty(anyRealTimer, ({ delay, repeats, periods, stopBy }) => {
+      const clock = RealClock();
+      const controller = countingController();
+      const start = clock.now();
+      const firedAt: number[] = [];
+      const timerOptions = {
+        signal: controller.signal,
+        cb: () => {
+          firedAt.push(clock.now() - start);
+        },
+      };
+      const timerId = repeats
+        ? clock.setInterval(delay, timerOptions)
+        : clock.setTimeout(delay, timerOptions);
+      const expected = Array.from({ length: repeats ? periods : Math.min(periods, 1) }).map(
+        (_, index) => (index + 1) * delay,
+      );
+
+      vi.advanceTimersByTime(periods * delay + delay - 1);
+      const isLive = repeats || periods === 0;
+      expect([firedAt, controller.count()]).toEqual([expected, isLive ? 1 : 0]);
+
+      if (stopBy === "abort") controller.abort();
+      else clock.clearTimeout(timerId);
+      vi.advanceTimersByTime(2 * delay);
+      expect([firedAt, controller.count(), vi.getTimerCount()]).toEqual([expected, 0, 0]);
+      // The timer is gone, so its id means nothing any more.
+      clock.clearInterval(timerId);
+      return true;
+    });
+  });
+
+  test("clearing one timer leaves the others running", () => {
+    runProperty(fc.array(anyRealDelay, { minLength: 2, maxLength: 5 }), (delays) => {
+      const clock = RealClock();
+      const fired = new Set<number>();
+      const timerIds = delays.map((delay, index) =>
+        clock.setTimeout(delay, { cb: () => fired.add(index) }),
+      );
+      clock.clearTimeout(timerIds[0] ?? -1);
+      vi.advanceTimersByTime(Math.max(...delays));
+      return !fired.has(0) && fired.size === delays.length - 1;
     });
   });
 });
