@@ -16,7 +16,7 @@
 // Run after the docs build: node scripts/docs-live-check.ts
 import { GROUP_GUIDE, GROUP_GUIDE_ENTERED, groupWalkFailures } from "./lib/group-walk.ts";
 import { VISUALIZER_GUIDE, visualizerWalkFailures } from "./lib/next-labels.ts";
-import type { Browser } from "./lib/next-labels.ts";
+import type { Browser, Tab } from "./lib/next-labels.ts";
 import { clickFailures } from "./lib/viewer-sweep.ts";
 import { toolbarFailures } from "./lib/toolbar-check.ts";
 import { firstLine, guardedFailures } from "./lib/failure-lines.ts";
@@ -55,23 +55,23 @@ const { chromium }: Playwright = require("playwright");
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 const failures: string[] = [];
 
-for (const page of pages) {
-  const tab = await browser.newPage();
-  const errors: string[] = [];
-  tab.on("pageerror", (error) => errors.push(error.message));
-  await tab.goto(`${origin}${base}${page}`);
-  const graph = tab.locator(".mantaq-tutorial .graph");
-  try {
-    await graph.first().waitFor({ timeout: 10_000 });
-    await tab.locator(".mantaq-tutorial g.state.current").first().waitFor({ timeout: 3_000 });
-  } catch {
-    failures.push(`${page}: no current state is marked, so the diagram does not run live`);
-    await tab.close();
-    continue;
-  }
-  const edges = await tab.locator(".mantaq-tutorial g.edge").count();
-  const next = await tab.locator(".mantaq-tutorial g.edge.next").count();
-  if (edges > 0 && next === 0) failures.push(`${page}: the diagram has arrows but no next arrow`);
+interface PageOptions {
+  browser: Browser;
+  origin: string;
+  base: string;
+  page: string;
+  found: string[];
+}
+
+interface SpecificOptions {
+  tab: Tab;
+  page: string;
+  found: string[];
+}
+
+/** The clicks and states only the events, guards and timers pages are checked for. */
+async function pageSpecificFailures(options: SpecificOptions) {
+  const { tab, page, found } = options;
   if (page === "getting-started/events/") {
     await tab.locator(".mantaq-tutorial g.edge.next").first().dispatchEvent("click");
     await tab.waitForTimeout(200);
@@ -79,7 +79,7 @@ for (const page of pages) {
       .locator(".mantaq-tutorial g.state.current")
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-node-id")));
     if (after.join() !== "full")
-      failures.push(`${page}: clicking eat leaves the walk in ${String(after)}`);
+      found.push(`${page}: clicking eat leaves the walk in ${String(after)}`);
   }
   if (page === "getting-started/guards/") {
     const eat = tab.locator('.mantaq-tutorial g.edge[data-edge-id="hungry-eat-full"]');
@@ -91,7 +91,7 @@ for (const page of pages) {
     const looks = role === "button" ? "button" : "plain";
     const honest = looks === "plain" && said === "eat is blocked: plates is 0";
     if (!honest || controls === 0) {
-      failures.push(
+      found.push(
         `guards: eat at 0 plates is a ${looks} arrow whose title says "${said}", not a plain arrow titled "eat is blocked: plates is 0"`,
       );
     }
@@ -110,13 +110,44 @@ for (const page of pages) {
     await tab.waitForTimeout(200);
     const after = await current();
     if (after.join() !== "hungry") {
-      failures.push(
+      found.push(
         `timers: clicking overcooked after cook does not return the walk to hungry (current: ${String(after)})`,
       );
     }
   }
-  for (const error of errors) failures.push(`${page}: page error: ${error}`);
+}
+
+/** Checks one Getting started page; its failure lines go to `options.found`. */
+async function pageFailures(options: PageOptions) {
+  const { page, found } = options;
+  const tab = await options.browser.newPage();
+  const errors: string[] = [];
+  tab.on("pageerror", (error) => errors.push(error.message));
+  await tab.goto(`${options.origin}${options.base}${page}`);
+  const graph = tab.locator(".mantaq-tutorial .graph");
+  try {
+    await graph.first().waitFor({ timeout: 10_000 });
+    await tab.locator(".mantaq-tutorial g.state.current").first().waitFor({ timeout: 3_000 });
+  } catch {
+    found.push(`${page}: no current state is marked, so the diagram does not run live`);
+    await tab.close();
+    return;
+  }
+  const edges = await tab.locator(".mantaq-tutorial g.edge").count();
+  const next = await tab.locator(".mantaq-tutorial g.edge.next").count();
+  if (edges > 0 && next === 0) found.push(`${page}: the diagram has arrows but no next arrow`);
+  await pageSpecificFailures({ tab, page, found });
+  for (const error of errors) found.push(`${page}: page error: ${error}`);
   await tab.close();
+}
+
+for (const page of pages) {
+  failures.push(
+    ...(await guardedFailures({
+      name: page,
+      check: (found) => pageFailures({ browser, origin, base, page, found }),
+    })),
+  );
 }
 
 const pool = await browser.newPage();
@@ -146,19 +177,25 @@ await pool.close();
 failures.push(
   ...(await guardedFailures({
     name: "toolbar",
-    check: () => toolbarFailures({ browser, origin, base }),
+    check: async (found) => {
+      found.push(...(await toolbarFailures({ browser, origin, base })));
+    },
   })),
 );
 failures.push(
   ...(await guardedFailures({
     name: "group walk",
-    check: () => groupWalkFailures({ browser, origin, base }),
+    check: async (found) => {
+      found.push(...(await groupWalkFailures({ browser, origin, base })));
+    },
   })),
 );
 failures.push(
   ...(await guardedFailures({
     name: "visualizer walk",
-    check: () => visualizerWalkFailures({ browser, origin, base }),
+    check: async (found) => {
+      found.push(...(await visualizerWalkFailures({ browser, origin, base })));
+    },
   })),
 );
 
