@@ -1,4 +1,4 @@
-import { mailer, orders, stock } from "../../fixtures/wired-shapes/machines.ts";
+import { depot, mailer, orders, stock } from "../../fixtures/wired-shapes/machines.ts";
 import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { inspectModule } from "../../inspect/inspect.ts";
 import { join } from "node:path";
@@ -12,7 +12,7 @@ const MACHINES = join(DIR, "machines.ts");
 let scanned: ReturnType<typeof scanAppCode>;
 
 beforeAll(async () => {
-  const load = async () => ({ mailer, orders, stock });
+  const load = async () => ({ depot, mailer, orders, stock });
   const { machines } = await inspectModule(MACHINES, { load, fuzz: false });
   scanned = scanAppCode({ root: ROOT, files: [MACHINES], machines });
 }, 60_000);
@@ -41,7 +41,7 @@ describe("scanAppCode reads the shapes app code is written in", () => {
     expect(triggersAt(tag)).toEqual(triggers);
   });
 
-  test("a listener whose only check is negated hears every output", () => {
+  test("a listener whose only check is negated or returns early hears every output", () => {
     expect(scanned.unheard).toEqual([]);
   });
 });

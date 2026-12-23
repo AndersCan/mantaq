@@ -1,10 +1,11 @@
-import { mail, orders, stock } from "./machines.ts";
+import { depot, mail, orders, stock } from "./machines.ts";
 import { postOffice } from "./renamed.ts";
 import { VirtualClock } from "@mantaq/core";
 
 const clock = VirtualClock();
 const ordersActor = orders.create({ clock }).actor;
 const stockActor = stock.create({ clock }).actor;
+const depotActor = depot.create({ clock }).actor;
 const mailActor = postOffice.create({ clock }).actor;
 
 ordersActor.on("output", {
@@ -30,5 +31,12 @@ ordersActor.on("output", {
 stockActor.on("output", {
   fn: (event) => {
     if (!(event.type === "counted")) mailActor.send(mail.create());
+  },
+});
+
+depotActor.on("output", {
+  fn: (event) => {
+    if (event.type === "full") return;
+    mailActor.send(mail.create());
   },
 });

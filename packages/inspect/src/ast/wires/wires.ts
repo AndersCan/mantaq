@@ -360,12 +360,13 @@ export interface Unheard {
   outputs: string[];
 }
 
-/** True when `node` is in the condition of an `if` that has an `else`. */
-function hasElse(node: ts.Node): boolean {
+/** True when `node` is in the condition of an `if` that has an `else`, or that only returns: other code runs for the other outputs. */
+function leavesOthers(node: ts.Node): boolean {
   for (let each: ts.Node | undefined = node.parent; each !== undefined; each = each.parent) {
     if (ts.isIfStatement(each)) {
       const inCondition = node.pos >= each.expression.pos && node.end <= each.expression.end;
-      if (inCondition && each.elseStatement !== undefined) return true;
+      const others = each.elseStatement !== undefined || exits(each.thenStatement);
+      if (inCondition && others) return true;
     }
     if (ts.isFunctionLike(each) || ts.isBlock(each)) return false;
   }
@@ -384,8 +385,8 @@ function isNegated(node: ts.Node): boolean {
 
 /**
  * Output ids a listener body checks with `x.type === id`; empty when it checks
- * none, or when a check is negated or its `if` has an `else`, since that code
- * handles the other outputs.
+ * none, or when a check is negated or its `if` has an `else` or only returns,
+ * since that code handles the other outputs.
  */
 function namedIn(
   checker: ts.TypeChecker,
@@ -398,7 +399,7 @@ function namedIn(
     const literal = ts.isBinaryExpression(node) ? comparedLiteral(checker, node, outputs) : null;
     if (literal !== null) {
       named.push(literal);
-      if (hasElse(node) || isNegated(node)) fallsThrough = true;
+      if (leavesOthers(node) || isNegated(node)) fallsThrough = true;
     }
     ts.forEachChild(node, visit);
   };
