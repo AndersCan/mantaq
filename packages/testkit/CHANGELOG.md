@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.3.0
+
+<sub>2026-12-23</sub>
+
+- _(minor)_
+  The history starts with the initial state and its effects, for the actor and each region, also when the actor has left that state since. Before, coverage counted these effects as never run, `assertEffectRan` failed for them and `assertEffectNeverRan` passed. When an initial effect threw or rejected before `instrument` was called, the initial state's effects are left out.
+- _(patch)_
+  Coverage and the transition assertions no longer mix up transitions whose state and event names hold a colon (`a` + `b:c`, `a:b` + `c`). A `m.any()` transition counts as visited only when the state's own handler does not declare the same move, and is now also found for a region state with a dot in its name. A test that relied on one of these false matches can now report an uncovered transition.
+- _(patch)_
+  `assertMatchesModel` also reports an edge that no walk took when its state has a dot in its name. Such edges were skipped as if they belonged to a region.
+
 ## 2.2.1
 
 <sub>2026-12-19</sub>

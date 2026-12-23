@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.57.0
+
+<sub>2026-12-23</sub>
+
+- _(minor)_
+  Breaking: `@mantaq/inspect/vite` no longer exports `STYLESHEETS`, which was deprecated in 0.48.4. Import `PAGE_STYLESHEETS` from `@mantaq/viz` instead: the same list, read-only. Where a `string[]` is needed, write `[...PAGE_STYLESHEETS]`.
+- _(patch)_
+  An arrow keeps the condition of an earlier `if` when its `else` goes on, when the handler runs off its end, and after a `throw`. A returned spread or computed key is marked as not resolved instead of shown as "stays put"; `as const`, `satisfies`, parentheses and nested ternaries around the state are read. A destructured event (`({ payload }) => ...`) shows the payload fields the handler reads.
+- _(patch)_
+  When two actors of one file both handle an event in a state of the same name, each arrow shows the handler of its own actor; before, both showed the last one in the file. When the source does not tell which actor an arrow belongs to, it is marked as not analyzed with the reason. Handlers of a state whose name holds a dot, and handlers added through a `const` (`const idle = m.state(s); idle.on(...)`), are found.
+- _(patch)_
+  The machines overview reads more of the app code: a machine used through `export { door as frontDoor }` is no longer listed as not run, listeners written as `fn(event) { ... }` or `{ fn }` give their arrows, `event.type === "a" || event.type === "b"` gives one arrow per output, and a negated check no longer names the output it rules out.
+- _(patch)_
+  When a machine file fails to load, the live page shows which file failed and the compiler's message with its line, instead of only "HTTP 500". The page also redraws when a non-script file a machine imports (`prices.json`) changes, answers with the error instead of hanging when a project plugin throws while it builds the page, and never lets an older load that ends late replace a newer one.
+- _(patch)_
+  A viewer mounted on an element that showed another machine before keeps its own drawing when the window's width changes, and Escape on the flow board no longer reaches the machine that was open before it. The live page redraws in one element, so it no longer adds window and document listeners at every save.
+- _(patch)_
+  The send form and the fuzzer read more payload types. A branded value (`string & { __brand: "UserId" }`) is asked for and sampled as the string or number it is, and a payload that is a union of shapes lists the fields of every shape, not only those of the last.
+- _(patch)_
+  `recordRuns` no longer mixes up runs. A second test with the same name is recorded as `<name> #2`; before, the file always failed with `CI` set. `test.concurrent` tests are not recorded and warn, because their steps cannot be told apart; before, a failing one could be recorded under another test's name. A payload that holds itself is reported as not JSON instead of dropped without a word.
+- _(patch)_
+  A message sent to a machine during that machine's own step is judged when the machine gets to it, because `send()` now waits there. The Step tab names the state that took it, or the state it was lost in, and the board draws its line; rows follow the order in which messages are handled.
+- _(patch)_
+  On a live page that runs effects, an arrow of a map child, region or returned machine is no longer judged from an old state after a timer moved that part or changed its context. The try-out now checks every part and, when one differs, leaves the arrow open.
+- _(patch)_
+  Two test files whose names differ only in the extension (`cart.test.ts` and `cart.test.tsx`) overwrote each other's recorded runs. Recording now fails both with a message to rename one of them, and recorded runs with a machine id such as `constructor` no longer crash the reader. Two runs of one name in different files, of which a link opens only the first, give a warning.
+- _(patch)_
+  A state name with a dot (`state("cart.open")`) gives a warning. The diagram reads it as state `open` of a region `cart`, and said nothing about it.
+- _(patch)_
+  A machine whose `create` always throws, such as a stub, is reported by name with its error. It was left out of the page without a word, or the file was said to export no machine. While it throws, the file's other machines are not shown either, as with any `create` that throws.
+
 ## 0.56.1
 
 <sub>2026-12-19</sub>

@@ -1,6 +1,6 @@
 {
   "name": "@mantaq/traversal",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Graph extraction, traversal algorithms, and runtime tracking for mantaq actors.",
   "keywords": [
     "actor",

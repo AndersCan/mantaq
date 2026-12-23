@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.13.0
+
+<sub>2026-12-23</sub>
+
+- _(minor)_
+  Events that an effect of the initial state emits while the actor is constructed are handled after all effects of that state ran, as on every other entry. Before, the first one was handled in the middle of its effect: when it moved the actor, the rest of that effect's events were lost and the state's later effects never ran. An event that was lost this way now reaches the new state: when that state has no handler for it, the actor ends in `__error` with the reason `unhandled`.
+- _(minor)_
+  `send()` to an actor during its own step waits until that step's transition is reported, as `inject()` does. A step is a handler, an effect while its state is entered, and an `on("transition")` subscriber. There `send()` now returns before the event is handled, so the state read on the next line is still the current step's; before, it was already the new one. Outside a step, `send()` handles the event at once, as before.
+
+  This repairs events handled in the middle of a step: two actors that sent to each other during a step could end in the wrong state, because the running handler's own move replaced the one the event had made. An endless loop of such sends now ends with the reason `budget` instead of a stack overflow.
+
+- _(minor)_
+  `Actor` throws for a state named `Any` or `__error`. The handlers of a state named `Any` ran in every other state, and twice in their own; a state named `__error` looked like a dead actor.
+- _(minor)_
+  **Breaking (types only):** a handler's result is typed per target state. `{ state: loaded }` for a state that declares a payload, and a payload of another type, no longer compile; before, the reader of `state.payload` failed at run time. Give the payload with `{ state: loaded, payload }` or `loaded.create(payload)`. A payload without a state (`{ payload }`) no longer compiles either: the actor stayed and dropped it without a word. To stay with a new payload, name the current state: `{ state: loaded, payload }`; its effects run again. If a payload is optional, say so where the state is declared: `state("loaded")<{ user: string } | undefined>()`. `recover` takes only states that need no payload, since it sets none. A handler typed with `TransitionResult<S>` for a generic `S extends AnyStateRef` must become generic in the state's name or payload instead. `initial` no longer asks for a payload that may be `undefined`. Nothing changes at run time.
+- _(patch)_
+  An event that arrives while a handler runs (a region child's output, `inject`) now waits until that step's transition is reported, so `send` and `inject` give the same trace. An internal event with no handler always puts the actor in `__error`, also when other events wait behind it. Calling `recover()` inside `on("error")` no longer reports `done` or runs the `m.any()` handler of the failed event, and later events are handled. A handler that disposes its own actor ends the step there: the actor keeps its state instead of moving to the returned one, and `settled()` resolves.
+- _(patch)_
+  Events passed to handlers, effects and transition hooks now pass `is()` when they carry a payload. When a change subscriber sends an event, the subscribers after it now get only the newest snapshot: before, they got the newest first and then the older one. A function subscribed twice stays subscribed when one of the two subscriptions ends. State or event names such as `constructor` or `toString` no longer collide with built-in object properties.
+- _(patch)_
+  On the real clock, a timeout or interval longer than 24.8 days now waits its full time; it fired at once, because platform timers cannot hold a longer delay. `VirtualClock.advance()` called inside a timer callback no longer moves time backwards. A `VirtualClock` no longer keeps disposed actors in memory.
+
 ## 0.12.0
 
 <sub>2026-12-16</sub>
