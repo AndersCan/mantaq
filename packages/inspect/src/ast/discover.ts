@@ -37,6 +37,8 @@ function unwrapOf(
   node: ts.Node,
 ): MachineExport["unwrap"] | null {
   if (hasAll(type, ACTOR_KEYS)) return "self";
+  // A `create` that always throws returns `never`: still a machine, so its error is shown.
+  if (type.getFlags() & ts.TypeFlags.Never) return "actor";
   const actor = type.getProperty("actor");
   if (actor === undefined) return null;
   return hasAll(checker.getTypeOfSymbolAtLocation(actor, node), ACTOR_KEYS) ? "actor" : null;
