@@ -1,5 +1,5 @@
 import type { AnyActor } from "./actor-internal.ts";
-import type { Context, EffectFn, TransitionResult } from "./actor-types.ts";
+import type { Context, EffectFn, StepResult } from "./actor-types.ts";
 import type { InternalEvent } from "./index.ts";
 import type { AnyStateRef } from "./state.ts";
 
@@ -10,11 +10,11 @@ export type RuntimeTransitionHandler<States extends readonly AnyStateRef[], Acto
     actor: AnyActor<ActorContext>;
     state: { name: string; payload: unknown };
   },
-) => TransitionResult<States[number], string>;
+) => StepResult<States[number]>;
 
 type AuthoredHandler<States extends readonly AnyStateRef[], ActorContext> = (
   ...args: Parameters<RuntimeTransitionHandler<States, ActorContext>>
-) => TransitionResult<States[number], string> | void;
+) => StepResult<States[number]> | void;
 
 /**
  * Boundary parser for transition handlers. Registration receives handlers

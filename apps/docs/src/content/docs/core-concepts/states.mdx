@@ -68,6 +68,8 @@ const payments = Actor({
 payments.send(paymentFail.create({ reason: "card declined" })); // logs "card declined"
 ```
 
+A handler that moves to a state with a payload must give one of the declared type: `{ state: error }` and `{ state: error, payload: { code: 1 } }` do not compile. A state declared as `state("idle")()` needs no payload.
+
 ### Regions
 
 ```ts
