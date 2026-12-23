@@ -14,7 +14,6 @@ export function InternalQueue(): InternalQueue {
   let queue: InternalEvent[] = [];
   let index = 0;
   let processing = false;
-  let stopped = false;
   let settledResolvers: Array<() => void> = [];
 
   function flushResolvers(): void {
@@ -27,21 +26,14 @@ export function InternalQueue(): InternalQueue {
     processing = true;
     try {
       while (index < queue.length) {
-        // Stryker disable next-line ConditionalExpression -- `stopped` is only ever set true on the line below and reset in `finally`, so it is always false at this guard; inverting it never changes an observable result.
-        if (stopped) break;
         const event = queue[index];
         index++;
-        if (!processEvent(event)) {
-          // Stryker disable next-line BooleanLiteral -- the value is reset in `finally` before any external read, so setting it false here is indistinguishable.
-          stopped = true;
-          break;
-        }
+        if (!processEvent(event)) break;
       }
     } finally {
       queue.length = 0;
       index = 0;
       processing = false;
-      stopped = false;
       flushResolvers();
     }
   }
@@ -52,8 +44,6 @@ export function InternalQueue(): InternalQueue {
     },
 
     push(...events: InternalEvent[]): void {
-      // Stryker disable next-line ConditionalExpression -- `stopped` is reset to false in `finally` after every `process`, so it is never true when `push` is called externally; inverting the guard is unreachable.
-      if (stopped) return;
       queue.push(...events);
     },
 
