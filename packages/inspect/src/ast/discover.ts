@@ -1,6 +1,6 @@
 import type { VizField, VizJson } from "@mantaq/viz";
 import ts from "typescript";
-import { fieldsOf, samplesOf } from "./payloads.ts";
+import { fieldsOf, fieldsOfAny, samplesOfAny } from "./payloads.ts";
 import type { LoadedSource } from "./program.ts";
 
 /**
@@ -144,11 +144,11 @@ function actorTypes(
   return [main, ...others];
 }
 
-/** Payload type per event id, from the unions the actors' `send` accepts, their internal events and the refs in the result's `events` map. Each shape needs a literal `type` and a `payload`. */
+/** Payload types per event id, from the unions the actors' `send` accepts, their internal events and the refs in the result's `events` map. Each shape needs a literal `type` and a `payload`. An event whose payload is a union has one type per member. */
 function payloadTypes(
   checker: ts.TypeChecker,
   context: { type: ts.Type; unwrap: MachineExport["unwrap"]; node: ts.Node },
-): Array<[string, ts.Type]> {
+): Map<string, Set<ts.Type>> {
   const { type, node } = context;
   const sendShapes = actorTypes(checker, context).flatMap((actorType) => {
     const send = actorType.getProperty("send");
@@ -163,23 +163,23 @@ function payloadTypes(
       ? []
       : membersOf(checker.getTypeOfSymbolAtLocation(parameter, node));
   });
-  return [
+  const found = new Map<string, Set<ts.Type>>();
+  for (const shape of [
     ...sendShapes,
     ...refShapes(checker, { type, node }),
     ...internalShapes(checker, context),
-  ].flatMap((shape): Array<[string, ts.Type]> => {
+  ]) {
     const typeProperty = shape.getProperty("type");
     const payloadProperty = shape.getProperty("payload");
-    if (typeProperty === undefined || payloadProperty === undefined) return [];
+    if (typeProperty === undefined || payloadProperty === undefined) continue;
     const id = checker.getTypeOfSymbolAtLocation(typeProperty, node);
-    if (!id.isStringLiteral()) return [];
-    return [
-      [
-        id.value,
-        checker.getNonNullableType(checker.getTypeOfSymbolAtLocation(payloadProperty, node)),
-      ],
-    ];
-  });
+    if (!id.isStringLiteral()) continue;
+    const payload = checker.getNonNullableType(
+      checker.getTypeOfSymbolAtLocation(payloadProperty, node),
+    );
+    found.set(id.value, new Set([...(found.get(id.value) ?? []), ...membersOf(payload)]));
+  }
+  return found;
 }
 
 /**
@@ -191,9 +191,9 @@ function samplesFromTypes(
   checker: ts.TypeChecker,
   context: { type: ts.Type; unwrap: MachineExport["unwrap"]; node: ts.Node },
 ): Record<string, VizJson[]> {
-  const entries = payloadTypes(checker, context).flatMap(
-    ([id, payload]): Array<[string, VizJson[]]> => {
-      const samples = samplesOf(payload, { checker, node: context.node, depth: 0 });
+  const entries = [...payloadTypes(checker, context)].flatMap(
+    ([id, payloads]): Array<[string, VizJson[]]> => {
+      const samples = samplesOfAny([...payloads], { checker, node: context.node, depth: 0 });
       return samples.length === 0 ? [] : [[id, samples]];
     },
   );
@@ -205,9 +205,9 @@ function fieldsFromTypes(
   checker: ts.TypeChecker,
   context: { type: ts.Type; unwrap: MachineExport["unwrap"]; node: ts.Node },
 ): Record<string, VizField[]> {
-  const entries = payloadTypes(checker, context).flatMap(
-    ([id, payload]): Array<[string, VizField[]]> => {
-      const fields = fieldsOf(payload, { checker, node: context.node, depth: 0 });
+  const entries = [...payloadTypes(checker, context)].flatMap(
+    ([id, payloads]): Array<[string, VizField[]]> => {
+      const fields = fieldsOfAny([...payloads], { checker, node: context.node, depth: 0 });
       return fields === null || fields.length === 0 ? [] : [[id, fields]];
     },
   );
