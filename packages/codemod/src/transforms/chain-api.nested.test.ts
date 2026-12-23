@@ -42,4 +42,21 @@ describe("chain-api on a link that nests another builder call", () => {
     );
     expect(run(edited, [chainApi])).toBe(control);
   });
+
+  test("drops the note above a directive statement that a later run migrates", () => {
+    const nested = machine(
+      `    // @ts-expect-error
+    m.on(idle, { event: go, to: [busy], handler: () => { m.effect(done); return { state: busy }; } });`,
+    );
+    const afterFirstRun = run(nested, [chainApi]);
+    const edited = afterFirstRun.replace("m.effect(done); ", "");
+    const control = run(
+      machine(
+        `    // @ts-expect-error
+    m.on(idle, { event: go, to: [busy], handler: () => { return { state: busy }; } });`,
+      ),
+      [chainApi],
+    );
+    expect(run(edited, [chainApi])).toBe(control);
+  });
 });

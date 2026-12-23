@@ -23,6 +23,17 @@ export interface MigrateInput {
  */
 const diskSourceFiles = new Map<string, ts.SourceFile>();
 
+/** Whether a parsed file is what parsing it again for `language` would give. */
+function isParsedFor(
+  language: ts.ScriptTarget | ts.CreateSourceFileOptions,
+  file: ts.SourceFile,
+): boolean {
+  const wanted: ts.CreateSourceFileOptions =
+    typeof language === "object" ? language : { languageVersion: language };
+  const isSameTarget = file.languageVersion === wanted.languageVersion;
+  return isSameTarget && file.impliedNodeFormat === wanted.impliedNodeFormat;
+}
+
 function overlayHost(
   files: ReadonlyMap<string, string>,
   options: ts.CompilerOptions,
@@ -37,7 +48,7 @@ function overlayHost(
       if (text !== undefined) return ts.createSourceFile(path, text, language, true);
       if (!path.includes("/node_modules/")) return disk.getSourceFile(path, language, onError);
       const cached = diskSourceFiles.get(path);
-      if (cached?.languageVersion === language) return cached;
+      if (cached && isParsedFor(language, cached)) return cached;
       const file = disk.getSourceFile(path, language, onError);
       if (file) diskSourceFiles.set(path, file);
       return file;

@@ -335,7 +335,10 @@ function runEdits(statements: readonly ts.Statement[], options: Scope): Edit[] {
   return [
     // emitRun starts at the statement's first leading comment, which covers a note above it.
     ...runs.map((run) => emitRun(run, options)),
-    ...directives.map((member) => emitDirective(member, options)),
+    ...directives.flatMap((member) => [
+      emitDirective(member, options),
+      ...droppedNote(member.statement.getStart(options.file), options.file),
+    ]),
     ...notes,
   ];
 }

@@ -1,5 +1,9 @@
+import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
+import ts from "typescript";
 import { HEADER, machine, run, squash } from "./fixture.ts";
+import { migrate } from "./migrate.ts";
+import type { Transform } from "./edits.ts";
 import { chainApi } from "./transforms/chain-api.ts";
 import { declareTargets } from "./transforms/declare-targets.ts";
 import { eventKey } from "./transforms/event-key.ts";
@@ -488,5 +492,54 @@ declare const b: ActorBuilder<[typeof idle], [typeof go], [], [], unknown>;
 b.on(idle, { event: go, handler: () => ({}) });
 `;
     expect(squash(run(text, [chainApi]))).toContain("b.state(idle).on(go,{handler:()=>({})});");
+  });
+});
+
+describe("disk file cache", () => {
+  const PROBE = join(import.meta.dirname, "__virtual__", "cache-probe.ts");
+  const BUNDLER: ts.CompilerOptions = {
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    target: ts.ScriptTarget.ESNext,
+    noEmit: true,
+    lib: ["lib.esnext.d.ts"],
+    types: [],
+  };
+
+  /** Records the lib file that declares `Array` in each program the migration builds. */
+  function observe(seen: ts.SourceFile[]): Transform {
+    return {
+      name: "observe-lib",
+      edits(file, checker) {
+        const array = checker
+          .getSymbolsInScope(file, ts.SymbolFlags.Interface)
+          .find((symbol) => symbol.name === "Array");
+        const declaration = array?.declarations?.[0];
+        if (declaration === undefined) throw new Error("no Array declaration in scope");
+        seen.push(declaration.getSourceFile());
+        return [];
+      },
+    };
+  }
+
+  function migrateWith(options: ts.CompilerOptions, transforms: readonly Transform[]): void {
+    migrate({ files: new Map([[PROBE, "export {};\n"]]), options, transforms });
+  }
+
+  test("hands the same parsed lib file to a second program with the same options", () => {
+    const seen: ts.SourceFile[] = [];
+    migrateWith(BUNDLER, [observe(seen), observe(seen)]);
+    expect(seen).toHaveLength(2);
+    expect(seen[1]).toBe(seen[0]);
+  });
+
+  test("parses a lib file again for another language target", () => {
+    const seen: ts.SourceFile[] = [];
+    migrateWith(BUNDLER, [observe(seen)]);
+    migrateWith({ ...BUNDLER, target: ts.ScriptTarget.ES2020 }, [observe(seen)]);
+    expect(seen.map((file) => file.languageVersion)).toEqual([
+      ts.ScriptTarget.ESNext,
+      ts.ScriptTarget.ES2020,
+    ]);
   });
 });
