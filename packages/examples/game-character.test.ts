@@ -1,7 +1,7 @@
 /**
  * Problem: Game character state machine with health, stamina, combat,
  * and movement. Multiple overlapping concerns: can't attack while dead,
- * can't sprint while attacking, stamina regenerates while idle, etc.
+ * can't sprint while attacking, stamina regenerates over time, etc.
  * Classic boolean-soup: isAlive, canAttack, isSprinting, hasStamina, etc.
  *
  * Actor model approach:
@@ -9,7 +9,8 @@
  *   - Region: movement (idle/running/sprinting) — concurrent with top-level
  *   - Context: health, stamina, combat state
  *   - Guard conditions: stamina > 0 for sprint, health > 0 for actions
- *   - Effects: attack timer, cooldown timer (on parent states)
+ *   - Effects: health and stamina regeneration (on alive); the attack and cooldown timers
+ *     are set in the ATTACK handler
  *
  * DX Pain Points Exposed:
  *   - Guard conditions require manual state + context checks in transitions
@@ -371,7 +372,7 @@ describe("game character actor", () => {
     /**
      * Every transition handler needs: const current = context.get()
      * No type narrowing from state, no typed context per state
-     * The read-modify-write is repeated in every handler (~10 times in this example)
+     * The read-modify-write is repeated in every handler
      */
     actor.send(takeDamageEvent.create({ amount: 50 }));
     expect(actor.context.health).toBe(50);

@@ -25,7 +25,7 @@
  *      but regions don't share context
  *
  * Structure:
- *   idle ←→ editing ←→ undoing ←→ redoing
+ *   idle ←→ editing
  *   editing triggers undo/redo stack management
  *   idle is rest state after all undo/redo exhausted
  */
