@@ -151,14 +151,15 @@ export function readRuns(
 ): { runs: RecordedRuns; warnings: string[] } {
   const listing = Either.from(() => io.readdir(join(dir, RUNS_DIR)).sort());
   if (Either.isLeft(listing)) return { runs: {}, warnings: [] };
-  const merged: RecordedRuns = {};
+  // A Map, so an id such as `constructor` is not looked up on Object.prototype.
+  const merged = new Map<string, RecordedRun[]>();
   const warnings: string[] = [];
   for (const name of listing[1].filter((each) => each.endsWith(".json"))) {
     const read = readFile(join(dir, RUNS_DIR, name), io);
     warnings.push(...read.warnings);
     for (const [id, runs] of Object.entries(read.runs)) {
-      merged[id] = [...(merged[id] ?? []), ...runs];
+      merged.set(id, [...(merged.get(id) ?? []), ...runs]);
     }
   }
-  return { runs: merged, warnings };
+  return { runs: Object.fromEntries(merged), warnings };
 }

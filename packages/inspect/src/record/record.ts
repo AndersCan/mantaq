@@ -2,7 +2,7 @@ import { VirtualClock } from "@mantaq/core";
 import type { AnyActor, ErrorInfo, Machine } from "@mantaq/core";
 import { Either } from "@mantaq/utils";
 import type { VizJson, VizStep } from "@mantaq/viz";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { afterEach, expect } from "vite-plus/test";
 import { messageOf, otherActorsOf } from "@mantaq/viz/internal";
@@ -75,12 +75,29 @@ function textOf(runs: Map<string, Recorded[]>): string {
   return `${JSON.stringify(Object.fromEntries(body), null, 2)}\n`;
 }
 
+const SCRIPT = /\.[cm]?[jt]sx?$/;
+const COMPILED = /\.[cm]?jsx?$/;
+
 function sidecarOf(testPath: string): string {
-  return join(
-    dirname(testPath),
-    "__runs__",
-    `${basename(testPath).replace(/\.[cm]?[jt]sx?$/, "")}.json`,
-  );
+  return join(dirname(testPath), "__runs__", `${basename(testPath).replace(SCRIPT, "")}.json`);
+}
+
+/** Another test file next to `testPath` that records to the same runs file, or undefined. */
+function clashOf(testPath: string): string | undefined {
+  const dir = dirname(testPath);
+  const self = basename(testPath);
+  const file = sidecarOf(testPath);
+  const listing = Either.from(() => readdirSync(dir));
+  if (Either.isLeft(listing)) return undefined;
+  return listing[1].find((name) => {
+    // Compiled output beside its source is not a second test file.
+    if (name === self || !SCRIPT.test(name) || COMPILED.test(name) !== COMPILED.test(self)) {
+      return false;
+    }
+    if (sidecarOf(join(dir, name)) !== file) return false;
+    const text = Either.from(() => readFileSync(join(dir, name), "utf8"));
+    return Either.isRight(text) && text[1].includes("recordRuns");
+  });
 }
 
 function check(file: string, id: string, run: Recorded): void {
@@ -96,6 +113,12 @@ function check(file: string, id: string, run: Recorded): void {
 
 function flush(testPath: string, id: string, run: Recorded, runs: Map<string, Recorded[]>): void {
   const file = sidecarOf(testPath);
+  const clash = clashOf(testPath);
+  if (clash !== undefined) {
+    throw new Error(
+      `recordRuns: "${basename(testPath)}" and "${clash}" both record to __runs__/${basename(file)}, so one would overwrite the other. Rename one of the two test files.`,
+    );
+  }
   if (process.env["CI"]) return check(file, id, run);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, textOf(runs));

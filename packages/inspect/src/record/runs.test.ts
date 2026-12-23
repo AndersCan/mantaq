@@ -177,6 +177,17 @@ describe("recorded runs that cannot be trusted", () => {
     expect(warnings).toEqual(['__runs__/a.json: 1 malformed run(s) for "m" ignored']);
   });
 
+  test("a machine id that names an Object.prototype member is read like any other id", () => {
+    const sidecar =
+      '{"constructor":[{"name":"x","end":"idle","steps":[]}],"__proto__":[{"name":"y","end":"idle","steps":[]}]}';
+    const files = new Map([[join(FAKE_DIR, "__runs__", "a.json"), sidecar]]);
+    const { runs, warnings } = readRuns(FAKE_DIR, memoryIo(files));
+    expect(Object.keys(runs).sort()).toEqual(["__proto__", "constructor"]);
+    expect(runs["constructor"]).toEqual([{ name: "x", end: "idle", steps: [] }]);
+    expect(runs["__proto__"]).toEqual([{ name: "y", end: "idle", steps: [] }]);
+    expect(warnings).toEqual([]);
+  });
+
   test("corrupt JSON is warned about", () => {
     const files = new Map([[join(FAKE_DIR, "__runs__", "a.json"), "{nope"]]);
     expect(readRuns(FAKE_DIR, memoryIo(files)).warnings).toEqual([
