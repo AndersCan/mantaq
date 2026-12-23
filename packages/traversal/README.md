@@ -136,6 +136,8 @@ The wrapped actor has the same surface as the original (`send`, `on`,
 `snapshot`, `context`, `regions`, `inject`, `dispose`, `recover`, `settled`)
 plus a `history` property.
 
+The history starts with what happened before the call: the visit of the initial state and its effects, then the same for the state the actor is in now, if that is another one. Transitions between the two are not known. When an initial effect threw or rejected before the call, the effects are left out.
+
 ```ts
 import { instrument } from "@mantaq/traversal";
 import type { AnyActor } from "@mantaq/core";

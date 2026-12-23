@@ -84,7 +84,7 @@ function recurseRegions(
   return { nodes, edges: childEdges };
 }
 
-function readEffect(entry: unknown): GraphEffect[] {
+export function readEffect(entry: unknown): GraphEffect[] {
   if (typeof entry !== "object" || entry === null) return [];
   const name: unknown = Reflect.get(entry, "name");
   if (typeof name !== "string") return [];
