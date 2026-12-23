@@ -106,3 +106,61 @@ test("settled() resolves after a handler disposed its own actor and returned an 
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect({ isSettled, state: actor.state.name }).toEqual({ isSettled: true, state: "idle" });
 });
+
+describe("events an effect emits while its state is entered", () => {
+  const start = state("start")();
+  const entered = state("entered")();
+  const next = state("next")();
+  const go = event("go")();
+  const first = event("first")();
+  const second = event("second")();
+
+  function build(initial: typeof start | typeof entered) {
+    const log: string[] = [];
+    const actor = Actor({
+      inputs: [go],
+      internal: [first, second],
+      states: [start, entered, next],
+      initial,
+      setup: (m) => {
+        m.state(start).on(go, { to: [entered], handler: () => ({ state: entered }) });
+        m.state(entered)
+          .effect({
+            name: "emitTwice",
+            sends: [first, second],
+            fn: ({ emit }) => {
+              emit(first.create());
+              emit(second.create());
+              log.push("emitTwice ends");
+            },
+          })
+          .effect({ name: "last", fn: () => void log.push("last runs") })
+          .on(first, {
+            to: [next],
+            handler: () => {
+              log.push("first");
+              return { state: next };
+            },
+          });
+        m.state(next).on(second, { handler: () => void log.push("second in next") });
+      },
+    });
+    return { actor, log };
+  }
+
+  const expected = {
+    state: "next",
+    log: ["emitTwice ends", "last runs", "first", "second in next"],
+  };
+
+  test("wait until every effect of the initial state ran", () => {
+    const { actor, log } = build(entered);
+    expect({ state: actor.state.name, log }).toEqual(expected);
+  });
+
+  test("wait until every effect of a state entered by a transition ran", () => {
+    const { actor, log } = build(start);
+    actor.send(go.create());
+    expect({ state: actor.state.name, log }).toEqual(expected);
+  });
+});

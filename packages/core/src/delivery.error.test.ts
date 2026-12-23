@@ -71,7 +71,7 @@ describe("delivery failures", () => {
     expect(parent.state.name).toBe("__error");
   });
 
-  test("when the first emit of an effect moves the machine, the second is never handled", () => {
+  test("when the first emit of an effect after an await moves the machine, the second is never handled", async () => {
     const start = state("start")();
     const next = state("next")();
     const go = event("go")();
@@ -88,7 +88,8 @@ describe("delivery failures", () => {
           .effect({
             name: "twice",
             sends: [first, second],
-            fn: ({ emit }) => {
+            fn: async ({ emit }) => {
+              await Promise.resolve();
               emit(first.create());
               emit(second.create());
             },
@@ -110,6 +111,38 @@ describe("delivery failures", () => {
         }
       },
     });
+    await actor.settled();
     expect({ state: actor.state.name, handled }).toEqual({ state: "next", handled: ["first"] });
+  });
+
+  test("when the first emit of an initial effect moves the machine, a second one the new state does not handle sends it to __error", () => {
+    const start = state("start")();
+    const next = state("next")();
+    const first = event("first")();
+    const second = event("second")();
+    const actor = Actor({
+      inputs: [],
+      internal: [first, second],
+      states: [start, next],
+      initial: start,
+      setup: (m) => {
+        m.state(start)
+          .effect({
+            name: "twice",
+            sends: [first, second],
+            fn: ({ emit }) => {
+              emit(first.create());
+              emit(second.create());
+            },
+          })
+          .on(first, { to: [next], handler: () => ({ state: next }) });
+      },
+    });
+    const { error } = actor.snapshot();
+    expect({ reason: error?.reason, state: error?.state.name, event: error?.event.type }).toEqual({
+      reason: "unhandled",
+      state: "next",
+      event: "second",
+    });
   });
 });

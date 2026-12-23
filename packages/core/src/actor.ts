@@ -282,8 +282,11 @@ export function Actor<
     },
   };
 
-  // Enter the initial state like any other entry: run effects, then seed.
+  // Enter the initial state like any other entry: run all effects, handle what they emitted, then seed.
+  stepping = true;
   runEffectList({ type: "__init" }, { payloadForState: currentPayload });
+  stepping = false;
+  drain();
   subs.seed(snapshot());
 
   function emitChangeIfDirty(): void {
