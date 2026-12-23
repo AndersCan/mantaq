@@ -188,6 +188,25 @@ describe("recorded runs that cannot be trusted", () => {
     expect(warnings).toEqual([]);
   });
 
+  test("two files with one run name and other steps give a warning, equal runs none", () => {
+    const adds = { name: "adds", end: "idle", steps: [] };
+    const longer = { name: "adds", end: "idle", steps: [{ kind: "advance", ms: 1 }] };
+    const text = (run: object) => JSON.stringify({ cart: [run] });
+    const at = (name: string) => join(FAKE_DIR, "__runs__", name);
+    const other = new Map([
+      [at("a.json"), text(adds)],
+      [at("b.json"), text(longer)],
+    ]);
+    expect(readRuns(FAKE_DIR, memoryIo(other)).warnings).toEqual([
+      '__runs__/b.json: run "adds" of "cart" has the name of another run in an earlier file, and a link opens that one. Rename the test.',
+    ]);
+    const equal = new Map([
+      [at("a.json"), text(adds)],
+      [at("b.json"), text(adds)],
+    ]);
+    expect(readRuns(FAKE_DIR, memoryIo(equal)).warnings).toEqual([]);
+  });
+
   test("corrupt JSON is warned about", () => {
     const files = new Map([[join(FAKE_DIR, "__runs__", "a.json"), "{nope"]]);
     expect(readRuns(FAKE_DIR, memoryIo(files)).warnings).toEqual([

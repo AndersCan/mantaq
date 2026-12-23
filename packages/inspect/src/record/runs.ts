@@ -140,6 +140,18 @@ function readFile(file: string, io: RunsIo): { runs: RecordedRuns; warnings: str
   };
 }
 
+/** The runs of a file that no link opens: `?run=<name>` opens the first run of a name, and an earlier file has another one. */
+function hiddenRuns(earlier: ReadonlyArray<RecordedRun>, runs: RecordedRun[]): RecordedRun[] {
+  return runs.filter((run) => {
+    const first = earlier.find((each) => each.name === run.name);
+    return first !== undefined && JSON.stringify(first) !== JSON.stringify(run);
+  });
+}
+
+function hiddenText(file: string, at: { id: string; run: RecordedRun }): string {
+  return `${RUNS_DIR}/${file}: run "${at.run.name}" of "${at.id}" has the name of another run in an earlier file, and a link opens that one. Rename the test.`;
+}
+
 /**
  * Every run recorded for the test files in `dir`: the `__runs__/*.json` files
  * next to them, merged by machine id in file-name order, and a warning for
@@ -158,7 +170,9 @@ export function readRuns(
     const read = readFile(join(dir, RUNS_DIR, name), io);
     warnings.push(...read.warnings);
     for (const [id, runs] of Object.entries(read.runs)) {
-      merged.set(id, [...(merged.get(id) ?? []), ...runs]);
+      const earlier = merged.get(id) ?? [];
+      warnings.push(...hiddenRuns(earlier, runs).map((run) => hiddenText(name, { id, run })));
+      merged.set(id, [...earlier, ...runs]);
     }
   }
   return { runs: Object.fromEntries(merged), warnings };
