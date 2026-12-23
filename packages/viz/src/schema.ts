@@ -441,7 +441,7 @@ export interface VizFuzz {
   failedExpectations: VizFailedExpectation[];
   /** Every rule the machine file writes, checked by this run. Same order as failedExpectations: machine state order, neverSee before mustSee, then as written. [] = none written. */
   expectations: VizExpectation[];
-  /** Messages between the machine and the machines its factory returns next to it, taken in the replayed corpus. One a region sends on an event of its own is not in it. Sorted by from, event, to; no duplicates. [] = none seen. */
+  /** Messages between the machine and the machines its factory returns next to it, taken in the replayed corpus. One a region sends is noted under the part that caused it or last moved in the step, or left out when there is none. Sorted by from, event, to; no duplicates. [] = none seen. */
   messages: VizFuzzMessage[];
 }
 

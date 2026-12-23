@@ -63,7 +63,7 @@ test("checkout has no design errors", () => {
 - a state that is not final where nothing can happen (no handler, no effect),
 - an input or internal event that no state handles,
 - with `source`, a name that says nothing or a declaration with no comment ([Names](#names)),
-- a message one machine sends another that handles it in none of its states (when `create` returns them together, `{ actor, payment }`). A message a region sends on an event of its own is not checked.
+- a message one machine sends another that handles it in none of its states (when `create` returns them together, `{ actor, payment }`). A lost message that a region sends may be missed, or be reported as sent by another part.
 
 The message lists one line per error. `checkout.ts` has two:
 
