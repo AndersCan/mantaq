@@ -1,5 +1,6 @@
 import type { Viewport, ViewportState } from "../viewport/viewport.ts";
 import { isNever } from "../../is-never.ts";
+import { currentViewerOf } from "../mount/current-viewer.ts";
 
 /** What a key does to the viewport. */
 type NavigationKey = "zoomIn" | "zoomOut" | "fit" | "actualSize" | "hand" | "select";
@@ -39,29 +40,18 @@ const LARGEST_WHEEL_STEP = 0.5;
 const SPACE_TAKERS =
   'button, a[href], summary, select, [role="button"], [role="tab"], [role="link"], [role="checkbox"], [role="radio"], [role="menuitem"], [role="switch"]';
 
-/** Each viewer root's viewport getter: a viewer drawn again on the same root replaces it. */
-const viewports = new WeakMap<HTMLElement, () => Viewport | undefined>();
-
-export interface NavigationOptions {
-  /** The viewport on the canvas drawn now. */
-  viewport: () => Viewport | undefined;
-}
-
 /**
  * Zoom and pan for the canvas of the viewer in `root`: Ctrl or Cmd with the
  * wheel or a pinch zooms at the pointer, Space or the middle button with a drag
  * pans, and so does a drag with the Hand tool. Keys act while focus is in the
- * viewer, or nothing has focus and the reader last touched the viewer. Listens
- * once per root.
+ * viewer, or nothing has focus and the reader last touched the viewer. Call once
+ * per root.
  */
-export function listenNavigation(root: HTMLElement, options: NavigationOptions): void {
-  const listening = viewports.has(root);
-  viewports.set(root, options.viewport);
-  if (listening) return;
+export function listenNavigation(root: HTMLElement): void {
   const doc = root.ownerDocument;
   const keys: KeyState = { touched: false, spaceDown: false, lastZoom: -Infinity };
   function current(): Viewport | undefined {
-    return viewports.get(root)?.();
+    return currentViewerOf(root)?.viewport();
   }
   function afterDrag(): ViewportState["pan"] {
     return keys.spaceDown ? "held" : "none";

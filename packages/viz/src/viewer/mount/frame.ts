@@ -11,7 +11,7 @@ function setFullscreenLabel(button: HTMLButtonElement, options: FullscreenLabelO
   button.setAttribute("aria-pressed", String(options.active));
 }
 
-/** Added once: the button label follows fullscreen across renders. */
+/** The button label follows full screen across renders and mounts. Call once per root. */
 export function listenFullscreen(root: HTMLElement): void {
   root.addEventListener("fullscreenchange", () => {
     const toggle = root.querySelector<HTMLButtonElement>(".fullscreen-toggle");

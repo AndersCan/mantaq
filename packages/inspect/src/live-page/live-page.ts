@@ -200,6 +200,9 @@ function placeOn(root: HTMLElement, place: PlaceOptions): void {
   showMachine({ root, place, walk: options });
 }
 
+/** The element each root's machines are drawn in, one for every redraw: a new one per save would leave the page listening for every earlier one. */
+const viewers = new WeakMap<HTMLElement, HTMLElement>();
+
 /** The machine the walk names, with its live driver; opened from the board, its path starts at `Flow`. */
 interface MachineOptions {
   root: HTMLElement;
@@ -218,7 +221,8 @@ function showMachine(machine: MachineOptions): void {
   const opened = options.run ?? pageRun(context.run, options).run;
   const shown = runWithEffects(chosen, { create, effectMode: context.effectMode, run: opened });
   const doc = root.ownerDocument;
-  const viewer = doc.createElement("div");
+  const viewer = viewers.get(root) ?? doc.createElement("div");
+  viewers.set(root, viewer);
   root.replaceChildren(viewer);
   const driver = liveDriver(id, create, context.effectMode);
   mountViewer(viewer, shown, {

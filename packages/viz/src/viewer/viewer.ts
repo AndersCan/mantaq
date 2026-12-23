@@ -2,8 +2,10 @@ import { canvasOf, keepCurrentInView, listenWidth } from "./mount/canvas.ts";
 import type { Canvas } from "./mount/canvas.ts";
 import { decodeFocus, enteredBy, focusReader, unknownFocusText } from "./mount/focus.ts";
 import { drawCallbacks, drawnWhy, followedLook, pickChild, sayWhy } from "./mount/arrow-click.ts";
-import { listenEscape } from "./mount/escape.ts";
+import { claimEscape, listenEscape } from "./mount/escape.ts";
 import { listenNavigation } from "./canvas-navigation/navigate.ts";
+import { currentViewerOf, setCurrentViewer } from "./mount/current-viewer.ts";
+import type { CurrentViewer } from "./mount/current-viewer.ts";
 import { dropGonePick, initialView, noticeCleared } from "./mount/view-state.ts";
 import { eventSender, payloadSetter, stepSender } from "./mount/event-send.ts";
 import type { GraphCallbacks, Selection } from "./graph.ts";
@@ -47,11 +49,25 @@ export function mountViewer(
     canvas: { refit: () => undefined, viewport: () => undefined },
     escape: () => false,
   };
-  const opened = view.focus.length > 0 ? "claim" : "plain";
-  listenEscape(root, { escape: () => redraws.escape(), opened });
-  listenFullscreen(root);
-  listenNavigation(root, { viewport: () => redraws.canvas.viewport() });
-  watchDriver(view, { driver, redraw: (dropped) => redraws.redraw(dropped) });
+  const current: CurrentViewer = {
+    refit: () => redraws.canvas.refit(),
+    escape: () => redraws.escape(),
+    viewport: () => redraws.canvas.viewport(),
+  };
+  const isFirst = setCurrentViewer(root, current);
+  if (view.focus.length > 0) claimEscape(root);
+  if (isFirst) {
+    listenEscape(root);
+    listenFullscreen(root);
+    listenNavigation(root);
+  }
+  // A driver of an earlier mount on this root must not draw over the current one.
+  watchDriver(view, {
+    driver,
+    redraw: (dropped) => {
+      if (currentViewerOf(root) === current) redraws.redraw(dropped);
+    },
+  });
   function showControls(): void {
     view.diagramOnly = false;
     view.tab = "step";
@@ -71,7 +87,8 @@ export function mountViewer(
   }
 
   render();
-  listenWidth(root, { refit: () => redraws.canvas.refit() });
+  // After the first draw: the width it compares with is the canvas's, not the empty root's.
+  if (isFirst) listenWidth(root);
 }
 
 /** What a driver event, a width change, Escape or a link's path does, and the viewport that zoom and pan act on; the last drawn machine sets them. */
