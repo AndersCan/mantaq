@@ -1,6 +1,7 @@
 import type { VizEdge, VizState } from "../schema.ts";
 import type { MachineLayout, PlacedEdge, PlacedRegion, PlacedState } from "./layout.ts";
-import { overlapsOf, pathPoints } from "./overlaps.ts";
+import { cornersOf } from "./path-corners.ts";
+import { overlapsOf } from "./overlaps.ts";
 import type { Overlap, Rule } from "./overlaps.ts";
 import { describe, expect, test } from "vite-plus/test";
 
@@ -56,7 +57,7 @@ function placedEdge(
     edge,
     target: to,
     path,
-    points: pathPoints(path),
+    points: cornersOf(path),
     label: { ...label, width: 22, height: 16 },
     text: label,
     dotGap: 6,
@@ -324,22 +325,6 @@ describe("overlapsOf", () => {
   });
 });
 
-describe("pathPoints", () => {
-  test("reads lines with negative coordinates", () => {
-    expect(pathPoints("M-1.5,2 L3,-4")).toEqual([
-      { x: -1.5, y: 2 },
-      { x: 3, y: -4 },
-    ]);
-  });
-
-  test("samples a Bézier at t steps of 0.02, ending on its last point", () => {
-    const points = pathPoints("M0,0 C0,10 10,10 10,0");
-    expect(points).toHaveLength(51);
-    expect(points.at(-1)).toEqual({ x: 10, y: 0 });
-    expect(points[25]).toEqual({ x: 5, y: 7.5 });
-  });
-});
-
 describe("overlapsOf: review repros", () => {
   test("path-through-node: a path that runs back through its own source state mid-path", () => {
     // Starts on A's right edge, goes left through A's middle, then around to B's bottom.
@@ -418,12 +403,6 @@ describe("overlapsOf: review repros", () => {
     expect(ofRule(layout, "label-clear").filter((overlap) => overlap.b === "arrow:g")).toEqual([
       { rule: "label-clear", a: "label:f", b: "arrow:g", gap: 6 },
     ]);
-  });
-
-  test("pathPoints: a Bézier with unequal control heights", () => {
-    const point = pathPoints("M0,0 C0,10 10,20 10,0")[10];
-    expect(point?.x).toBeCloseTo(1.04);
-    expect(point?.y).toBeCloseTo(5.76);
   });
 });
 
