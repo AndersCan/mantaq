@@ -548,6 +548,46 @@ describe("assertMatchesModel edges that need no walk", () => {
       "The app matched the model on 100 walks (seed 107806), but no walk took these model edges:\n  cart.open --go--> paid\nAdd payloads that lead there, or remove the edge from the model.",
     );
   });
+
+  test("an edge is not reported when a region's state has the same id as its state", async () => {
+    const go = event("go")();
+    const dotted = state("cart.open")();
+    const paid = state("paid")();
+    const open = state("open")();
+    const closed = state("closed")();
+    function model() {
+      const cart = Actor({
+        inputs: [go],
+        states: [open, closed],
+        initial: open,
+        setup: (m) => {
+          m.state(open).on(go, { to: [closed], handler: () => ({ state: closed }) });
+        },
+      });
+      return Actor({
+        inputs: [go],
+        states: [dotted, paid],
+        initial: dotted,
+        regions: { cart },
+        setup: (m) => {
+          m.state(dotted).on(go, { to: [paid], handler: () => ({ state: paid }) });
+        },
+      });
+    }
+    const text = await message(() =>
+      assertMatchesModel({
+        model,
+        start: () => ({ s: "cart.open" as "cart.open" | "paid" }),
+        events: {
+          go: (app) => {
+            app.s = "paid";
+          },
+        },
+        state: (app) => app.s,
+      }),
+    );
+    expect(text).toBe("resolved");
+  });
 });
 
 describe("assertMatchesModel failure tables and cleanup", () => {
