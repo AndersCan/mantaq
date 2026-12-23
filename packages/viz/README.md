@@ -26,7 +26,7 @@ if (root) {
 
 `mountVizText` validates the JSON and lists every issue in place of the diagram when it is not a current viz document. `mountViewer(root, document)` takes an already-parsed document.
 
-The viewer shows one machine: the `machine` option picks it (default: the first in the document).
+The viewer shows one machine: the `machine` option picks it (default, and for an unknown id: the first in the document).
 
 ## A page from any server
 
@@ -45,7 +45,7 @@ const page = pageHtml({ source: { viz: "/viz.json" }, script: { url: "/page.js" 
 
 - `source`: `{ viz: url }` fetches a document (from `mantaq-viz` in `@mantaq/inspect`) and draws it. `{ watch: url }` opens a server-sent events stream from [`watch()`](#watch-a-running-app) and shows the running app.
 - `script`: `{ url }` links `page.js`; `{ text }` inlines it.
-- `css`: `{ urls }` links the `PAGE_STYLESHEETS` files; `{ text }` inlines them.
+- `css`: `{ urls }` links the URLs where you serve the `PAGE_STYLESHEETS` files; `{ text }` inlines them.
 - `title`: default `"mantaq viz"`.
 
 A failed fetch shows its error in place of the diagram; a lost stream shows a status line above it. In a bundled app, `mountWatch(root, { connection: sseConnect(url, { EventSource }), now: () => new Date() })` from `@mantaq/viz/watch` does the same as a `watch` page.
