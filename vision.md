@@ -91,7 +91,10 @@ against its before/after context.
   patterns without scope creep.
 - Deterministic runtime (injectable clock, no wall-clock/random/env reads) and a
   first-class testing story (virtual clock, coverage, assertions).
-- Small, stable surface; complexity stays in trivial implementations.
+- Small, stable surface; complexity stays in trivial implementations. Core gets
+  finished: 1.0, then fixes only.
+- A person stays in charge of logic that agents write: a stranger reads the
+  diagram correctly, and a pull request shows what changed in the behavior.
 - Success = justus's logic is expressed almost entirely in Mantaq with proven,
   mutation-tested behavior, demonstrating the library in production.
 
@@ -101,8 +104,8 @@ against its before/after context.
   Mantaq; justus is the proof that Mantaq works in a real app.
 - **Used internally by Ekrooh** for its connection state machine.
 - Mantaq and Ekrooh are the two foundations; **justus is the proof that Mantaq
-  works.** Work here is prioritized where it strengthens justus's testability
-  story.
+  works.** Work here is prioritized where it makes machines easier to read and
+  review; `docs/ROADMAP.md` has the order.
 
 ## What we will not do
 
