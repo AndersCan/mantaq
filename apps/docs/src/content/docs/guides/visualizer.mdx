@@ -19,7 +19,7 @@ Reading handlers shows what one state does. The graph shows every path, and walk
 
 The checkout machine: the thick border is the walk's state, accent arrows are the next steps, and the pill is the `chargeCard` effect in `submitting`.
 
-The panel beside the diagram has the tabs **Details** (the selected state or arrow), **Step** (live only) and **Context** (when the machine has context).
+The panel beside the diagram has the tabs **Step** (live only), **Context** (when the machine has context) and **Details** (the selected state or arrow).
 
 ### Walking the graph
 
@@ -33,7 +33,7 @@ Effects do not run on the live page. The Step tab names each effect that waits a
 
 A final state ends the walk. **Back** and **Reset** undo steps. `?machine=checkout&run=<name>` opens a recorded run by name (a walk saved in the machine's `tests`, see [the design gate guide](/mantaq/guides/design-gate/)); use it for links in docs and issues. The viewer does not write the walk to the address, so a reload opens the page as its link says: a plain link opens the walk at its start. `step=` takes one step of a walk, repeated in order: an event (`go`), an event with a payload (`waiter>go={"a":1}`) or a wait (`@800`). `run=` is the same walk by name.
 
-On the live page (the Vite plugin) each step runs the real actor, so guards are evaluated.
+On the live page (the [Vite plugin](/mantaq/getting-started/with-an-agent/#3-what-you-get)) each step runs the real actor, so guards are evaluated. The dev server's log names each state and arrow that fuzzing did not reach, in a line that starts with `[mantaq-viz]`. Add a recorded run that reaches it, or raise the plugin's `fuzz.timeLimitMs`.
 
 ### Moving around
 
