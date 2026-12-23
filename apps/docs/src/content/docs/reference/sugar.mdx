@@ -158,18 +158,19 @@ map.kill("ord_1");
 
 `createActorMap(factory, options?)`. Factory builds actor, receiving key: `(id: string) => Actor`. `spawn(key)` creates fresh instance keyed by id, disposing any existing child under that key first. `options: { autoReap? }`: `true` removes child once it reaches final state or dies into `__error`. Off by default.
 
-| Method             | What                                  |
-| ------------------ | ------------------------------------- |
-| `spawn(key)`       | Fresh instance via factory            |
-| `ensure(key)`      | No-op if exists                       |
-| `send(key, event)` | Send to child                         |
-| `kill(key)`        | Abort and remove                      |
-| `has(key)`         | Exists?                               |
-| `get(key)`         | Live child. `undefined` if absent     |
-| `keys()`           | List keys                             |
-| `snapshot(key)`    | Child snapshot. `undefined` if absent |
-| `size`             | Number of children (property)         |
-| `dispose()`        | Kill every child                      |
+| Method             | What                                                              |
+| ------------------ | ----------------------------------------------------------------- |
+| `spawn(key)`       | Fresh instance via factory                                        |
+| `ensure(key)`      | No-op if exists                                                   |
+| `send(key, event)` | Send to child                                                     |
+| `kill(key)`        | Abort and remove                                                  |
+| `has(key)`         | Exists?                                                           |
+| `get(key)`         | Live child. `undefined` if absent                                 |
+| `keys()`           | List keys                                                         |
+| `snapshot(key)`    | Child snapshot. `undefined` if absent                             |
+| `size`             | Number of children (property)                                     |
+| `dispose()`        | Kill every child                                                  |
+| `on(name, { fn })` | Hear `"spawn"` or `"remove"` with the key; returns an unsubscribe |
 
 ---
 
@@ -383,6 +384,8 @@ type Fragment<S>;     // (m: BuilderOf<S>) => void
 type Part<S, I, Int, O, C>; // (m: ActorBuilder<S, I, Int, O, C>) => void — one withParts part
 
 // Also exported
+type Tag;                        // { has(snapshot): boolean }, returned by tag
+type ActorMap;                   // return value of createActorMap
 type ActorMapChild;              // live child held by an ActorMap
 type SendableMap<T>;             // event map that broadcast accepts
 type SendableEvent;              // AnyEventRef | EventLike

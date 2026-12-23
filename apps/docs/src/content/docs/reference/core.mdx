@@ -175,7 +175,7 @@ function Actor<
 | `on("transition", { fn })` | `(options) => () => void`                    | Each transition (`fn: (info: TransitionInfo) => void`)                                  |
 | `on("done", { fn })`       | `(options) => () => void`                    | Final or error state                                                                    |
 | `on("error", { fn })`      | `(options) => () => void`                    | Death signal, seeded to late subscribers (`fn: (info) => void`)                         |
-| `on("output", { fn })`     | `(options) => () => void`                    | Emitted output event (`fn: (event) => void`)                                            |
+| `on("output", { fn })`     | `(options) => () => void`                    | Emitted output event (`fn: (event) => void`); its payload is `unknown`, so cast it      |
 | `settled()`                | `() => Promise<void>`                        | Queue drained and current states' effects done; a left state's effect is not waited for |
 | `pendingEffectCount()`     | `() => number`                               | In-flight effects not yet settled (introspection)                                       |
 

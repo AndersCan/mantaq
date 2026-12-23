@@ -15,11 +15,16 @@ Vitest helpers from `@mantaq/inspect` that fail a test on design errors and on s
 
 ## How
 
+```sh
+npm install @mantaq/core @mantaq/sugar
+npm install -D @mantaq/inspect vitest
+```
+
 ```ts
 import { expectAllStatesReached, expectNoDesignErrors, expectReached } from "@mantaq/inspect";
 ```
 
-The examples use `checkoutMachine`, the checkout machine from the docs' `checkout.ts` example.
+The examples use `checkoutMachine`. Save [`checkout.ts`](https://github.com/AndersCan/mantaq/blob/main/apps/docs/src/content/docs/checkout.ts) as `src/checkout.ts` and the test in a folder below it, such as `src/tests/`.
 
 Each helper takes an inspect target: a `machine`, which builds a fresh actor on a [`VirtualClock`](/mantaq/guides/actor-testing/).
 
@@ -57,16 +62,27 @@ test("checkout has no design errors", () => {
 - a declared state with no path from the initial state,
 - a state that is not final where nothing can happen (no handler, no effect),
 - an input or internal event that no state handles,
+- with `source`, a name that says nothing or a declaration with no comment ([Names](#names)),
 - a message one machine sends another that handles it in none of its states (when `create` returns them together, `{ actor, payment }`).
 
-The message lists one line per error. The output below is illustrative; no repo file prints it. `checkout.ts` has no such error, because it reaches every state it declares:
+The message lists one line per error. `checkout.ts` has two:
+
+```
+checkout has 2 design errors:
+  - error is a vague name. Every word in error (error) is a generic status word, so the diagram does not say what happens there. Name what the person sees, like showingPhotos.
+  - success is a vague name. Every word in success (success) is a generic status word, so the diagram does not say what happens there. Name what the person sees, like showingPhotos.
+```
+
+Rename them in `state("error")` and `state("success")`, for example to `chargeFailed` and `orderPlaced`, and the test passes. The examples below keep the old names.
+
+A state that nothing leads to reads like this:
 
 ```
 checkout has 1 design error:
   - archived can never be reached. No transition leads into archived. From basicInfo, the machine can only reach basicInfo, error, payment, shippingAddress, submitting and success. Add a transition into archived, or remove it.
 ```
 
-A lost message names the sender, the receiver and the steps that lead to it. This output is also illustrative. `checkout.ts` sends no message to another machine:
+A lost message names the sender, the receiver and the steps that lead to it. `checkout.ts` has one machine, so this one is from a checkout that sends to a payment machine:
 
 ```
 checkout has 1 design error:
@@ -190,4 +206,4 @@ Runs are seeded, so the same machine gives the same result on every run. Pass `f
 
 ### Custom checks
 
-`designErrors` returns the structural findings only, one message each, without the lost-message lines or the filtering that `expectNoDesignErrors` applies. `unreachableStates`, `missedReach` and `reachedStates` return ids or lines as named. They take the machine from `inspect(target).machine`.
+`designErrors` returns the structural findings only, one message each, without the lost-message lines or the filtering that `expectNoDesignErrors` applies. `unreachableStates`, `missedReach` and `reachedStates` return ids or lines as named. Each takes the machine from `inspect(target).machine`, and `missedReach(machine, expected)` also the `states` and `transitions` that `expectReached` takes.

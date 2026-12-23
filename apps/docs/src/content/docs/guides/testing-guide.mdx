@@ -15,7 +15,12 @@ Asserting the final state says nothing about the path. The record lets a test as
 
 ### Setup
 
-The examples use `checkoutMachine` from the `checkout.ts` fixture, which takes an optional `chargeCard` and returns `{ actor }`.
+```sh
+npm install @mantaq/core @mantaq/sugar
+npm install -D @mantaq/test vitest
+```
+
+The examples use `checkoutMachine`, which takes an optional `chargeCard` and returns `{ actor }`. Save [`checkout.ts`](https://github.com/AndersCan/mantaq/blob/main/apps/docs/src/content/docs/checkout.ts) as `src/checkout.ts` and the test in a folder below it, such as `src/tests/`.
 
 ```ts
 import { createTestHarness } from "@mantaq/test";
