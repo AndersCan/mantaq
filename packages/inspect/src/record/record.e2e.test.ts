@@ -500,3 +500,57 @@ describe("recordRuns plays the page's walk with effects held", () => {
     },
   );
 });
+
+describe("recordRuns with two test files that differ only in the extension", () => {
+  const ADDS = `test("adds", () => { make.create().actor.send({ type: "start" }); });`;
+
+  function sibling(dir: string, name: string, body: string): void {
+    writeFileSync(
+      join(dir, name),
+      `import { VirtualClock } from "@mantaq/core";
+import { expect, test } from "vitest";
+import { recordRuns } from ${JSON.stringify(join(HERE, "record.ts"))};
+import { timed } from ${JSON.stringify(join(HERE, "../fixtures/timed.ts"))};
+const make = recordRuns(timed);
+${body}`,
+    );
+  }
+
+  test("neither file records, and the test names both files, with or without CI", () => {
+    const dir = join(SCRATCH, "clash");
+    mkdirSync(dir, { recursive: true });
+    sibling(dir, "cart.test.ts", ADDS);
+    sibling(dir, "cart.test.tsx", ADDS);
+    const message =
+      /"cart\.test\.tsx?" and "cart\.test\.tsx?" both record to __runs__\/cart\.test\.json/;
+    const environments: Array<Record<string, string>> = [{}, { CI: "1" }];
+    for (const env of environments) {
+      const result = run(dir, env);
+      expect(result.ok).toBe(false);
+      expect(result.output).toMatch(message);
+      expect(result.output).toContain("Rename one of the two test files");
+      expect(result.output).not.toContain("is out of date");
+      expect(() => readFileSync(join(dir, "__runs__", "cart.test.json"), "utf8")).toThrow();
+    }
+  });
+
+  test("a compiled sibling, and one that does not use recordRuns, do not clash", () => {
+    const dir = join(SCRATCH, "compiled-sibling");
+    mkdirSync(dir, { recursive: true });
+    sibling(dir, "cart.test.ts", ADDS);
+    // A compiled copy that names recordRuns but records nothing.
+    writeFileSync(
+      join(dir, "cart.test.js"),
+      `import { test } from "vitest";\n// compiled from recordRuns\ntest("compiled", () => {});\n`,
+    );
+    writeFileSync(
+      join(dir, "cart.test.tsx"),
+      `import { test } from "vitest"\n// recordRuns is used in cart.test.ts only\ntest("view", () => {});\n`,
+    );
+    expect(run(dir, {})).toMatchObject({ ok: true });
+    const recorded = JSON.parse(readFileSync(join(dir, "__runs__", "cart.test.json"), "utf8")) as {
+      timed: { name: string }[];
+    };
+    expect(recorded.timed.map((each) => each.name)).toEqual(["adds"]);
+  });
+});

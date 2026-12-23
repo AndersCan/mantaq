@@ -177,6 +177,36 @@ describe("recorded runs that cannot be trusted", () => {
     expect(warnings).toEqual(['__runs__/a.json: 1 malformed run(s) for "m" ignored']);
   });
 
+  test("a machine id that names an Object.prototype member is read like any other id", () => {
+    const sidecar =
+      '{"constructor":[{"name":"x","end":"idle","steps":[]}],"__proto__":[{"name":"y","end":"idle","steps":[]}]}';
+    const files = new Map([[join(FAKE_DIR, "__runs__", "a.json"), sidecar]]);
+    const { runs, warnings } = readRuns(FAKE_DIR, memoryIo(files));
+    expect(Object.keys(runs).sort()).toEqual(["__proto__", "constructor"]);
+    expect(runs["constructor"]).toEqual([{ name: "x", end: "idle", steps: [] }]);
+    expect(runs["__proto__"]).toEqual([{ name: "y", end: "idle", steps: [] }]);
+    expect(warnings).toEqual([]);
+  });
+
+  test("two files with one run name and other steps give a warning, equal runs none", () => {
+    const adds = { name: "adds", end: "idle", steps: [] };
+    const longer = { name: "adds", end: "idle", steps: [{ kind: "advance", ms: 1 }] };
+    const text = (run: object) => JSON.stringify({ cart: [run] });
+    const at = (name: string) => join(FAKE_DIR, "__runs__", name);
+    const other = new Map([
+      [at("a.json"), text(adds)],
+      [at("b.json"), text(longer)],
+    ]);
+    expect(readRuns(FAKE_DIR, memoryIo(other)).warnings).toEqual([
+      '__runs__/b.json: run "adds" of "cart" has the name of another run in an earlier file, and a link opens that one. Rename the test.',
+    ]);
+    const equal = new Map([
+      [at("a.json"), text(adds)],
+      [at("b.json"), text(adds)],
+    ]);
+    expect(readRuns(FAKE_DIR, memoryIo(equal)).warnings).toEqual([]);
+  });
+
   test("corrupt JSON is warned about", () => {
     const files = new Map([[join(FAKE_DIR, "__runs__", "a.json"), "{nope"]]);
     expect(readRuns(FAKE_DIR, memoryIo(files)).warnings).toEqual([

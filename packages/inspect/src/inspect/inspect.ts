@@ -393,7 +393,8 @@ function replayedRuns(
   target: InspectTarget,
   recorded: RecordedRuns,
 ): { runs: VizRun[]; held: VizRun[]; warnings: string[] } {
-  const found = recorded[target.machine.id] ?? [];
+  const id = target.machine.id;
+  const found = Object.hasOwn(recorded, id) ? (recorded[id] ?? []) : [];
   if (found.length === 0) return { runs: [], held: [], warnings: [] };
   const run = runner(target, {}, []);
   if (Either.isLeft(run)) return { runs: [], held: [], warnings: [`runs not shown: ${run[0]}`] };
