@@ -24,7 +24,14 @@ function Actor<
   options: ActorOptions<States, Inputs, Internal, Outputs, ActorContext, Time>,
 ): Actor<States, Inputs, Internal, Outputs, ActorContext, Time>;
 
-interface Actor<States, Inputs, Internal, Outputs, ActorContext, Time> {
+interface Actor<
+  States,
+  Inputs,
+  Internal,
+  Outputs,
+  ActorContext,
+  Time,
+> extends AnyActor<ActorContext> {
   state: States[number] | ErrorState;
   /** Only when `clock` was given; `undefined` otherwise. */
   readonly clock: Time;
@@ -450,7 +457,10 @@ interface ActorBuilder<States, Inputs, Internal, Outputs, ActorContext, Time = C
 }
 
 interface AnyStateBuilder {
-  on<E extends Inputs[number] | Internal[number], To extends States[number][]>(
+  on<
+    E extends Inputs[number] | Internal[number],
+    const To extends readonly States[number][] = readonly [],
+  >(
     event: E,
     options: { to?: To; handler: Handler<To[number]> },
   ): this;
