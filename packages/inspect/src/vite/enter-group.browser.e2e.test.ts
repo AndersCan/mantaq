@@ -3,17 +3,22 @@ import type { Browser, Page } from "playwright";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import { join } from "node:path";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { mantaqViz } from "./vite.ts";
 import type { ViteDevServer } from "vite";
 
 let server: ViteDevServer;
 let browser: Browser;
 let origin = "";
+let cacheDir = "";
 
 beforeAll(async () => {
+  cacheDir = mkdtempSync(join(tmpdir(), "viz-enter-group-"));
   server = await createServer({
     root: join(import.meta.dirname, "..", "fixtures"),
     configFile: false,
+    cacheDir,
     logLevel: "silent",
     server: { port: 0, host: "127.0.0.1", watch: { ignored: ["**/*"] } },
     plugins: [mantaqViz({ machines: ["grouped.ts"], fuzz: false })],
@@ -28,6 +33,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await browser.close();
   await server.close();
+  rmSync(cacheDir, { recursive: true, force: true });
 });
 
 /** The drawn nodes marked current, the path above the canvas and the address bar's query. */

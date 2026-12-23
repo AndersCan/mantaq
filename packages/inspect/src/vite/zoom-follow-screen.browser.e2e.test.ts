@@ -1,5 +1,7 @@
 import { mantaqViz } from "./vite.ts";
 import { join } from "node:path";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { createServer } from "vite";
 import type { ViteDevServer } from "vite";
 import { chromium } from "playwright";
@@ -9,11 +11,14 @@ import { afterAll, beforeAll, expect, test } from "vite-plus/test";
 let server: ViteDevServer;
 let browser: Browser;
 let origin = "";
+let cacheDir = "";
 
 beforeAll(async () => {
+  cacheDir = mkdtempSync(join(tmpdir(), "viz-zoom-follow-screen-"));
   server = await createServer({
     root: join(import.meta.dirname, "..", "fixtures"),
     configFile: false,
+    cacheDir,
     logLevel: "silent",
     server: { port: 0, host: "127.0.0.1", watch: { ignored: ["**/*"] } },
     plugins: [
@@ -32,6 +37,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await browser.close();
   await server.close();
+  rmSync(cacheDir, { recursive: true, force: true });
 });
 
 test("with the Screen tab open, a step inside an opened machine keeps the new state above the taller Step panel", async () => {
