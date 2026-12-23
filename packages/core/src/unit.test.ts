@@ -426,3 +426,19 @@ describe("state ref", () => {
     });
   });
 });
+
+describe("Subscribers snapshot order", () => {
+  test("a change subscriber that emits a newer snapshot stops the older loop", () => {
+    const subs = Subscribers<Record<string, never>>();
+    function snap(name: string) {
+      return { path: [name], context: {}, regions: {} };
+    }
+    const seen: string[] = [];
+    subs.addChange((s) => {
+      if (s.path[0] === "a") subs.emitChange(snap("b"));
+    });
+    subs.addChange((s) => seen.push(s.path[0] ?? ""));
+    subs.emitChange(snap("a"));
+    expect(seen).toEqual(["b"]);
+  });
+});

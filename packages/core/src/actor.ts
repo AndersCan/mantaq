@@ -310,7 +310,8 @@ export function Actor<
 
   function dispatch(event: InternalEvent): void {
     if (errorInfo !== undefined || currentState.isFinal) return;
-    const normalized: InternalEvent = { ...event, payload: event.payload ?? {} };
+    // Passed as is, an event keeps its brand for `is()`; the copy that adds a payload loses it.
+    const normalized = event.payload == null ? { ...event, payload: {} } : event;
     const from = currentState.name;
     const previous = lastEntry;
     const wasStepping = stepping;

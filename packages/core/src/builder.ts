@@ -128,6 +128,11 @@ export interface ActorBuilder<
 
 type RegisterOptions = { event: AnyEventRef; to?: readonly AnyStateRef[]; handler: unknown };
 
+/** A map from a state or event name, which may be "constructor". `Object.create(null)` is slower to read. */
+function nameMap<Value>(): Record<string, Value> {
+  return Object.setPrototypeOf({}, null);
+}
+
 export function ActorBuilder<
   States extends readonly AnyStateRef[],
   Inputs extends readonly AnyEventRef[],
@@ -136,14 +141,16 @@ export function ActorBuilder<
   ActorContext,
   Time extends Clock | undefined = Clock,
 >(): ActorBuilder<States, Inputs, Internal, Outputs, ActorContext, Time> {
-  const transitions: BuiltMaps<States, ActorContext>["transitions"] = {};
-  const targets: BuiltMaps<States, ActorContext>["targets"] = {};
-  const effects: BuiltMaps<States, ActorContext>["effects"] = {};
+  const transitions: BuiltMaps<States, ActorContext>["transitions"] = nameMap();
+  const targets: BuiltMaps<States, ActorContext>["targets"] = nameMap();
+  const effects: BuiltMaps<States, ActorContext>["effects"] = nameMap();
 
   function register(stateName: string, options: RegisterOptions): void {
     const eventType = options.event.type;
-    (transitions[stateName] ??= {})[eventType] = parseTransitionHandler(options.handler);
-    (targets[stateName] ??= {})[eventType] = (options.to ?? []).map((target) => target.name);
+    transitions[stateName] ??= nameMap();
+    targets[stateName] ??= nameMap();
+    transitions[stateName][eventType] = parseTransitionHandler(options.handler);
+    targets[stateName][eventType] = (options.to ?? []).map((target) => target.name);
   }
 
   const self: ActorBuilder<States, Inputs, Internal, Outputs, ActorContext, Time> = {
