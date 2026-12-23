@@ -28,7 +28,7 @@ export function addedLines(before: string, after: string): number[] {
   return added;
 }
 
-/** The tutorial source as the page shows it: step numbers in names are dropped. */
+/** The tutorial source as the page shows it: step numbers in names and imports are dropped, so every step is `meal.ts`. */
 export function shownStep(source: string): string {
-  return source.replace(/\bmeal\d\b/g, "meal");
+  return source.replace(/\bmeal\d\b/g, "meal").replace(/\.\/meal-\d\d\b/g, "./meal");
 }

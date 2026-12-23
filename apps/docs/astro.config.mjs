@@ -6,6 +6,21 @@ import starlightLlmsTxt from "starlight-llms-txt";
 import { mantaqViz } from "@mantaq/inspect/astro";
 import remarkGfm from "remark-gfm";
 
+/** The tutorial, in reading order. */
+const tutorial = [
+  { label: "This is a state", slug: "getting-started" },
+  { label: "A second state", slug: "getting-started/second-state" },
+  { label: "Events", slug: "getting-started/events" },
+  { label: "Final states", slug: "getting-started/final-states" },
+  { label: "Context", slug: "getting-started/context" },
+  { label: "Guards", slug: "getting-started/guards" },
+  { label: "Effects", slug: "getting-started/effects" },
+  { label: "Timers", slug: "getting-started/timers" },
+  { label: "Regions", slug: "getting-started/regions" },
+  { label: "Test it", slug: "getting-started/test-it" },
+  { label: "Start with your coding agent", slug: "getting-started/with-an-agent" },
+];
+
 // https://astro.build/config
 export default defineConfig({
   site: "https://anderscan.github.io",
@@ -75,25 +90,16 @@ export default defineConfig({
             "4. Run the dev server and open `/__mantaq/?machine=<id>` on the port it prints. The id is the string you gave `machine`. `vite build` writes `dist/__mantaq/viz.json`, which lists every id.",
             "5. Optional: `npx skills add AndersCan/mantaq -y` installs the mantaq skill for most coding agents.",
           ].join("\n"),
+          /** Pages sort by name otherwise, which puts step 5 of the tutorial before step 2. */
+          promote: ["index", ...tutorial.map((page) => page.slug)],
+          customSelectors: { all: [".sl-anchor-link", "noscript"] },
         }),
       ],
       social: [{ icon: "github", label: "GitHub", href: "https://github.com/anderscan/mantaq" }],
       sidebar: [
         {
           label: "Getting started",
-          items: [
-            { label: "This is a state", slug: "getting-started" },
-            { label: "A second state", slug: "getting-started/second-state" },
-            { label: "Events", slug: "getting-started/events" },
-            { label: "Final states", slug: "getting-started/final-states" },
-            { label: "Context", slug: "getting-started/context" },
-            { label: "Guards", slug: "getting-started/guards" },
-            { label: "Effects", slug: "getting-started/effects" },
-            { label: "Timers", slug: "getting-started/timers" },
-            { label: "Regions", slug: "getting-started/regions" },
-            { label: "Test it", slug: "getting-started/test-it" },
-            { label: "Start with your coding agent", slug: "getting-started/with-an-agent" },
-          ],
+          items: tutorial,
         },
         {
           label: "Guides",
