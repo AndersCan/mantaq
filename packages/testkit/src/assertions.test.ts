@@ -9,6 +9,7 @@ import {
   assertTransitionNeverVisited,
   assertTransitionVisited,
 } from "./assertions.ts";
+import { createTestHarness } from "./harness.ts";
 import { Actor, event, state } from "@mantaq/core";
 import { buildGraph, createHistory } from "@mantaq/traversal";
 import type { History, HistoryEntry } from "@mantaq/traversal";
@@ -259,5 +260,34 @@ describe("assertEffectNeverRan", () => {
     expect(() =>
       assertEffectNeverRan(history, { stateName: "a", effectName: "otherEffect" }),
     ).not.toThrow();
+  });
+});
+
+describe("names that hold a colon", () => {
+  test("a transition is not mistaken for another whose state and event join to the same text", () => {
+    const joined = event("b:c")();
+    const plain = event("c")();
+    const stateA = state("a")();
+    const stateAb = state("a:b")();
+    const end = state("end")();
+    const actor = Actor({
+      inputs: [joined, plain],
+      states: [stateA, stateAb, end],
+      initial: stateA,
+      setup: (machine) => {
+        machine.state(stateA).on(joined, { to: [end], handler: () => ({ state: end }) });
+        machine.state(stateAb).on(plain, { to: [end], handler: () => ({ state: end }) });
+      },
+    });
+    const harness = createTestHarness(actor);
+    harness.send(joined.create());
+
+    const notTaken = { from: "a:b", event: "c" };
+    expect(harness.coverage().transitions.uncovered).toEqual([notTaken]);
+    expect(() => harness.assertAllTransitionsVisited()).toThrow(/a:b:c/);
+    expect(() => harness.assertTransitionVisited(notTaken)).toThrow(/was not visited/);
+    expect(() => harness.assertTransitionNeverVisited(notTaken)).not.toThrow();
+    expect(harness.wasTransitionVisited(notTaken)).toBe(false);
+    expect(harness.wasTransitionVisited({ from: "a", event: "b:c" })).toBe(true);
   });
 });

@@ -9,7 +9,7 @@ import {
   assertTransitionNeverVisited,
   assertTransitionVisited,
 } from "./assertions.ts";
-import { computeCoverage } from "./coverage.ts";
+import { computeCoverage, isFired } from "./coverage.ts";
 import type { TestHarness } from "./types.ts";
 import type { AnyActor, Snapshot } from "@mantaq/core";
 import { buildGraph, instrument, parseInternalEventIds } from "@mantaq/traversal";
@@ -55,8 +55,7 @@ export function createTestHarness<C>(actor: AnyActor<C>): TestHarness<C> {
     assertEffectNeverRan: (banned) => assertEffectNeverRan(instrumented.history, banned),
 
     wasStateVisited: (queried) => instrumented.history.visitedStates().has(queried.stateName),
-    wasTransitionVisited: (expected) =>
-      instrumented.history.firedTransitions().has(`${expected.from}:${expected.event}`),
+    wasTransitionVisited: (expected) => isFired(instrumented.history.transitions(), expected),
     wasEffectRun: (queried) =>
       instrumented.history
         .effects()

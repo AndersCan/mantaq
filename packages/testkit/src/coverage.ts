@@ -1,19 +1,11 @@
 import type { CoverageReport } from "./types.ts";
-import type { ActorGraph, History, TransitionRecord } from "@mantaq/traversal";
+import type { ActorGraph, GraphEdge, History, TransitionRecord } from "@mantaq/traversal";
 import { INITIAL_NODE_ID, isAnyNode } from "@mantaq/traversal";
 
 export function computeCoverage(graph: ActorGraph, tracked: { history: History }): CoverageReport {
   const visitedStates = tracked.history.visitedStates();
-  const firedTransitions = tracked.history.firedTransitions();
   const effects = tracked.history.effects();
-
-  const firedRecords = tracked.history.transitions();
-  const rootStateIds = topLevelStateIds(graph);
-  function isFired(edge: GraphEdgeRef): boolean {
-    return isAnyNode(edge.source)
-      ? isAnyEdgeFired(edge, { records: firedRecords, rootStateIds })
-      : firedTransitions.has(`${edge.source}:${edge.label}`);
-  }
+  const run = { graph, records: tracked.history.transitions() };
 
   const graphNodes = graph.nodes.filter(
     (node) => node.id !== INITIAL_NODE_ID && !isAnyNode(node.id),
@@ -33,9 +25,9 @@ export function computeCoverage(graph: ActorGraph, tracked: { history: History }
     .map((node) => node.id);
 
   const transitionsTotal = graphEdges.length;
-  const transitionsVisited = graphEdges.filter(isFired).length;
+  const transitionsVisited = graphEdges.filter((edge) => isEdgeFired(edge, run)).length;
   const transitionsUncovered = graphEdges
-    .filter((edge) => !isFired(edge))
+    .filter((edge) => !isEdgeFired(edge, run))
     .map((edge) => ({ from: edge.source, event: edge.label }));
 
   const effectEdges = graph.edges.filter(
@@ -68,61 +60,52 @@ export function computeCoverage(graph: ActorGraph, tracked: { history: History }
   };
 }
 
-interface GraphEdgeRef {
-  source: string;
-  target: string;
-  label: string;
+/** Whether the recorded run took this edge. */
+export function isEdgeFired(
+  edge: GraphEdge,
+  run: { graph: ActorGraph; records: TransitionRecord[] },
+): boolean {
+  if (isAnyNode(edge.source)) return isAnyEdgeFired(edge, run);
+  return isFired(run.records, { from: edge.source, event: edge.label });
 }
 
-/** Ids of the states declared at the root scope: their id is their bare name, so a dot is part of the name. */
-export function topLevelStateIds(graph: ActorGraph): ReadonlySet<string> {
-  const ids = new Set<string>();
-  for (const node of graph.nodes) {
-    if (!node.isAny && node.label === node.id) {
-      ids.add(node.id);
-    }
-  }
-  return ids;
-}
-
-export interface IsAnyEdgeFiredOptions {
-  records: TransitionRecord[];
-  rootStateIds: ReadonlySet<string>;
+export function isFired(
+  records: TransitionRecord[],
+  expected: { from: string; event: string },
+): boolean {
+  return records.some((record) => record.from === expected.from && record.event === expected.event);
 }
 
 /**
  * True when a recorded transition covers the any-edge: same event, same scope, and it went to the edge's target.
  * An edge without `to` stays put, so its target is the any node and a record counts when it did not move.
+ * A state's own handler decides first, so a move that handler declares is not the any-edge's.
  */
-export function isAnyEdgeFired(edge: GraphEdgeRef, options: IsAnyEdgeFiredOptions): boolean {
+function isAnyEdgeFired(
+  edge: GraphEdge,
+  run: { graph: ActorGraph; records: TransitionRecord[] },
+): boolean {
+  const { graph, records } = run;
   const isStay = isAnyNode(edge.target);
-  return options.records.some(
-    (record) =>
-      record.event === edge.label &&
-      (isStay ? record.to === record.from : record.to === edge.target) &&
-      isInAnyScope(record.from, { anyNodeId: edge.source, rootStateIds: options.rootStateIds }),
-  );
+  const states = statesInScope(graph, { anyNodeId: edge.source });
+  return records.some((record) => {
+    if (record.event !== edge.label || !states.has(record.from)) return false;
+    if (isStay) return record.to === record.from;
+    const isOwnMove = graph.edges.some(
+      (own) =>
+        own.source === record.from &&
+        own.label === record.event &&
+        own.target === record.to &&
+        own.isDeclared === true &&
+        own.isStay !== true,
+    );
+    return record.to === edge.target && !isOwnMove;
+  });
 }
 
-interface IsInAnyScopeOptions {
-  anyNodeId: string;
-  rootStateIds: ReadonlySet<string>;
-}
-
-/**
- * True when a transition fired from `from` counts for the any-state node `anyNodeId` (a state of the same scope).
- * A dot separates a region from its states, but a top-level state may also carry a dot in its name. A dotted
- * name is a top-level state only when the graph declares it at the root, so region states such as `r1.idle`
- * never count for the root any-state.
- */
-function isInAnyScope(from: string, options: IsInAnyScopeOptions): boolean {
+/** The states an any-state node stands for: those of its own scope. A label is the bare state name, dots included. */
+function statesInScope(graph: ActorGraph, options: { anyNodeId: string }): Set<string> {
   const prefix = options.anyNodeId.slice(0, -1);
-  if (!from.startsWith(prefix)) {
-    return false;
-  }
-  const rest = from.slice(prefix.length);
-  if (!rest.includes(".")) {
-    return true;
-  }
-  return prefix === "" && options.rootStateIds.has(from);
+  const states = graph.nodes.filter((node) => !node.isAny && node.id === prefix + node.label);
+  return new Set(states.map((node) => node.id));
 }
