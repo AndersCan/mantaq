@@ -1,6 +1,23 @@
-import { defineEcConfig } from "@astrojs/starlight/expressive-code";
+import { h, select } from "@astrojs/starlight/expressive-code/hast";
+import { defineEcConfig, definePlugin } from "@astrojs/starlight/expressive-code";
+
+// A code line is a div with no line break after it, so a reader that takes the page as text joins
+// the lines: `--template vanilla-tscd my-app`. A hidden span ends each line: not drawn, not copied,
+// and skipped by the llms.txt conversion, which breaks lines at each div itself.
+const lineBreaks = definePlugin({
+  name: "line-breaks",
+  hooks: {
+    postprocessRenderedLine: ({ codeBlock, lineIndex, line, renderData }) => {
+      // Expressive Code writes the line break of an empty line itself.
+      if (line.text === "" || lineIndex === codeBlock.getLines().length - 1) return;
+      const code = select(".code", renderData.lineAst);
+      code?.children.push(h("span", { hidden: true }, "\n"));
+    },
+  },
+});
 
 export default defineEcConfig({
+  plugins: [lineBreaks],
   // Highlighted and added lines are pink; deleted lines keep the default.
   styleOverrides: {
     textMarkers: {
