@@ -15,7 +15,7 @@ export interface AnalysisSource {
 }
 
 /** The `Actor({...})` call a registration is written in, or the function that registers for an actor made elsewhere. */
-export interface ActorSource {
+interface ActorSource {
   /** Where the call or the function starts in its file: tells two actors of one file apart. */
   at: number;
   /** Names of its `states`; null when one is not a literal. */
