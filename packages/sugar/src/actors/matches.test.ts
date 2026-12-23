@@ -18,6 +18,12 @@ describe("matches", () => {
     expect(matches(actor, "active")).toBe(false);
   });
 
+  test("a region name that is a built-in object property matches only a declared region", () => {
+    const actor = { snapshot: () => snap(["idle"]) };
+    expect(matches(actor, "idle.toString")).toBe(false);
+    expect(matches(actor, "idle.constructor.active")).toBe(false);
+  });
+
   test("returns true for a hierarchical prefix match", () => {
     const actor = {
       snapshot: () =>
