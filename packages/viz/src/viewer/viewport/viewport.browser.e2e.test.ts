@@ -3,7 +3,10 @@ import type { Browser, Page } from "playwright";
 import { browserTestEnv } from "./env.ts";
 import { chromium } from "playwright";
 import { createServer } from "vite";
+import { join } from "node:path";
+import { mkdtempSync, rmSync } from "node:fs";
 import type { Point } from "./zoom.ts";
+import { tmpdir } from "node:os";
 import type { viewportOf } from "./viewport.ts";
 import type { ViteDevServer } from "vite";
 
@@ -16,11 +19,14 @@ declare global {
 let server: ViteDevServer;
 let browser: Browser;
 let origin = "";
+let cacheDir = "";
 
 beforeAll(async () => {
+  cacheDir = mkdtempSync(join(tmpdir(), "viz-viewport-"));
   server = await createServer({
     root: import.meta.dirname,
     configFile: false,
+    cacheDir,
     logLevel: "silent",
     server: { port: 0, host: "127.0.0.1", watch: { ignored: ["**/*"] } },
   });
@@ -36,6 +42,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await browser.close();
   await server.close();
+  rmSync(cacheDir, { recursive: true, force: true });
 });
 
 interface Layout {

@@ -1,5 +1,7 @@
 import { mantaqViz } from "./vite.ts";
 import { join } from "node:path";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { createServer } from "vite";
 import type { ViteDevServer } from "vite";
 import { chromium } from "playwright";
@@ -9,11 +11,14 @@ import { afterAll, beforeAll, expect, test } from "vite-plus/test";
 let server: ViteDevServer;
 let browser: Browser;
 let origin = "";
+let cacheDir = "";
 
 beforeAll(async () => {
+  cacheDir = mkdtempSync(join(tmpdir(), "viz-screen-in-view-"));
   server = await createServer({
     root: join(import.meta.dirname, "..", "fixtures"),
     configFile: false,
+    cacheDir,
     logLevel: "silent",
     server: { port: 0, host: "127.0.0.1", watch: { ignored: ["**/*"] } },
     plugins: [mantaqViz({ machines: ["tall.ts", "tall.preview.ts"], fuzz: { iterations: 3000 } })],
@@ -27,6 +32,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await browser.close();
   await server.close();
+  rmSync(cacheDir, { recursive: true, force: true });
 });
 
 test("shows the Screen of a state far down a tall graph inside a 1400x800 window", async () => {
