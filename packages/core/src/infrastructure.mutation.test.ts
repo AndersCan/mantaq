@@ -364,7 +364,6 @@ describe("runEffects directed mutation tests", () => {
       emit: () => {},
       clock: VirtualClock(),
       abort: new AbortController(),
-      lastGood: { state: idle, context: {} },
       onError: () => {},
     };
   }

@@ -314,7 +314,6 @@ describe("runEffects", () => {
       emit: () => {},
       clock: VirtualClock(),
       abort: new AbortController(),
-      lastGood: { state: state("done")().final(), context: {} },
       onError: () => {},
     });
     expect(result.pending).toEqual([]);
@@ -331,7 +330,6 @@ describe("runEffects", () => {
       emit: () => {},
       clock: VirtualClock(),
       abort: new AbortController(),
-      lastGood: { state: state("idle")(), context: {} },
       onError: () => {},
     });
     expect(result.pending).toEqual([]);
@@ -2283,7 +2281,7 @@ describe("dispose and inject directed mutation tests", () => {
     });
   });
 
-  test("dispose inside a transition drops later emits and skips effects", () => {
+  test("dispose inside a transition ends it: no move, no emit, no effect", () => {
     const idle = state("idle")();
     const active = state("active")();
     const trigger = event("GO")();
@@ -2313,7 +2311,7 @@ describe("dispose and inject directed mutation tests", () => {
     });
     actor.send(trigger.create());
     expect({ state: actor.state.name, error: actor.snapshot().error }).toEqual({
-      state: "active",
+      state: "idle",
       error: undefined,
     });
     expect(effectRan).toBe(false);

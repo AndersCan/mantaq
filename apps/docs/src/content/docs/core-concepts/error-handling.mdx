@@ -89,7 +89,7 @@ checkout.on("error", {
 
 ### `recover()`
 
-Breaks determinism; effects do not restart.
+Breaks determinism; effects do not restart. Called inside `on("error")`, the actor lives on: `done` does not fire, the `m.any()` handler of the failed event does not run, and later sends are handled.
 
 {/* docs-check: skip */}
 

@@ -1,4 +1,3 @@
-import type { LastKnownState } from "./actor-types.ts";
 import type { EffectEntry } from "./builder.ts";
 import type { Clock } from "./clock.ts";
 import type { Context } from "./context.ts";
@@ -16,8 +15,7 @@ export interface EffectRunnerOptions<ActorContext> {
   emit: (event: InternalEvent) => void;
   clock: Clock | undefined;
   abort: AbortController;
-  lastGood: LastKnownState;
-  onError: (error: unknown, lastGood: LastKnownState) => void;
+  onError: (error: unknown) => void;
 }
 
 export interface EffectRunResult {
@@ -49,7 +47,7 @@ export function runEffects<ActorContext>(
       return true;
     });
     if (attempt[0] !== undefined) {
-      options.onError(attempt[0], options.lastGood);
+      options.onError(attempt[0]);
       break;
     }
     ran.push(name);
@@ -69,7 +67,7 @@ export function runEffects<ActorContext>(
         () => undefined,
         (error: unknown) => {
           if (options.abort.signal.aborted) return;
-          options.onError(error, options.lastGood);
+          options.onError(error);
         },
       );
       pending.push(Promise.race([effectPromise, whenAborted(options.abort.signal)]));
