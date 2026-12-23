@@ -540,7 +540,7 @@ type EventTypeOf<E extends AnyEventRef> =
 
 ### TransitionHandler
 
-The transition handler signature: receives the runtime event and `{ context, actor, state }`, returns a `TransitionResult`.
+A handler as the actor stores it, in [`BuiltMaps.transitions`](#builtmaps): it takes any event and may emit any event. It is for tools that read a machine, not for handlers you write: `.on()` knows the event, the current state and the events you may emit, so a handler annotated with `TransitionHandler` does not fit it.
 
 ```ts
 type TransitionHandler<States extends readonly AnyStateRef[], ActorContext> = (
@@ -551,6 +551,15 @@ type TransitionHandler<States extends readonly AnyStateRef[], ActorContext> = (
     state: { name: string; payload: unknown };
   },
 ) => TransitionResult<States[number], string>;
+```
+
+Type the `event` parameter if you use it, and leave the return type out or check the result against its target state with `satisfies`:
+
+```ts
+const onLoad = (event: CreatedOf<typeof load>) =>
+  ({ state: loaded, payload: event.payload }) satisfies TransitionResult<typeof loaded>;
+
+m.state(idle).on(load, { to: [loaded], handler: onLoad });
 ```
 
 ### AnyStateRef

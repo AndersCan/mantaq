@@ -385,7 +385,31 @@ interface AnyActor<C = Record<string, unknown>> {
 | `InitialState<S>`          | `initial` value for `S`: a ref, or `{ state, payload }`        |
 | `PayloadOf<S>`             | Payload type of state ref `S`                                  |
 | `EventTypeOf<E>`           | Type string of event ref `E`                                   |
-| `TransitionHandler<...>`   | Handler type for one `on(event, { handler })` entry            |
+| `TransitionHandler<...>`   | Stored handler in `BuiltMaps`. Not for a handler you write     |
 | `BuiltMaps<...>`           | Compiled transitions, targets and effects per actor            |
 | `TransitionInfo`           | `{ event; from; to; transitioned; effects }`. Per transition   |
 | `ErrorReason`              | Why it died: `transition`, `effect`, `budget`, ...             |
+
+A handler written apart from `on` needs a type for `event` if it uses it, and no return type. To check its result against the target state where you write it, use `satisfies`:
+
+{/* docs-check: separate */}
+
+```ts
+import { Actor, event, state, type CreatedOf, type TransitionResult } from "@mantaq/core";
+
+const load = event("load")<{ user: string }>();
+const idle = state("idle")();
+const loaded = state("loaded")<{ user: string }>();
+
+const onLoad = (event: CreatedOf<typeof load>) =>
+  ({ state: loaded, payload: event.payload }) satisfies TransitionResult<typeof loaded>;
+
+const actor = Actor({
+  inputs: [load],
+  states: [idle, loaded],
+  initial: idle,
+  setup: (m) => {
+    m.state(idle).on(load, { to: [loaded], handler: onLoad });
+  },
+});
+```
