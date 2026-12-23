@@ -156,7 +156,6 @@ describe("runEffects", () => {
       emit: () => {},
       clock: VirtualClock(),
       abort: new AbortController(),
-      lastGood: { state: state("done")().final(), context: {} },
       onError: () => {},
     });
     expect(result.pending).toEqual([]);
@@ -172,7 +171,6 @@ describe("runEffects", () => {
       emit: () => {},
       clock: VirtualClock(),
       abort: new AbortController(),
-      lastGood: { state: state("idle")(), context: {} },
       onError: () => {},
     });
     expect(result.pending).toEqual([]);
@@ -215,7 +213,6 @@ describe("runEffects", () => {
       emit: (e) => seen.push(`emit:${e.type}`),
       clock,
       abort: new AbortController(),
-      lastGood: { state: state("idle")(), context: {} },
       onError: () => {},
     });
     expect(seen).toEqual(["emit:OUT", "ran"]);
@@ -258,7 +255,6 @@ describe("runEffects", () => {
       emit: () => {},
       clock: VirtualClock(),
       abort: new AbortController(),
-      lastGood: { state: state("idle")(), context: {} },
       onError: () => {},
     });
     // The custom thenable is tracked as pending so settled() awaits it.
@@ -288,7 +284,6 @@ describe("runEffects", () => {
       emit: () => {},
       clock: VirtualClock(),
       abort: new AbortController(),
-      lastGood: { state: state("idle")(), context: {} },
       onError: (error) => seen.push(errorMessage(error)),
     });
     expect(result.pending.length).toBe(1);

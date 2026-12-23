@@ -132,3 +132,58 @@ describe("recover() resource cleanup", () => {
     expect(result).not.toBe("hang");
   });
 });
+
+describe("recover() inside an on('error') subscriber", () => {
+  const idle = state("idle")();
+  const fail = event("FAIL")();
+  const work = event("WORK")();
+  const next = event("NEXT")();
+
+  function build() {
+    const ran: string[] = [];
+    const actor = Actor({
+      inputs: [fail, work],
+      internal: [next],
+      states: [idle],
+      initial: idle,
+      setup: (m) => {
+        m.state(idle)
+          .on(fail, { handler: () => isErrorBomb("boom") })
+          .on(work, { handler: () => ({ emit: [next.create()] }) })
+          .on(next, { handler: () => void ran.push("next") });
+        m.any().on(fail, { handler: () => void ran.push("any") });
+      },
+    });
+    return { actor, ran };
+  }
+
+  test("a recovered actor reports no done and no error state", () => {
+    const { actor } = build();
+    const log: string[] = [];
+    actor.on("change", { fn: (snapshot) => void log.push(...snapshot.path) });
+    actor.on("done", { fn: () => void log.push("done") });
+    actor.on("error", { fn: () => actor.recover({ state: idle, context: {} }) });
+    actor.send(fail.create());
+    expect({ state: actor.state.name, log }).toEqual({ state: "idle", log: ["idle", "idle"] });
+  });
+
+  test("the failed event does not go on to the any handler of the recovered actor", () => {
+    const { actor, ran } = build();
+    actor.on("error", { fn: () => actor.recover({ state: idle, context: {} }) });
+    actor.send(fail.create());
+    expect(ran).toEqual([]);
+  });
+
+  test("an event emitted by a send after recovery is handled", async () => {
+    const { actor, ran } = build();
+    actor.on("error", {
+      fn: () => {
+        actor.recover({ state: idle, context: {} });
+        actor.send(work.create());
+      },
+    });
+    actor.inject(fail.create());
+    await actor.settled();
+    expect(ran).toEqual(["next"]);
+  });
+});

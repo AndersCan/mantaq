@@ -108,7 +108,6 @@ type TransitionStepFn<States extends readonly AnyStateRef[], ActorContext> = (
 ) => TransitionResult<States[number], string>;
 
 interface StepOutcome {
-  emitted: boolean;
   transitioned: boolean;
   target?: string;
   effects?: string[];
@@ -173,11 +172,11 @@ export function Actor<
   let contextValue = parseContextOption<ActorContext>(options.context);
   let last: [state: AnyStateRef, payload: unknown];
   let regionActors: Record<string, AnyActor> = {};
-  let queue = InternalQueue();
+  const queue = InternalQueue();
   const subs = Subscribers<ActorContext>();
   let effectAbort: AbortController | undefined;
   let draining = false;
-  /** True while a step runs: an effect's synchronous emit waits in the queue until the step's transition is reported. */
+  /** True while a step is live: events raised in it wait in the queue until its transition is reported. An error or `dispose` ends it. */
   let stepping = false;
   let pendingEffects: Array<Promise<void>> = [];
   let errorInfo: ErrorInfo | undefined;
@@ -298,7 +297,6 @@ export function Actor<
     effectAbort?.abort();
     effectAbort = undefined;
     queue.clear();
-    queue = InternalQueue();
     errorInfo = undefined;
     currentState = target.state;
     currentPayload = undefined;
@@ -322,29 +320,23 @@ export function Actor<
       const stateTransition = transitions[currentState.name]?.[event.type];
       const anyTransition = transitions["Any"]?.[event.type];
       stepping = true;
+      const handled = Boolean(stateTransition || anyTransition);
       const outcome = step(normalized, { stateTransition, anyTransition });
-      maybeEmitTransition(normalized, {
-        from,
-        handled: Boolean(stateTransition || anyTransition),
-        outcome,
-      });
-      if (outcome.emitted || queue.length > 0) {
-        drain();
-      } else if (!stateTransition && !anyTransition) {
-        if (internalIds.has(event.type)) {
-          enterError("unhandled", {
-            event,
-            error: new Error(
-              `[Actor] internal event "${event.type}" emitted but no handler in state "${currentState.name}"`,
-            ),
-          });
-        }
-        // An input with no handler here is ignored by design (broadcast fan-out, cross-state sends).
+      maybeEmitTransition(normalized, { from, handled, outcome });
+      // An input with no handler here is ignored by design (broadcast fan-out, cross-state sends).
+      if (!handled && internalIds.has(event.type)) {
+        enterError("unhandled", {
+          event,
+          error: new Error(
+            `[Actor] internal event "${event.type}" emitted but no handler in state "${currentState.name}"`,
+          ),
+        });
       }
     } finally {
       lastEntry = previous;
-      stepping = wasStepping;
+      stepping &&= wasStepping;
     }
+    if (queue.length > 0) drain();
   }
 
   function step(
@@ -357,27 +349,23 @@ export function Actor<
     const stateOutcome = handlers.stateTransition
       ? applyStateStep(normalized, { transition: handlers.stateTransition })
       : { applied: false, target: undefined, effects: undefined };
-    if (errorInfo === undefined) {
-      const anyOutcome = applyAnyStep(normalized, {
-        transition: handlers.anyTransition,
-        allowTransition: !stateOutcome.applied,
-      });
-      return {
-        emitted: anyOutcome.emitted,
-        transitioned: stateOutcome.applied || anyOutcome.transitioned,
-        target: stateOutcome.target ?? anyOutcome.target,
-        effects: stateOutcome.effects ?? anyOutcome.effects,
-      };
-    }
-    return { emitted: false, transitioned: false };
+    if (!stepping) return { transitioned: false };
+    const anyOutcome = applyAnyStep(normalized, {
+      transition: handlers.anyTransition,
+      allowTransition: !stateOutcome.applied,
+    });
+    return {
+      transitioned: stateOutcome.applied || anyOutcome.transitioned,
+      target: stateOutcome.target ?? anyOutcome.target,
+      effects: stateOutcome.effects ?? anyOutcome.effects,
+    };
   }
 
   function maybeEmitTransition(
     event: InternalEvent,
     info: { from: string; handled: boolean; outcome: StepOutcome },
   ): void {
-    if (errorInfo !== undefined) return;
-    if (!info.handled) return;
+    if (!stepping || !info.handled) return;
     subs.emitTransition({
       event,
       from: info.from,
@@ -402,6 +390,7 @@ export function Actor<
           actor: selfReference(),
           state: { name: currentState.name, payload: currentPayload },
         });
+        if (!stepping) return;
         if (next.emit) queue.push(...next.emit);
         if (next.state) {
           const entered = applyTransition(event, { step: next });
@@ -421,9 +410,8 @@ export function Actor<
       allowTransition: boolean;
     },
   ): StepOutcome {
-    if (handler.transition === undefined) return { emitted: false, transitioned: false };
+    if (handler.transition === undefined) return { transitioned: false };
     const transition = handler.transition;
-    let emitted = false;
     let transitioned = false;
     let target: string | undefined;
     let effects: string[] | undefined;
@@ -435,10 +423,8 @@ export function Actor<
           actor: selfReference(),
           state: { name: currentState.name, payload: currentPayload },
         });
-        if (next.emit) {
-          queue.push(...next.emit);
-          emitted = true;
-        }
+        if (!stepping) return;
+        if (next.emit) queue.push(...next.emit);
         if (next.state && handler.allowTransition) {
           const entered = applyTransition(event, { step: next });
           target = entered.target;
@@ -447,7 +433,7 @@ export function Actor<
         }
       },
     });
-    return { emitted, transitioned, target, effects };
+    return { transitioned, target, effects };
   }
 
   function snapshot(): Snapshot<ActorContext> {
@@ -464,7 +450,6 @@ export function Actor<
     event: InternalEvent,
     next: { step: TransitionResult<States[number], string> },
   ): { target?: string; effects?: string[] } {
-    if (errorInfo !== undefined || !next.step.state) return {};
     const resolved = parseTarget<States[number]>(next.step);
     if (!resolved) return {};
     if (!isStateRef(resolved.state)) {
@@ -477,9 +462,7 @@ export function Actor<
     currentPayload = resolved.payload;
     lastEntry = { state: currentState, context: contextValue };
     const ran = runEffectList(event, { payloadForState: resolved.payload });
-    if (resolved.state.isFinal && errorInfo === undefined) {
-      subs.emitDone();
-    }
+    if (resolved.state.isFinal && stepping) subs.emitDone();
     return { target, effects: ran };
   }
 
@@ -492,10 +475,6 @@ export function Actor<
     }
     const abort = createAbortController();
     effectAbort = abort;
-    const lastGood: LastKnownState = lastEntry ?? {
-      state: currentState,
-      context: contextValue,
-    };
     const result = runEffects<ActorContext>({
       effects: { [currentState.name]: list },
       state: currentState,
@@ -505,11 +484,10 @@ export function Actor<
       emit: (emitted: InternalEvent) => {
         if (errorInfo !== undefined || abort.signal.aborted) return;
         queue.push(emitted);
-        if (!stepping) drain();
+        drain();
       },
       clock,
       abort,
-      lastGood,
       onError: (failure: unknown) => enterError("effect", { event, error: failure }),
     });
     for (const promise of result.pending) {
@@ -525,7 +503,8 @@ export function Actor<
   }
 
   function drain(): void {
-    if (draining || disposed) return;
+    const isBusy = draining || stepping;
+    if (isBusy || disposed) return;
     draining = true;
     try {
       let count = 0;
@@ -539,11 +518,9 @@ export function Actor<
         if (internalIds.has(event.type) || inputIds.has(event.type)) {
           dispatch(event);
         } else {
-          if (!guardFailure("output", { event, operation: () => subs.emitOutput(event) })) {
-            return false;
-          }
+          guardFailure("output", { event, operation: () => subs.emitOutput(event) });
         }
-        return true;
+        return errorInfo === undefined;
       });
     } finally {
       draining = false;
@@ -559,38 +536,33 @@ export function Actor<
   function guardFailure(
     reason: ErrorReason,
     options: { event: InternalEvent; operation: () => void },
-  ): boolean {
+  ): void {
     const attempt = Either.from(() => (options.operation(), true));
-    if (attempt[0] === undefined) return true;
+    if (attempt[0] === undefined) return;
     enterError(reason, { event: options.event, error: attempt[0] });
-    return false;
   }
 
-  function enterError(
-    reason: ErrorReason,
-    failure: { event: InternalEvent; error: unknown; lastGood?: LastKnownState },
-  ): void {
+  function enterError(reason: ErrorReason, failure: Pick<ErrorInfo, "event" | "error">): void {
     if (errorInfo !== undefined) return;
-    const known = failure.lastGood ??
-      lastEntry ?? {
-        state: currentState,
-        context: contextValue,
-      };
-    errorInfo = {
+    const known = lastEntry ?? { state: currentState, context: contextValue };
+    const info: ErrorInfo = {
       error: failure.error,
       state: known.state,
       context: known.context,
       event: failure.event,
       reason,
     };
+    errorInfo = info;
+    stepping = false;
     effectAbort?.abort();
     currentState = errorState;
     currentPayload = undefined;
     last = [errorState, undefined];
     contextWritten = false;
-    subs.emitError(errorInfo);
-    subs.emitChange(snapshot());
-    subs.emitDone();
+    subs.emitError(info);
+    // A subscriber may recover the actor; then the rest of the error is no longer news.
+    if (errorInfo === info) subs.emitChange(snapshot());
+    if (errorInfo === info) subs.emitDone();
   }
 
   function inject(event: InternalEvent): void {
@@ -603,6 +575,7 @@ export function Actor<
   function dispose(): void {
     if (disposed) return;
     disposed = true;
+    stepping = false;
     effectAbort?.abort();
     effectAbort = undefined;
     for (const child of Object.values(regionActors)) child.dispose();
