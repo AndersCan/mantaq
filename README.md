@@ -19,6 +19,8 @@ A TypeScript state machine library built around actors, events, and hierarchical
 
 **Docs**: [anderscan.github.io/mantaq](https://anderscan.github.io/mantaq/)
 
+**Roadmap**: [docs/ROADMAP.md](docs/ROADMAP.md)
+
 [![The checkout machine in the mantaq viewer](docs/assets/checkout-diagram.png)](https://anderscan.github.io/mantaq/)
 
 A built-in fuzzer sends random event sequences to every machine and reports states nothing reaches, handlers that throw, and events an effect sends that no state handles.
