@@ -186,31 +186,31 @@ describe("RealClock", () => {
       return original(handle);
     };
     try {
-      const timerId = clock.setTimeout(50, { signal: controller.signal, cb: () => {} });
+      clock.setTimeout(50, { signal: controller.signal, cb: () => {} });
       controller.signal.dispatchEvent(new Event("abort"));
       controller.signal.dispatchEvent(new Event("abort"));
-      expect(calls.filter((c) => c === timerId)).toHaveLength(1);
+      expect(calls).toHaveLength(1);
     } finally {
       globalThis.clearTimeout = original;
     }
   });
 
-  test("the interval abort listener calls clearInterval only once", () => {
+  test("the interval abort listener calls clearTimeout only once", () => {
     const clock = RealClock();
     const controller = new AbortController();
     const calls: unknown[] = [];
-    const original = globalThis.clearInterval;
-    globalThis.clearInterval = (handle) => {
+    const original = globalThis.clearTimeout;
+    globalThis.clearTimeout = (handle) => {
       calls.push(handle);
       return original(handle);
     };
     try {
-      const timerId = clock.setInterval(1000, { signal: controller.signal, cb: () => {} });
+      clock.setInterval(1000, { signal: controller.signal, cb: () => {} });
       controller.signal.dispatchEvent(new Event("abort"));
       controller.signal.dispatchEvent(new Event("abort"));
-      expect(calls.filter((c) => c === timerId)).toHaveLength(1);
+      expect(calls).toHaveLength(1);
     } finally {
-      globalThis.clearInterval = original;
+      globalThis.clearTimeout = original;
     }
   });
 });

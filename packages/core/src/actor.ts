@@ -140,6 +140,12 @@ export interface Actor<
   dispose(): void;
 }
 
+/** A callback for a clock to keep: once released, it holds nothing of the actor. */
+function releasable(run: () => void): { call: () => void; release: () => void } {
+  let current: (() => void) | undefined = run;
+  return { call: () => current?.(), release: () => void (current = undefined) };
+}
+
 export function Actor<
   const States extends readonly AnyStateRef[],
   const Inputs extends readonly AnyEventRef[],
@@ -165,7 +171,8 @@ export function Actor<
   const inputIds = new Set(options.inputs.map((entry) => entry.type));
   const internalBudget = options.internalBudget ?? 10_000;
   const clock = options.clock;
-  clock?.setDrain?.(drain);
+  const clockDrain = releasable(drain);
+  clock?.setDrain?.(clockDrain.call);
 
   let currentState: States[number] | ErrorState;
   let currentPayload: unknown;
@@ -584,6 +591,7 @@ export function Actor<
     queue.clear();
     subs.clear();
     pendingEffects = [];
+    clockDrain.release();
   }
 
   function settled(): Promise<void> {

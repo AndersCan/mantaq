@@ -183,7 +183,7 @@ export function VirtualClock(): VirtualClock {
         fireIntervalsAt(deadline);
       }
 
-      now = target;
+      if (target > now) now = target;
       for (const drain of drains) drain();
     },
 
