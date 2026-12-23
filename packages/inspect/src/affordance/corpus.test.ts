@@ -41,7 +41,7 @@ for (const sweepCase of [...exampleCases(), ...fixtureCases()]) {
     async () => {
       const report = await sweep(sweepCase);
       const floor = FLOORS[sweepCase.name];
-      const covered = {
+      const covered = floor && {
         stands: Math.min(report.stands, floor.stands),
         clicks: Math.min(report.clicks, floor.clicks),
       };

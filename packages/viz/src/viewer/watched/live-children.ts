@@ -18,7 +18,7 @@ export interface LiveChildrenOptions {
 
 /**
  * Derives the children after a message from the ones before it, matching a child by its `map` and `key`. The first
- * of a repeated pair in `now` wins; a child that went is kept in `removed` (only the newest WATCH_KEPT_REMOVED).
+ * of a repeated pair in `sentChildren` wins; a child that went is kept in `removed` (only the newest WATCH_KEPT_REMOVED).
  * Returns new arrays and leaves `before` unchanged.
  */
 export function liveChildren(before: LiveChildren, options: LiveChildrenOptions): LiveChildren {

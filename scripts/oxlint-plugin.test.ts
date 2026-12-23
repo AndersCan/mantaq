@@ -255,7 +255,7 @@ void test("flags dynamic import of fs, child_process and os written as plain tem
 void test("does not flag a plain template import of a pure module or a template with expressions", () => {
   const nodes = [
     dynamicTemplateImport("node:path"),
-    dynamicTemplateImport("node:", { expressions: [{ type: "Identifier", name: "x" }] }),
+    dynamicTemplateImport("node:fs", { expressions: [{ type: "Identifier", name: "x" }] }),
   ];
   assert.deepEqual(run({ filename: "packages/x/src/x.test.ts", nodes }), []);
 });
