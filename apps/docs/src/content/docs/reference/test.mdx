@@ -93,7 +93,7 @@ function assertMatchesModel<M extends AnyActor<unknown>, App>(
 ): Promise<void>;
 ```
 
-Runs 100 random walks of up to 30 events. Each walk starts a fresh app, sends the model's events to it, and compares the app's state with the model's after every event. It fails when the app's state differs from the model's after any event, and when no walk takes a model edge. The seed is fixed, so a run repeats.
+Runs 100 random walks of up to 30 events. Each walk starts a fresh app, sends the model's events to it, and compares the app's state with the model's after every event. It fails when the app's state differs from the model's after any event, and when no walk takes an edge of the model. It does not look at the edges of the model's regions, since `state` reads only the model's own state, nor at edges of internal events. The seed is fixed, so a run repeats.
 
 | Field      | What                                         |
 | ---------- | -------------------------------------------- |

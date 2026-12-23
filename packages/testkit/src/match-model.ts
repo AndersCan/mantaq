@@ -1,6 +1,6 @@
 import type { AnyActor, InternalEvent } from "@mantaq/core";
 import type { ActorGraph } from "@mantaq/traversal";
-import { buildGraph, INITIAL_NODE_ID, isAnyNode, parseInternalEventIds } from "@mantaq/traversal";
+import { ANY_NODE_NAME, buildGraph, isAnyNode, parseInternalEventIds } from "@mantaq/traversal";
 import * as fc from "fast-check";
 
 type ModelInput<M> = Extract<
@@ -256,12 +256,15 @@ async function runWalk(setup: Setup, walk: readonly Choice[]): Promise<Run> {
   return run;
 }
 
+/** Region edges are left out: `state(app)` reads only the model's own state. */
 function findUncovered(graph: ActorGraph, taken: ReadonlySet<string>): string[] {
+  // Only a node outside every region has its bare name as id; a state name can hold dots too.
+  const rootNodes = graph.nodes.filter(
+    (node) => node.id === ANY_NODE_NAME || node.id === node.label,
+  );
+  const rootIds = new Set(rootNodes.map((node) => node.id));
   return graph.edges
-    .filter(
-      (edge) =>
-        edge.isInternal !== true && edge.source !== INITIAL_NODE_ID && !edge.source.includes("."),
-    )
+    .filter((edge) => edge.isInternal !== true && rootIds.has(edge.source))
     .filter((edge) => {
       const suffix = `>${edge.label}>${edge.target}`;
       return isAnyNode(edge.source)
