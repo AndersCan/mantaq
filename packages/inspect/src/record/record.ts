@@ -77,7 +77,7 @@ function textOf(runs: Map<string, Recorded[]>): string {
 
 const SCRIPT = /\.[cm]?[jt]sx?$/;
 const COMPILED = /\.[cm]?jsx?$/;
-const IMPORTS_RECORD = /^\s*import\b[^;]*\brecordRuns\b/m;
+const IMPORTS_RECORD = /^\s*import\s*\{[^}]*\brecordRuns\b[^}]*\}\s*from/m;
 
 function sidecarOf(testPath: string): string {
   return join(dirname(testPath), "__runs__", `${basename(testPath).replace(SCRIPT, "")}.json`);

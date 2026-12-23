@@ -545,7 +545,7 @@ ${body}`,
     );
     writeFileSync(
       join(dir, "cart.test.tsx"),
-      `import { test } from "vitest";\n// recordRuns is used in cart.test.ts only\ntest("view", () => {});\n`,
+      `import { test } from "vitest"\n// recordRuns is used in cart.test.ts only\ntest("view", () => {});\n`,
     );
     expect(run(dir, {})).toMatchObject({ ok: true });
     const recorded = JSON.parse(readFileSync(join(dir, "__runs__", "cart.test.json"), "utf8")) as {
