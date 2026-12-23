@@ -16,9 +16,11 @@ export interface Transform {
 /** Apply non-overlapping edits back to front so earlier offsets stay valid. */
 export function applyEdits(text: string, edits: readonly Edit[]): string {
   const ordered = [...edits].sort((left, right) => right.start - left.start);
+  const usesCrlf = /^[^\n]*\r\n/.test(text);
   let result = text;
   for (const edit of ordered) {
-    result = result.slice(0, edit.start) + edit.text + result.slice(edit.end);
+    const inserted = usesCrlf ? edit.text.replace(/\r?\n/g, "\r\n") : edit.text;
+    result = result.slice(0, edit.start) + inserted + result.slice(edit.end);
   }
   return result;
 }

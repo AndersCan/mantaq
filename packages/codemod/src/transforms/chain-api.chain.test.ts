@@ -104,3 +104,13 @@ describe("chain-api on a lone expression-position link that nests a builder call
     );
   });
 });
+
+test("a file with CRLF line endings keeps them in every rewritten line", () => {
+  const source = machine(
+    `    m.on(idle, { event: go, to: [busy], handler: () => ({ state: busy }) });
+    m.on(idle, { event: back, handler: () => ({}) });`,
+  );
+  const migrated = run(source.replaceAll("\n", "\r\n"), [chainApi]);
+  expect(migrated).toContain("m.state(idle)\r\n");
+  expect(migrated).toBe(run(source, [chainApi]).replaceAll("\n", "\r\n"));
+});
