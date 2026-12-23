@@ -8,7 +8,9 @@ node packages/codemod/src/cli.ts packages/*/tsconfig.json [--dry-run]
 vp fmt && vp check
 ```
 
-Node 22.18 or later runs `cli.ts` as is.
+Node 22.18 or later runs `cli.ts` as is. A config with an error `tsc` would
+report, a config with no source files, or an unknown flag prints the reason to stderr and exits 1
+before any file is written.
 
 `vp check` is the oracle. Anything the codemod cannot resolve is left as a
 compile error on purpose, never guessed.
