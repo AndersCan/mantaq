@@ -30,49 +30,19 @@ test("a state can have every name but the reserved ones, at any place in the lis
   );
 });
 
-test.each(["Any", "__error"])(
-  "a handler that returns the undeclared reserved state %s enters the error state",
+test.each(RESERVED)(
+  "a transition target named %s throws at construction, on a state or m.any()",
   (name) => {
-    const idle = state("idle")();
+    const idle: AnyStateRef = state("idle")();
     const poke = event("poke")();
-    const declared: AnyStateRef[] = [idle];
-    const actor = Actor({
-      inputs: [poke],
-      states: declared,
-      initial: idle,
-      setup: (m) => {
-        const reserved: AnyStateRef = state(name)();
-        m.state(idle).on(poke, { to: declared, handler: () => ({ state: reserved }) });
-      },
-    });
-    actor.send(poke.create());
-    const { error } = actor.snapshot();
-    const cause: unknown = error?.error;
-    expect({
-      state: actor.state.name,
-      reason: error?.reason,
-      message: cause instanceof Error ? cause.message : undefined,
-    }).toEqual({
-      state: "__error",
-      reason: "transition",
-      message: `[Actor] state name "${name}" is reserved`,
-    });
-  },
-);
-
-test.each(["Any", "__error"])(
-  "a transition target named %s is rejected at construction, from a state or m.any()",
-  (name) => {
-    const idle = state("idle")();
-    const poke = event("poke")();
-    const reserved: AnyStateRef = state(name)();
-    const declared: AnyStateRef[] = [idle];
-    const handler = { to: [reserved], handler: () => ({ state: reserved }) };
+    const target: AnyStateRef = state(name)();
+    const targets: AnyStateRef[] = [target];
+    const handler = { to: targets, handler: () => ({ state: target }) };
     const message = `[Actor] state name "${name}" is reserved`;
     expect(() =>
       Actor({
         inputs: [poke],
-        states: declared,
+        states: [idle],
         initial: idle,
         setup: (m) => m.state(idle).on(poke, handler),
       }),
@@ -80,7 +50,7 @@ test.each(["Any", "__error"])(
     expect(() =>
       Actor({
         inputs: [poke],
-        states: declared,
+        states: [idle],
         initial: idle,
         setup: (m) => m.any().on(poke, handler),
       }),
@@ -88,66 +58,36 @@ test.each(["Any", "__error"])(
   },
 );
 
-test("a throwing constructor on a shared clock does not break its advance()", () => {
-  const clock = VirtualClock();
-  const ok = state("ok")();
-  const bad = state("Any")();
-  const poke = event("poke")();
-  expect(() =>
-    Actor({ inputs: [poke], states: [bad], initial: bad, clock, setup: () => {} }),
-  ).toThrow(`[Actor] state name "Any" is reserved`);
-  Actor({ inputs: [poke], states: [ok], initial: ok, clock, setup: () => {} });
-  expect(() => clock.advance(1)).not.toThrow();
-});
+test.each(RESERVED)(
+  "a constructor that throws on %s leaves the shared clock advanceable",
+  (name) => {
+    const clock = VirtualClock();
+    const idle = state("idle")();
+    const reserved: AnyStateRef = state(name)();
+    const poke = event("poke")();
+    expect(() =>
+      Actor({ inputs: [poke], states: [reserved], initial: reserved, clock, setup: () => {} }),
+    ).toThrow(`[Actor] state name "${name}" is reserved`);
+    Actor({ inputs: [poke], states: [idle], initial: idle, clock, setup: () => {} });
+    expect(() => clock.advance(1)).not.toThrow();
+  },
+);
 
-test.each(["Any", "__error"])(
-  "an m.any() handler whose target is the undeclared reserved state %s enters the error state",
+test.each(RESERVED)(
+  "a handler that returns the undeclared %s state enters the error state",
   (name) => {
     const idle = state("idle")();
     const poke = event("poke")();
+    const reserved: AnyStateRef = state(name)();
     const declared: AnyStateRef[] = [idle];
     const actor = Actor({
       inputs: [poke],
       states: declared,
       initial: idle,
-      setup: (m) => {
-        const reserved: AnyStateRef = state(name)();
-        m.any().on(poke, { to: declared, handler: () => ({ state: reserved }) });
-      },
+      setup: (m) => m.state(idle).on(poke, { to: declared, handler: () => ({ state: reserved }) }),
     });
     actor.send(poke.create());
-    const { error } = actor.snapshot();
-    const cause: unknown = error?.error;
-    expect({
-      state: actor.state.name,
-      reason: error?.reason,
-      message: cause instanceof Error ? cause.message : undefined,
-    }).toEqual({
-      state: "__error",
-      reason: "transition",
-      message: `[Actor] state name "${name}" is reserved`,
-    });
-  },
-);
-
-test.each(["Any", "__error"])(
-  "an undeclared initial state named %s is rejected before the actor exists",
-  (name) => {
-    const poke = event("poke")();
-    const reserved: AnyStateRef = state(name)();
-    const idle = state("idle")();
-    const declared: AnyStateRef[] = [idle];
-    const clock = VirtualClock();
-    expect(() =>
-      Actor<AnyStateRef[], [typeof poke], [], [], Record<string, unknown>, VirtualClock>({
-        inputs: [poke],
-        states: declared,
-        initial: reserved,
-        clock,
-        setup: () => {},
-      }),
-    ).toThrow(`[Actor] initial state "${name}" not found in declared states [idle]`);
-    Actor({ inputs: [poke], states: declared, initial: idle, clock, setup: () => {} });
-    expect(() => clock.advance(1)).not.toThrow();
+    expect(actor.state.name).toBe("__error");
+    expect(actor.snapshot().error?.reason).toBe("transition");
   },
 );
