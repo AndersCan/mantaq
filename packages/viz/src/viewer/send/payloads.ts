@@ -44,7 +44,10 @@ export function decodePayloads(encoded: ReadonlyArray<string>): Payloads {
     const { head, json } = splitEntry(entry, { idAt: 0 });
     const event = decodeEventId(head);
     const fields = json === undefined ? undefined : parsedFields(json);
-    if (event !== null && fields !== undefined) payloads[event] = fields;
+    // A `=`-headed id is only valid encoded; an old link's `=a=` entry is skipped, as the old reader did.
+    const legacy = head.startsWith("=") && event !== null && head !== encodeEventId(event);
+    const readable = event !== null && fields !== undefined;
+    if (readable && !legacy) payloads[event] = fields;
   }
   return payloads;
 }

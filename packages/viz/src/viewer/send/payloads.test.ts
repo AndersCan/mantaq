@@ -60,3 +60,8 @@ test("an entry of an older link whose id holds > or % is read as written", () =>
     "a%3Db": { n: 2 },
   });
 });
+
+test("an old `=id=` entry does not replace a field read from the id's own entry", () => {
+  expect(decodePayloads(['a={"f":"2"}', '=a={"f":"1"}'])).toEqual({ a: { f: "2" } });
+  expect(decodePayloads(['=a={"f":"1"}'])).toEqual({});
+});

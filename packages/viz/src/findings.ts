@@ -443,7 +443,10 @@ export function machineFindings(machine: VizMachine): VizFinding[] {
         !machine.edges.some((edge) => edge.from === state.id || coveredByAny(edge.from, state.id)),
     )
     .map((state) => {
-      const incoming = incomingInto(machine, state.id).map(arrowText);
+      const fromKnown = incomingInto(machine, state.id).filter(
+        (edge) => isAnyState(edge.from) || reached.has(edge.from),
+      );
+      const incoming = fromKnown.map(arrowText);
       const how = state.initial
         ? `The machine starts in ${state.id}`
         : incoming.length === 0

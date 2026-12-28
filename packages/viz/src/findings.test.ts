@@ -484,6 +484,46 @@ describe("unreachable proof", () => {
     expect(dead?.state).toBe("b");
     expect(dead?.proof).toContain("An arrow with an unknown target may lead into b,");
   });
+
+  test("a dead end reached only from an unreached state is not said to be reached by it", () => {
+    const machine = build({
+      initial: "a",
+      states: [vizState("a", { initial: true }), vizState("b"), vizState("c")],
+      edges: [{ ...vizEdge("a", null, "x") }, vizEdge("c", "b", "y")],
+    });
+    const dead = machineFindings(machine).find((f) => f.kind === "deadEnd");
+    expect({ state: dead?.state, proof: dead?.proof }).toEqual({
+      state: "b",
+      proof:
+        "An arrow with an unknown target may lead into b, but nothing can happen there: no event is handled, no effect runs, and it is not final.",
+    });
+  });
+
+  test("a dead end names a scoped any-state arrow into it", () => {
+    const machine = build({
+      initial: "a",
+      states: [vizState("a", { initial: true }), vizState("b")],
+      edges: [vizEdge("a", "b", "x"), vizEdge("r.*", "b", "y")],
+    });
+    const dead = machineFindings(machine).find((f) => f.kind === "deadEnd");
+    expect({ state: dead?.state, proof: dead?.proof }).toEqual({
+      state: "b",
+      proof:
+        "The machine gets to b by x in a and y from any state, but nothing can happen there: no event is handled, no effect runs, and it is not final.",
+    });
+  });
+
+  test("a dead end names only the arrows from reached states", () => {
+    const machine = build({
+      initial: "a",
+      states: [vizState("a", { initial: true }), vizState("b"), vizState("c")],
+      edges: [vizEdge("a", "b", "x"), vizEdge("c", "b", "y")],
+    });
+    const dead = machineFindings(machine).find((f) => f.kind === "deadEnd");
+    expect(dead?.proof).toBe(
+      "The machine gets to b by x in a, but nothing can happen there: no event is handled, no effect runs, and it is not final.",
+    );
+  });
 });
 
 describe("unhandledEvent", () => {
