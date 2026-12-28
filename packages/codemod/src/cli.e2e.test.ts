@@ -130,7 +130,7 @@ describe("mantaq-codemod CLI", () => {
     expect(runCli(["tsconfig.json"], { cwd: root })).toEqual({
       code: 1,
       stdout: "",
-      stderr: "tsconfig.json: no source files (node_modules is skipped)\n",
+      stderr: "tsconfig.json: no source files\n",
     });
   });
 

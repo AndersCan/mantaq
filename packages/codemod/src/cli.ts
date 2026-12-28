@@ -17,6 +17,8 @@ const USAGE = "Usage: mantaq-codemod <tsconfig.json>... [--dry-run]";
 interface Project {
   config: string;
   parsed: ts.ParsedCommandLine;
+  /** Whether `node_modules` files were dropped from the config's matches. */
+  skippedNodeModules: boolean;
 }
 
 function readProject(config: string): Project {
@@ -26,12 +28,16 @@ function readProject(config: string): Project {
   const fileNames = parsed.fileNames.filter((file) => !file.includes("/node_modules/"));
   const sources = { ...parsed, fileNames };
   // Without a readable config, the errors of parsing it say nothing more.
-  return { config, parsed: read.error ? { ...sources, errors: [read.error] } : sources };
+  return {
+    config,
+    parsed: read.error ? { ...sources, errors: [read.error] } : sources,
+    skippedNodeModules: fileNames.length < parsed.fileNames.length,
+  };
 }
 
 /** What stops this project from being migrated, or undefined. */
 function problemOf(project: Project): string | undefined {
-  const { config, parsed } = project;
+  const { config, parsed, skippedNodeModules } = project;
   if (parsed.errors.length > 0) {
     const text = ts
       .formatDiagnostics(parsed.errors, {
@@ -42,7 +48,10 @@ function problemOf(project: Project): string | undefined {
       .trimEnd();
     return `${config}: ${text}`;
   }
-  if (parsed.fileNames.length === 0) return `${config}: no source files (node_modules is skipped)`;
+  if (parsed.fileNames.length === 0) {
+    const skipped = skippedNodeModules ? " (node_modules is skipped)" : "";
+    return `${config}: no source files${skipped}`;
+  }
   return undefined;
 }
 
