@@ -499,6 +499,20 @@ describe("unreachable proof", () => {
     });
   });
 
+  test("a dead end names a scoped any-state arrow into it", () => {
+    const machine = build({
+      initial: "a",
+      states: [vizState("a", { initial: true }), vizState("b")],
+      edges: [vizEdge("a", "b", "x"), vizEdge("r.*", "b", "y")],
+    });
+    const dead = machineFindings(machine).find((f) => f.kind === "deadEnd");
+    expect({ state: dead?.state, proof: dead?.proof }).toEqual({
+      state: "b",
+      proof:
+        "The machine gets to b by x in a and y from any state, but nothing can happen there: no event is handled, no effect runs, and it is not final.",
+    });
+  });
+
   test("a dead end names only the arrows from reached states", () => {
     const machine = build({
       initial: "a",
