@@ -40,8 +40,8 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
-  await browser.close();
-  await server.close();
+  await browser?.close();
+  await server?.close();
   rmSync(cacheDir, { recursive: true, force: true });
 });
 
