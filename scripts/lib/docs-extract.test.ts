@@ -124,3 +124,31 @@ void test("an unclosed block of another language does not hide a later ts block"
     [{ line: 4, code: "const a = 1;" }],
   );
 });
+
+void test("a ts fence inside a md block, even one nested in a bare fence, is not extracted", () => {
+  assert.deepEqual(extractTsBlocks('```md\n```ts\nconst x: number = "no";\n```\n```\n'), []);
+});
+
+void test("a ts fence inside a blockquote is extracted without its quote marks", () => {
+  const [block] = extractTsBlocks("> ```ts\n>   const a: number = 1;\n>\n> const b = a;\n> ```\n");
+  assert.deepEqual([block?.line, block?.code], [1, "  const a: number = 1;\n\nconst b = a;"]);
+});
+
+void test("a quoted block ends at a line without its quote marks", () => {
+  const source = "> ```ts\n> const a = 1;\nafter\n```ts\nconst b = 2;\n```\n";
+  assert.deepEqual(
+    extractTsBlocks(source).map(({ line, code }) => ({ line, code })),
+    [
+      { line: 1, code: "const a = 1;" },
+      { line: 4, code: "const b = 2;" },
+    ],
+  );
+});
+
+void test("a ts block after a nested md block is found", () => {
+  const source = ["````md", "```ts", "shown", "```", "````", "```ts", "real", "```"].join("\n");
+  assert.deepEqual(
+    extractTsBlocks(source).map(({ line, code }) => ({ line, code })),
+    [{ line: 6, code: "real" }],
+  );
+});
