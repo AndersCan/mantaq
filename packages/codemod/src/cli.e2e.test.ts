@@ -134,6 +134,20 @@ describe("mantaq-codemod CLI", () => {
     });
   });
 
+  test("a config that finds only node_modules files fails and writes nothing", () => {
+    const root = project(
+      { files: ["packages/dep/node_modules/lib/index.ts"] },
+      { "packages/dep/node_modules/lib/index.ts": TEXT },
+    );
+    const ran = runCli(["tsconfig.json"], { cwd: root });
+    expect(ran).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: "tsconfig.json: no source files (node_modules is skipped)\n",
+    });
+    expect(read({ root, name: "packages/dep/node_modules/lib/index.ts" })).toBe(TEXT);
+  });
+
   test("a mistyped --dry-run fails and writes nothing", () => {
     const root = project(CONFIG, { [SOURCE]: TEXT });
     expect(runCli(["tsconfig.json", "--dryrun"], { cwd: root })).toEqual({
