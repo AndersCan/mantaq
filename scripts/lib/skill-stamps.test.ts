@@ -45,3 +45,25 @@ void test("a line without a version is not a stamp", () => {
     assert.deepEqual(checkStamps(line, { versions }), { isStamped: false, problems: [] });
   }
 });
+
+void test("a stamp wrapped onto the line after 'Written against' is checked", () => {
+  assert.deepEqual(checkStamps("**Written against:**\n`@mantaq/core` 0.5\n", { versions }), {
+    isStamped: true,
+    problems: [{ line: 2, message: "@mantaq/core stamped 0.5, workspace has 0.12.3" }],
+  });
+});
+
+void test("a stamp with a colon before its version is checked", () => {
+  assert.deepEqual(checkStamps("Written against: `@mantaq/core`: 0.11\n", { versions }).problems, [
+    { line: 1, message: "@mantaq/core stamped 0.11, workspace has 0.12.3" },
+  ]);
+});
+
+void test("a stamp region ends at a blank line, a heading or a list item", () => {
+  for (const after of ["", "# Next", "- `@mantaq/core` 0.1"]) {
+    const source = ["**Written against:** `@mantaq/core` 0.12", after, "`@mantaq/core` 0.1"].join(
+      "\n",
+    );
+    assert.deepEqual(checkStamps(source, { versions }).problems, []);
+  }
+});

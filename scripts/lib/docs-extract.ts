@@ -81,8 +81,14 @@ function splitImportNames(list: string): string[] {
 const SNIPPET_MARKER =
   /^(?:<!--\s*docs-check:\s*(\w+)\s*-->|\{\/\*\s*docs-check:\s*(\w+)\s*\*\/\})$/;
 
-/** A fence line: its indent, its run of backticks or tildes, and the language (any attributes after it are ignored). */
-const FENCE = /^(\s*)(`{3,}(?!.*`)|~{3,})\s*([\w-]*)/;
+/**
+ * A fence line: its indent and `>` quote marks, its run of backticks or tildes, and the language
+ * (any attributes after it are ignored).
+ */
+const FENCE = /^((?:\s*>)*\s*)(`{3,}(?!.*`)|~{3,})\s*([\w-]*)/;
+
+/** A line inside a block that is only a fence: its run of backticks or tildes, and what follows. */
+const FENCE_LINE = /^\s*(`{3,}|~{3,})(.*)$/;
 
 interface TsBlock {
   line: number;
@@ -91,10 +97,62 @@ interface TsBlock {
   separate: boolean;
 }
 
-/** Whether a line opens a block with a language, in a fence that could also have closed `fence`. */
-function opensFence(line: string, fence: string): boolean {
-  const [, , inner, language] = line.match(FENCE) ?? [];
-  return inner !== undefined && inner.startsWith(fence) && language !== "";
+interface UnquoteOptions {
+  /** how many quote marks the block's opening line has */
+  count: number;
+}
+
+/** The line without `options.count` quote marks (`>`, each with one optional space); undefined once it leaves the quote. */
+function unquote(line: string, options: UnquoteOptions): string | undefined {
+  let rest = line;
+  for (let mark = 0; mark < options.count; mark++) {
+    const found = rest.match(/^\s*>\s?/);
+    if (!found) return undefined;
+    rest = rest.slice(found[0].length);
+  }
+  return rest;
+}
+
+interface FenceStepOptions {
+  /** the opening fence's run of backticks or tildes */
+  fence: string;
+}
+
+/** +1 for a fence of the opening character and length or more that opens a language, -1 for a bare one that closes, else 0. */
+function fenceStep(line: string, options: FenceStepOptions): number {
+  const [, run = "", rest = ""] = line.match(FENCE_LINE) ?? [];
+  if (run[0] !== options.fence[0] || run.length < options.fence.length) return 0;
+  return rest.trim() === "" ? -1 : 1;
+}
+
+interface ClosingLineOptions {
+  index: number;
+  fence: string;
+  quotes: number;
+  indent: number;
+}
+
+interface ClosingLine {
+  close: number;
+  closed: boolean;
+  body: string[];
+}
+
+/**
+ * Scans a block from its opening line. A nested fence of a language adds 1 to the depth, a bare one
+ * takes 1; the block closes at depth 0. A quoted block also ends at a line without its quote marks.
+ */
+function closingLine(lines: string[], options: ClosingLineOptions): ClosingLine {
+  const body: string[] = [];
+  let depth = 1;
+  for (let close = options.index + 1; close < lines.length; close++) {
+    const rest = unquote(lines[close], { count: options.quotes });
+    if (rest === undefined) return { close, closed: false, body };
+    depth += fenceStep(rest, { fence: options.fence });
+    if (depth === 0) return { close, closed: true, body };
+    body.push(rest.slice(Math.min(options.indent, rest.search(/\S|$/))));
+  }
+  return { close: lines.length, closed: false, body };
 }
 
 /** The marker on the last non-blank line before a block. */
@@ -105,11 +163,9 @@ function markerOf(before: string[]): string | undefined {
 }
 
 /**
- * `ts` and `typescript` fenced blocks in a markdown file, with their 1-based start line.
- * A block ends at a fence of the same character that is at least as long, so a block of
- * another language can show a `ts` fence without it being extracted.
- * The previous non-blank line may hold a marker: `skip` flags the block `skip`;
- * `separate` flags it `separate` (it starts a new chain, see snippetChains).
+ * `ts` and `typescript` fenced blocks with their 1-based start line. Other blocks are skipped to
+ * their closing fence, nested fences included, so a `ts` fence shown inside one is not extracted.
+ * A `skip` or `separate` marker on the previous non-blank line flags the block (see snippetChains).
  */
 export function extractTsBlocks(source: string): TsBlock[] {
   const lines = source.split("\n");
@@ -117,23 +173,21 @@ export function extractTsBlocks(source: string): TsBlock[] {
   for (let index = 0; index < lines.length; index++) {
     const [, space, fence, language] = lines[index].match(FENCE) ?? [];
     if (fence === undefined) continue;
-    const indent = space.length;
-    const closing = new RegExp(`^\\s*${fence[0]}{${fence.length},}\\s*$`);
-    const body: string[] = [];
-    let close = index + 1;
-    while (close < lines.length && !closing.test(lines[close])) {
-      body.push(lines[close].slice(Math.min(indent, lines[close].search(/\S|$/))));
-      close++;
-    }
     const start = index;
     const isTs = language === "ts" || language === "typescript";
-    // A block of another language that was never closed must not hide the ts blocks after it.
-    if (isTs || !body.some((line) => opensFence(line, fence))) index = close;
+    const found = closingLine(lines, {
+      index,
+      fence,
+      quotes: (space.match(/>/g) ?? []).length,
+      indent: space.replace(/>\s?/g, "").length,
+    });
+    if (!isTs && !found.closed) continue;
+    index = found.closed ? found.close : found.close - 1;
     if (!isTs) continue;
     const marker = markerOf(lines.slice(0, start));
     blocks.push({
       line: start + 1,
-      code: body.join("\n"),
+      code: found.body.join("\n"),
       skip: marker === "skip",
       separate: marker === "separate",
     });
