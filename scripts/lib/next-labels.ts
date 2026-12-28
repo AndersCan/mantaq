@@ -29,6 +29,7 @@ export interface Tab {
   goto(url: string, options?: { waitUntil?: "load" | "networkidle" }): Promise<unknown>;
   locator(selector: string): Locator;
   getByRole(role: string, options: { name: string; exact?: boolean }): Locator;
+  mouse: { click(x: number, y: number): Promise<void> };
   evaluate<Result>(pageFunction: () => Result): Promise<Result>;
   evaluate<Result, Arg>(pageFunction: (arg: Arg) => Result, arg: Arg): Promise<Result>;
   close(): Promise<void>;
