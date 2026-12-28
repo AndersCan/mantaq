@@ -23,8 +23,10 @@ function readProject(config: string): Project {
   const path = resolve(config);
   const read = ts.readConfigFile(path, (file) => ts.sys.readFile(file));
   const parsed = ts.parseJsonConfigFileContent(read.config ?? {}, ts.sys, dirname(path));
+  const fileNames = parsed.fileNames.filter((file) => !file.includes("/node_modules/"));
+  const sources = { ...parsed, fileNames };
   // Without a readable config, the errors of parsing it say nothing more.
-  return { config, parsed: read.error ? { ...parsed, errors: [read.error] } : parsed };
+  return { config, parsed: read.error ? { ...sources, errors: [read.error] } : sources };
 }
 
 /** What stops this project from being migrated, or undefined. */
@@ -40,7 +42,7 @@ function problemOf(project: Project): string | undefined {
       .trimEnd();
     return `${config}: ${text}`;
   }
-  if (parsed.fileNames.length === 0) return `${config}: no source files`;
+  if (parsed.fileNames.length === 0) return `${config}: no source files (node_modules is skipped)`;
   return undefined;
 }
 
@@ -60,9 +62,7 @@ function migrateProjects(projects: Project[], options: MigrateOptions): void {
   const seen = new Set<string>();
   let changed = 0;
   for (const { parsed } of projects) {
-    const paths = parsed.fileNames.filter(
-      (path) => !path.includes("/node_modules/") && !seen.has(path),
-    );
+    const paths = parsed.fileNames.filter((path) => !seen.has(path));
     for (const path of paths) seen.add(path);
     const files = new Map(paths.map((path) => [path, readFileSync(path, "utf8")]));
     for (const [path, text] of migrate({ files, options: parsed.options })) {
