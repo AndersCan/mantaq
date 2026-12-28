@@ -63,9 +63,9 @@ function isReservedName(name: string): boolean {
   return name === "Any" || name === "__error";
 }
 
-function hasNoReservedName(states: readonly AnyStateRef[]): true {
-  const taken = states.find(({ name }) => isReservedName(name));
-  if (taken) throw new Error(`[Actor] state name "${taken.name}" is reserved`);
+function hasNoReservedName(names: readonly string[]): true {
+  const taken = names.find(isReservedName);
+  if (taken !== undefined) throw new Error(`[Actor] state name "${taken}" is reserved`);
   return true;
 }
 
@@ -209,7 +209,10 @@ export function Actor<
     },
   });
 
-  hasNoReservedName(options.states);
+  const targetNames = Object.values(built.targets).flatMap((events) =>
+    Object.values(events).flat(),
+  );
+  hasNoReservedName([...options.states.map(({ name }) => name), ...targetNames]);
   const initState = resolveInitial(options.initial);
   isInitialDeclared(new Set(options.states.map((entry) => entry.name)), { candidate: initState });
   currentState = initState;

@@ -276,24 +276,7 @@ describe("VirtualClock directed mutation tests", () => {
 });
 
 describe("VirtualClock nested advance from an interval callback", () => {
-  test("advance() inside an interval callback does not re-fire that interval at the same deadline", () => {
-    const clock = VirtualClock();
-    const fires: number[] = [];
-    let calls = 0;
-    clock.setInterval(10, {
-      cb: () => {
-        fires.push(clock.now());
-        if (++calls <= 1) clock.advance(5);
-      },
-    });
-    clock.advance(20);
-    expect(fires).toEqual([10, 20]);
-    expect(clock.now()).toBe(20);
-  });
-});
-
-describe("VirtualClock nested advance with two intervals", () => {
-  test("a nested advance from one interval callback fires each interval once per deadline and leaves now() at the nested target", () => {
+  test("a nested advance fires each interval once per deadline and leaves now() at the nested target", () => {
     const clock = VirtualClock();
     const fires: Array<[string, number]> = [];
     let nested = false;

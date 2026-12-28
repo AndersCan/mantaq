@@ -57,8 +57,9 @@ const CLOCK_FILE = join(CORE_SRC, "real-clock.ts");
 // reported, as the docs say, so a dispatch marks the step it runs (+5 lines, ceiling 1965).
 // Raised again 2026-12-28: reserved state targets are rejected where a transition enters them,
 // the clock drain is registered after the constructor's checks, and an interval re-arms before
-// its callback (+11 lines, ceiling 1976).
-const BUDGET_TOTAL_LINES = 1976;
+// its callback (+11 lines); a `to` naming a reserved state is rejected at construction (+3 lines,
+// ceiling 1979).
+const BUDGET_TOTAL_LINES = 1979;
 const BUDGET_FILE_LINES = 650;
 const BUDGET_EXPORTS = 33;
 
