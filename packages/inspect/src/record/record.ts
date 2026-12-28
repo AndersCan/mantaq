@@ -89,6 +89,18 @@ function titleOf(runName: string): string {
   return at < 0 ? runName : runName.slice(at + 3);
 }
 
+interface HasTitleOptions {
+  title: string;
+}
+
+/** True when `text` holds the title as a whole string literal, so `adds` does not hold `add`. */
+function hasTitle(text: string, options: HasTitleOptions): boolean {
+  const { title } = options;
+  return (
+    text.includes(`"${title}"`) || text.includes(`'${title}'`) || text.includes(`\`${title}\``)
+  );
+}
+
 interface ClashOfOptions {
   runName: string;
 }
@@ -109,7 +121,11 @@ function clashOf(testPath: string, options: ClashOfOptions): string | undefined 
     if (Either.isLeft(text) || !IMPORTS_RECORD.test(text[1])) return false;
     // Compiled output beside its source holds the same tests: it clashes only when the titles differ.
     if (COMPILED.test(name) !== COMPILED.test(self)) {
-      return Either.isRight(selfText) && selfText[1].includes(title) && !text[1].includes(title);
+      return (
+        Either.isRight(selfText) &&
+        hasTitle(selfText[1], { title }) &&
+        !hasTitle(text[1], { title })
+      );
     }
     return true;
   });

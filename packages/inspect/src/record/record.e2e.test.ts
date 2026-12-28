@@ -508,7 +508,7 @@ describe("recordRuns with two test files that differ only in the extension", () 
     writeFileSync(
       join(dir, name),
       `import { VirtualClock } from "@mantaq/core";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { recordRuns } from ${JSON.stringify(join(HERE, "record.ts"))};
 import { timed } from ${JSON.stringify(join(HERE, "../fixtures/timed.ts"))};
 const make = recordRuns(timed);
@@ -572,5 +572,43 @@ ${body}`,
     sibling(same, "cart.test.ts", ADDS);
     sibling(same, "cart.test.js", ADDS);
     expect(run(same, {})).toMatchObject({ ok: true });
+  });
+
+  test("a title that only contains another title is not a match, so the .js clashes", () => {
+    const dir = join(SCRATCH, "js-title-contains");
+    mkdirSync(dir, { recursive: true });
+    // cart.test.ts records "add" and also holds a test named "adds" that records nothing.
+    sibling(
+      dir,
+      "cart.test.ts",
+      `test("add", () => { make.create().actor.send({ type: "start" }); });\ntest("adds", () => {});`,
+    );
+    sibling(
+      dir,
+      "cart.test.js",
+      `test("adds", () => { make.create().actor.send({ type: "start" }); });`,
+    );
+    const result = run(dir, {});
+    expect(result.ok).toBe(false);
+    expect(result.output).toMatch(/"cart\.test\.(ts|js)" and "cart\.test\.(js|ts)" both record/);
+  });
+
+  test("a test nested in a describe is matched by its own title, so the .js clashes", () => {
+    const dir = join(SCRATCH, "js-nested-title");
+    mkdirSync(dir, { recursive: true });
+    // The run is "Scenario: > adds"; its title is "adds", which the .js does not hold.
+    sibling(
+      dir,
+      "cart.test.ts",
+      `describe("Scenario:", () => { test("adds", () => { make.create().actor.send({ type: "start" }); }); });\ntest("subtracts", () => {});`,
+    );
+    sibling(
+      dir,
+      "cart.test.js",
+      `test("subtracts", () => { make.create().actor.send({ type: "start" }); });`,
+    );
+    const result = run(dir, {});
+    expect(result.ok).toBe(false);
+    expect(result.output).toMatch(/"cart\.test\.(ts|js)" and "cart\.test\.(js|ts)" both record/);
   });
 });
