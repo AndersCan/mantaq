@@ -18,6 +18,7 @@ import { GROUP_GUIDE, GROUP_GUIDE_ENTERED, groupWalkFailures } from "./lib/group
 import { VISUALIZER_GUIDE, visualizerWalkFailures } from "./lib/next-labels.ts";
 import type { Browser, Tab } from "./lib/next-labels.ts";
 import { clickFailures } from "./lib/viewer-sweep.ts";
+import { poolLoopFailures } from "./lib/pool-loop.ts";
 import { toolbarFailures } from "./lib/toolbar-check.ts";
 import { firstLine, guardedFailures } from "./lib/failure-lines.ts";
 import { existsSync } from "node:fs";
@@ -173,6 +174,8 @@ const poolFailures = await pool
   .catch((error: unknown) => [`pool: the run does not open live (${firstLine(error)})`]);
 failures.push(...poolFailures);
 await pool.close();
+
+failures.push(...(await poolLoopFailures({ browser, origin, base })));
 
 failures.push(
   ...(await guardedFailures({
