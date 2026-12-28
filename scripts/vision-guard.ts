@@ -55,7 +55,10 @@ const CLOCK_FILE = join(CORE_SRC, "real-clock.ts");
 // m.any().on), so a state chain and the any-chain have their own types (+~35 lines, ceiling 1960).
 // Raised again 2026-12-10: an effect's synchronous emit waits until its step's transition is
 // reported, as the docs say, so a dispatch marks the step it runs (+5 lines, ceiling 1965).
-const BUDGET_TOTAL_LINES = 1965;
+// Raised again 2026-12-28: reserved state targets are rejected where a transition enters them,
+// the clock drain is registered after the constructor's checks, and an interval re-arms before
+// its callback (+11 lines, ceiling 1976).
+const BUDGET_TOTAL_LINES = 1976;
 const BUDGET_FILE_LINES = 650;
 const BUDGET_EXPORTS = 33;
 
