@@ -212,9 +212,6 @@ failures.push(
               : `<${hit.tagName} class="${hit.getAttribute("class") ?? ""}"> in edge ${edge}`;
           return { x: screen.x, y: screen.y, hitText };
         });
-      console.log(
-        `pool self-loop: elementFromPoint at the stroke (${stroke.x.toFixed(1)}, ${stroke.y.toFixed(1)}) is ${stroke.hitText}`,
-      );
       await loop.mouse.click(stroke.x, stroke.y);
       await loop.waitForTimeout(300);
       const rows = await loop
