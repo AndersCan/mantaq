@@ -105,10 +105,9 @@ export function VirtualClock(): VirtualClock {
     for (const intervalId of dueIds) {
       const interval = intervals.get(intervalId);
       if (interval) {
+        // Re-arm before the callback, so a nested advance() cannot fire this interval again at the same deadline.
+        interval.next = deadline + interval.ms;
         interval.cb();
-        if (intervals.has(intervalId)) {
-          interval.next = now + interval.ms;
-        }
       }
     }
   }

@@ -59,8 +59,12 @@ function isInitialDeclared(names: ReadonlySet<string>, options: { candidate: Any
 }
 
 /** `m.any()` handlers are stored under "Any" and a dead actor is in "__error", so no state can have these names. */
+function isReservedName(name: string): boolean {
+  return name === "Any" || name === "__error";
+}
+
 function hasNoReservedName(states: readonly AnyStateRef[]): true {
-  const taken = states.find(({ name }) => name === "Any" || name === "__error");
+  const taken = states.find(({ name }) => isReservedName(name));
   if (taken) throw new Error(`[Actor] state name "${taken.name}" is reserved`);
   return true;
 }
@@ -177,7 +181,6 @@ export function Actor<
   const internalBudget = options.internalBudget ?? 10_000;
   const clock = options.clock;
   const clockDrain = releasable(drain);
-  clock?.setDrain?.(clockDrain.call);
 
   let currentState: States[number] | ErrorState;
   let currentPayload: unknown;
@@ -212,6 +215,8 @@ export function Actor<
   currentState = initState;
   currentPayload = "payload" in options.initial ? options.initial.payload : undefined;
   last = [initState, currentPayload];
+  // Registered only after the checks above: a throwing constructor must not leave a drain on a shared clock.
+  clock?.setDrain?.(clockDrain.call);
 
   if (options.regions) {
     for (const [key, child] of Object.entries(options.regions)) {
@@ -472,6 +477,13 @@ export function Actor<
     if (!resolved) return {};
     if (!isStateRef(resolved.state)) {
       enterError("transition", { event, error: new Error("invalid transition target") });
+      return {};
+    }
+    if (isReservedName(resolved.state.name)) {
+      enterError("transition", {
+        event,
+        error: new Error(`[Actor] state name "${resolved.state.name}" is reserved`),
+      });
       return {};
     }
     effectAbort?.abort();
