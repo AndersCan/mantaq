@@ -18,6 +18,7 @@ import { GROUP_GUIDE, GROUP_GUIDE_ENTERED, groupWalkFailures } from "./lib/group
 import { VISUALIZER_GUIDE, visualizerWalkFailures } from "./lib/next-labels.ts";
 import type { Browser, Tab } from "./lib/next-labels.ts";
 import { clickFailures } from "./lib/viewer-sweep.ts";
+import { poolLoopFailures } from "./lib/pool-loop.ts";
 import { toolbarFailures } from "./lib/toolbar-check.ts";
 import { firstLine, guardedFailures } from "./lib/failure-lines.ts";
 import { existsSync } from "node:fs";
@@ -174,59 +175,7 @@ const poolFailures = await pool
 failures.push(...poolFailures);
 await pool.close();
 
-/** The workersBusy ITEM_ARRIVED self-loop is clicked on its stroke, and the step panel must then show a second assignment. */
-const loop = await browser.newPage();
-failures.push(
-  ...(await guardedFailures({
-    name: "pool self-loop",
-    check: async (found) => {
-      await loop.goto(`${origin}${base}sugar/pool/?machine=teamInbox`);
-      await loop.locator(".viz g.state.current").first().waitFor({ timeout: 10_000 });
-      const label = await loop.evaluate(() => {
-        const text = document.querySelector(
-          '.viz g.edge[data-edge-id="allWorkersFree-team.ITEM_ARRIVED-workersBusy"] text',
-        );
-        if (text === null)
-          throw new TypeError("the ITEM_ARRIVED label of allWorkersFree is not drawn");
-        text.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
-        const box = text.getBoundingClientRect();
-        return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
-      });
-      await loop.mouse.click(label.x, label.y);
-      await loop.waitForTimeout(200);
-      const stroke = await loop
-        .locator('.viz g.edge[data-edge-id="workersBusy-team.ITEM_ARRIVED-workersBusy"] path.hit')
-        .first()
-        .evaluate((line) => {
-          const path = line as SVGPathElement;
-          path.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
-          const matrix = path.getScreenCTM();
-          if (matrix === null) throw new TypeError("the self-loop has no screen matrix");
-          const mid = path.getPointAtLength(path.getTotalLength() / 2);
-          const screen = new DOMPoint(mid.x, mid.y).matrixTransform(matrix);
-          const hit = document.elementFromPoint(screen.x, screen.y);
-          const edge = hit?.closest("g.edge")?.getAttribute("data-edge-id") ?? "none";
-          const hitText =
-            hit === null
-              ? "nothing"
-              : `<${hit.tagName} class="${hit.getAttribute("class") ?? ""}"> in edge ${edge}`;
-          return { x: screen.x, y: screen.y, hitText };
-        });
-      await loop.mouse.click(stroke.x, stroke.y);
-      await loop.waitForTimeout(300);
-      const rows = await loop
-        .locator(".viz [data-step]")
-        .evaluateAll((nodes) => nodes.map((node) => node.textContent ?? ""));
-      const newest = rows.at(-1) ?? "";
-      if (rows.length < 2 || !newest.includes("w2")) {
-        found.push(
-          `pool: clicking the workersBusy ITEM_ARRIVED self-loop on its stroke adds no second assignment (steps: ${JSON.stringify(rows)}; elementFromPoint: ${stroke.hitText})`,
-        );
-      }
-    },
-  })),
-);
-await loop.close();
+failures.push(...(await poolLoopFailures({ browser, origin, base })));
 
 failures.push(
   ...(await guardedFailures({
