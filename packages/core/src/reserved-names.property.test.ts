@@ -71,3 +71,50 @@ test("a throwing constructor on a shared clock does not break its advance()", ()
   Actor({ inputs: [poke], states: [ok], initial: ok, clock, setup: () => {} });
   expect(() => clock.advance(1)).not.toThrow();
 });
+
+test.each(["Any", "__error"])(
+  "an m.any() handler whose target is the undeclared reserved state %s enters the error state",
+  (name) => {
+    const idle = state("idle")();
+    const poke = event("poke")();
+    const declared: AnyStateRef[] = [idle];
+    const actor = Actor({
+      inputs: [poke],
+      states: declared,
+      initial: idle,
+      setup: (m) => {
+        const reserved: AnyStateRef = state(name)();
+        m.any().on(poke, { to: [reserved], handler: () => ({ state: reserved }) });
+      },
+    });
+    actor.send(poke.create());
+    const { error } = actor.snapshot();
+    const cause: unknown = error?.error;
+    expect({
+      state: actor.state.name,
+      reason: error?.reason,
+      message: cause instanceof Error ? cause.message : undefined,
+    }).toEqual({
+      state: "__error",
+      reason: "transition",
+      message: `[Actor] state name "${name}" is reserved`,
+    });
+  },
+);
+
+test.each(["Any", "__error"])(
+  "an undeclared initial state named %s is rejected before the actor exists",
+  (name) => {
+    const poke = event("poke")();
+    const reserved: AnyStateRef = state(name)();
+    const declared: AnyStateRef[] = [state("idle")()];
+    expect(() =>
+      Actor<AnyStateRef[], [typeof poke], [], [], Record<string, unknown>>({
+        inputs: [poke],
+        states: declared,
+        initial: reserved,
+        setup: () => {},
+      }),
+    ).toThrow(`[Actor] initial state "${name}" not found in declared states [idle]`);
+  },
+);

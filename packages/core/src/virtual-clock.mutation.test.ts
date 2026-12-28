@@ -291,3 +291,27 @@ describe("VirtualClock nested advance from an interval callback", () => {
     expect(clock.now()).toBe(20);
   });
 });
+
+describe("VirtualClock nested advance with two intervals", () => {
+  test("a nested advance from one interval callback fires each interval once per deadline and leaves now() at the nested target", () => {
+    const clock = VirtualClock();
+    const fires: Array<[string, number]> = [];
+    let nested = false;
+    clock.setInterval(10, {
+      cb: () => {
+        fires.push(["a", clock.now()]);
+        if (!nested) {
+          nested = true;
+          clock.advance(5);
+        }
+      },
+    });
+    clock.setInterval(10, { cb: () => fires.push(["b", clock.now()]) });
+    clock.advance(12);
+    expect(fires).toEqual([
+      ["a", 10],
+      ["b", 10],
+    ]);
+    expect(clock.now()).toBe(15);
+  });
+});
