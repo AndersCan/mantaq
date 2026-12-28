@@ -44,6 +44,31 @@ describe("inspect: what cannot be done is a warning, never a guess", () => {
     expect(inspect({ machine: nestedRegions, fuzz: false }).warnings).toEqual([]);
   });
 
+  test("a state name that starts with a dot has an empty part, and names no region", () => {
+    const shop = machine("shop", {
+      create: () => ({
+        actor: Actor({
+          states: [state(".open")(), state(".")()],
+          initial: state(".open")(),
+          inputs: [],
+          setup: () => {},
+        }),
+      }),
+    });
+    expect(inspect({ machine: shop, fuzz: false }).warnings).toEqual([
+      'state "." starts with a dot, so the part before it is empty. Rename it.',
+      'state ".open" starts with a dot, so the part before it is empty. Rename it.',
+    ]);
+  });
+
+  test("a plain { id, create } whose create always throws is not a machine", async () => {
+    const file = join(FIXTURES, "plain-create.ts");
+    expect(await inspectModule(file, { load, fuzz: false })).toEqual({
+      machines: [],
+      warnings: [`${file}: no exported machine(...) found`],
+    });
+  });
+
   test("a file with no machine export", async () => {
     const file = join(FIXTURES, "no-machines.ts");
     expect(await inspectModule(file, { load })).toEqual({

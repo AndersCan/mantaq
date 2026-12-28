@@ -553,4 +553,24 @@ ${body}`,
     };
     expect(recorded.timed.map((each) => each.name)).toEqual(["adds"]);
   });
+
+  test("a hand-written .js with another title clashes, a compiled copy with the same title does not", () => {
+    const differ = join(SCRATCH, "js-other-title");
+    mkdirSync(differ, { recursive: true });
+    sibling(differ, "cart.test.ts", ADDS);
+    sibling(
+      differ,
+      "cart.test.js",
+      `test("subtracts", () => { make.create().actor.send({ type: "start" }); });`,
+    );
+    const other = run(differ, {});
+    expect(other.ok).toBe(false);
+    expect(other.output).toMatch(/"cart\.test\.(ts|js)" and "cart\.test\.(js|ts)" both record/);
+
+    const same = join(SCRATCH, "js-same-title");
+    mkdirSync(same, { recursive: true });
+    sibling(same, "cart.test.ts", ADDS);
+    sibling(same, "cart.test.js", ADDS);
+    expect(run(same, {})).toMatchObject({ ok: true });
+  });
 });
