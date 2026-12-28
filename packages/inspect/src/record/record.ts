@@ -83,21 +83,51 @@ function sidecarOf(testPath: string): string {
   return join(dirname(testPath), "__runs__", `${basename(testPath).replace(SCRIPT, "")}.json`);
 }
 
+/** A run's title: its name after the last ` > `, which the describe blocks put before it. */
+function titleOf(runName: string): string {
+  const at = runName.lastIndexOf(" > ");
+  return at < 0 ? runName : runName.slice(at + 3);
+}
+
+interface HasTitleOptions {
+  title: string;
+}
+
+/** True when `text` holds the title as a whole string literal, so `adds` does not hold `add`. */
+function hasTitle(text: string, options: HasTitleOptions): boolean {
+  const { title } = options;
+  return (
+    text.includes(`"${title}"`) || text.includes(`'${title}'`) || text.includes(`\`${title}\``)
+  );
+}
+
+interface ClashOfOptions {
+  runName: string;
+}
+
 /** Another test file next to `testPath` that records to the same runs file, or undefined. */
-function clashOf(testPath: string): string | undefined {
+function clashOf(testPath: string, options: ClashOfOptions): string | undefined {
   const dir = dirname(testPath);
   const self = basename(testPath);
   const file = sidecarOf(testPath);
   const listing = Either.from(() => readdirSync(dir));
   if (Either.isLeft(listing)) return undefined;
+  const title = titleOf(options.runName);
+  const selfText = Either.from(() => readFileSync(testPath, "utf8"));
   return listing[1].find((name) => {
-    // Compiled output beside its source is not a second test file.
-    if (name === self || !SCRIPT.test(name) || COMPILED.test(name) !== COMPILED.test(self)) {
-      return false;
-    }
+    if (name === self || !SCRIPT.test(name)) return false;
     if (sidecarOf(join(dir, name)) !== file) return false;
     const text = Either.from(() => readFileSync(join(dir, name), "utf8"));
-    return Either.isRight(text) && IMPORTS_RECORD.test(text[1]);
+    if (Either.isLeft(text) || !IMPORTS_RECORD.test(text[1])) return false;
+    // Compiled output beside its source holds the same tests: it clashes only when the titles differ.
+    if (COMPILED.test(name) !== COMPILED.test(self)) {
+      return (
+        Either.isRight(selfText) &&
+        hasTitle(selfText[1], { title }) &&
+        !hasTitle(text[1], { title })
+      );
+    }
+    return true;
   });
 }
 
@@ -114,7 +144,7 @@ function check(file: string, id: string, run: Recorded): void {
 
 function flush(testPath: string, id: string, run: Recorded, runs: Map<string, Recorded[]>): void {
   const file = sidecarOf(testPath);
-  const clash = clashOf(testPath);
+  const clash = clashOf(testPath, { runName: run.name });
   if (clash !== undefined) {
     throw new Error(
       `recordRuns: "${basename(testPath)}" and "${clash}" both record to __runs__/${basename(file)}, so one would overwrite the other. Rename one of the two test files.`,

@@ -231,6 +231,10 @@ function machineValue(
     .at(-1);
   if (signature === undefined || !id.isStringLiteral()) return undefined;
   const returned = signature.getReturnType();
+  // A `create` typed `never` is a machine only when the export is a `machine(...)`, not a plain helper object.
+  if (returned.getFlags() & ts.TypeFlags.Never && type.getSymbol()?.getName() !== "Machine") {
+    return undefined;
+  }
   const unwrap = unwrapOf(checker, returned, node);
   if (unwrap === null) return undefined;
   const at = { type: returned, unwrap, node };

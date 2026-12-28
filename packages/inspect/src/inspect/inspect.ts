@@ -150,9 +150,10 @@ function warningsOf(machine: VizMachine): string[] {
 /** A state id is `<region>.<state>`, so the diagram splits a name with a dot. */
 function dottedNames(machine: VizMachine): string[] {
   const dotted = machine.states.filter((state) => state.label.includes("."));
-  return dotted.map(
-    (state) =>
-      `state "${state.label}" has a dot in its name, so the diagram reads it as a state of region "${state.region}". Rename it.`,
+  return dotted.map((state) =>
+    state.label.startsWith(".")
+      ? `state "${state.label}" starts with a dot, so the part before it is empty. Rename it.`
+      : `state "${state.label}" has a dot in its name, so the diagram reads it as a state of region "${state.region}". Rename it.`,
   );
 }
 
