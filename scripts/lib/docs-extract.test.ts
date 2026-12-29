@@ -152,3 +152,25 @@ void test("a ts block after a nested md block is found", () => {
     [{ line: 6, code: "real" }],
   );
 });
+
+void test("a ts block ends at its own closing fence when its body holds a language fence", () => {
+  const source = [
+    "```ts",
+    "const a = 1;",
+    "```md",
+    "prose",
+    "```",
+    "text",
+    "more",
+    "```ts",
+    "const b = 2;",
+    "```",
+  ].join("\n");
+  assert.deepEqual(
+    extractTsBlocks(source).map(({ line, code }) => ({ line, code })),
+    [
+      { line: 1, code: "const a = 1;\n```md\nprose" },
+      { line: 8, code: "const b = 2;" },
+    ],
+  );
+});
