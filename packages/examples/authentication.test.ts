@@ -105,7 +105,7 @@ function createAuthActor(options: { clock?: VirtualClock; random?: () => number 
     });
   }
 
-  // signingOut effect: after 500ms → loggedOut (clearUser happens on entry, not here)
+  // signingOut effect: after 500ms → loggedOut (the SIGN_OUT handler clears the user before entering here)
   function signingOut(input: EffectInput<AuthContext>) {
     return withTimeout(500, {
       input: input,
