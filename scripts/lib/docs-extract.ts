@@ -130,6 +130,8 @@ interface ClosingLineOptions {
   fence: string;
   quotes: number;
   indent: number;
+  /** whether a nested language fence opens a level; false for a ts block, whose body is code */
+  nests: boolean;
 }
 
 interface ClosingLine {
@@ -139,8 +141,9 @@ interface ClosingLine {
 }
 
 /**
- * Scans a block from its opening line. A nested fence of a language adds 1 to the depth, a bare one
- * takes 1; the block closes at depth 0. A quoted block also ends at a line without its quote marks.
+ * Scans a block from its opening line. A nested fence of a language adds 1 to the depth when the
+ * block `nests` (a ts block does not: a language fence in its code is just code), a bare one takes
+ * 1; the block closes at depth 0. A quoted block also ends at a line without its quote marks.
  */
 function closingLine(lines: string[], options: ClosingLineOptions): ClosingLine {
   const body: string[] = [];
@@ -148,7 +151,8 @@ function closingLine(lines: string[], options: ClosingLineOptions): ClosingLine 
   for (let close = options.index + 1; close < lines.length; close++) {
     const rest = unquote(lines[close], { count: options.quotes });
     if (rest === undefined) return { close, closed: false, body };
-    depth += fenceStep(rest, { fence: options.fence });
+    const step = fenceStep(rest, { fence: options.fence });
+    if (step < 0 || options.nests) depth += step;
     if (depth === 0) return { close, closed: true, body };
     body.push(rest.slice(Math.min(options.indent, rest.search(/\S|$/))));
   }
@@ -180,6 +184,7 @@ export function extractTsBlocks(source: string): TsBlock[] {
       fence,
       quotes: (space.match(/>/g) ?? []).length,
       indent: space.replace(/>\s?/g, "").length,
+      nests: !isTs,
     });
     if (!isTs && !found.closed) continue;
     index = found.closed ? found.close : found.close - 1;
