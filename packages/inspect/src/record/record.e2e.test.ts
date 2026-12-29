@@ -593,6 +593,24 @@ ${body}`,
     expect(result.output).toMatch(/"cart\.test\.(ts|js)" and "cart\.test\.(js|ts)" both record/);
   });
 
+  test("a title that holds ' > ' is matched whole, so the .js clashes", () => {
+    const dir = join(SCRATCH, "js-title-arrow");
+    mkdirSync(dir, { recursive: true });
+    sibling(
+      dir,
+      "cart.test.ts",
+      `test("stock > 0 allows add", () => { make.create().actor.send({ type: "start" }); });`,
+    );
+    sibling(
+      dir,
+      "cart.test.js",
+      `test("stock > 0 allows remove", () => { make.create().actor.send({ type: "start" }); });`,
+    );
+    const result = run(dir, {});
+    expect(result.ok).toBe(false);
+    expect(result.output).toMatch(/"cart\.test\.(ts|js)" and "cart\.test\.(js|ts)" both record/);
+  });
+
   test("a test nested in a describe is matched by its own title, so the .js clashes", () => {
     const dir = join(SCRATCH, "js-nested-title");
     mkdirSync(dir, { recursive: true });

@@ -83,12 +83,6 @@ function sidecarOf(testPath: string): string {
   return join(dirname(testPath), "__runs__", `${basename(testPath).replace(SCRIPT, "")}.json`);
 }
 
-/** A run's title: its name after the last ` > `, which the describe blocks put before it. */
-function titleOf(runName: string): string {
-  const at = runName.lastIndexOf(" > ");
-  return at < 0 ? runName : runName.slice(at + 3);
-}
-
 interface HasTitleOptions {
   title: string;
 }
@@ -102,7 +96,7 @@ function hasTitle(text: string, options: HasTitleOptions): boolean {
 }
 
 interface ClashOfOptions {
-  runName: string;
+  title: string;
 }
 
 /** Another test file next to `testPath` that records to the same runs file, or undefined. */
@@ -112,7 +106,7 @@ function clashOf(testPath: string, options: ClashOfOptions): string | undefined 
   const file = sidecarOf(testPath);
   const listing = Either.from(() => readdirSync(dir));
   if (Either.isLeft(listing)) return undefined;
-  const title = titleOf(options.runName);
+  const { title } = options;
   const selfText = Either.from(() => readFileSync(testPath, "utf8"));
   return listing[1].find((name) => {
     if (name === self || !SCRIPT.test(name)) return false;
@@ -142,9 +136,18 @@ function check(file: string, id: string, run: Recorded): void {
   }
 }
 
-function flush(testPath: string, id: string, run: Recorded, runs: Map<string, Recorded[]>): void {
+interface FlushOptions {
+  each: Pending;
+  run: Recorded;
+  runs: Map<string, Recorded[]>;
+  title: string;
+}
+
+function flush(options: FlushOptions): void {
+  const { each, run, runs, title } = options;
+  const { testPath, id } = each;
   const file = sidecarOf(testPath);
-  const clash = clashOf(testPath, { runName: run.name });
+  const clash = clashOf(testPath, { title });
   if (clash !== undefined) {
     throw new Error(
       `recordRuns: "${basename(testPath)}" and "${clash}" both record to __runs__/${basename(file)}, so one would overwrite the other. Rename one of the two test files.`,
@@ -225,8 +228,11 @@ function boardLine(each: Pending): string {
   return `on the board: ?${query}`;
 }
 
-function finish(attempt: Pending[], passed: boolean): void {
-  if (!passed) return;
+interface FinishOptions {
+  title: string;
+}
+
+function finish(attempt: Pending[], options: FinishOptions): void {
   const counts = new Map<string, number>();
   const dropped: string[] = [];
   for (const each of attempt) {
@@ -255,7 +261,7 @@ function finish(attempt: Pending[], passed: boolean): void {
     files.set(each.testPath, runs);
     runs.set(each.id, list);
     list.push(run);
-    flush(each.testPath, each.id, run, runs);
+    flush({ each, run, runs, title: options.title });
   }
   if (dropped.length > 0) throw new Error(dropped.join("\n"));
 }
@@ -270,7 +276,7 @@ afterEach(({ task }) => {
   }
   const failed = task.result?.state === "fail";
   if (failed) for (const each of attempt) console.log(boardLine(each));
-  finish(attempt, !failed);
+  if (!failed) finish(attempt, { title: task.name });
 });
 
 /**
