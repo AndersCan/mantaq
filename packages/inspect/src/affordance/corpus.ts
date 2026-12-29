@@ -1,5 +1,6 @@
 import { EXAMPLE_ROOT, exampleTargets, handWrittenBaselines } from "../inspect/examples.ts";
-import type { VizActorRef, VizDocument, VizJson, VizStep } from "@mantaq/viz";
+import { encodeLiveStep } from "@mantaq/viz/internal";
+import type { VizDocument, VizJson } from "@mantaq/viz";
 import type { FuzzTarget } from "../fuzz/run.ts";
 import { grouped } from "../fixtures/grouped.ts";
 import { inspect } from "../inspect/inspect.ts";
@@ -56,27 +57,13 @@ function fixtureCase(machine: Machine, options: FixtureOptions): SweepCase {
   return caseOf(machine, { source: join(FIXTURES, options.file), walks: options.walks });
 }
 
-/** A step as the viewer reads it from `?step=`: `@ms`, `[actor>]event`, or `[actor>]event=<json>`. */
-function stepText(step: VizStep): string {
-  if (step.kind === "advance") return `@${step.ms}`;
-  const actor = step.actor === undefined ? "" : `${actorText(step.actor)}>`;
-  const payload = JSON.stringify(step.payload);
-  return step.payload === null ? `${actor}${step.event}` : `${actor}${step.event}=${payload}`;
-}
-
-function actorText(actor: VizActorRef): string {
-  if ("region" in actor) return actor.region;
-  const key = encodeURIComponent(actor.key);
-  return `${actor.map}[${key}]`;
-}
-
 /** The example machines, walked along their hand-written tests. */
 export function exampleCases(): SweepCase[] {
   const baselines = handWrittenBaselines();
   const cases: SweepCase[] = [];
   for (const target of exampleTargets()) {
     const walks: string[][] = [];
-    for (const walk of baselines[target.id] ?? []) walks.push(walk.map((step) => stepText(step)));
+    for (const walk of baselines[target.id] ?? []) walks.push(walk.map(encodeLiveStep));
     cases.push(caseOf(target.machine, { source: target.source, walks, payloads: target.payloads }));
   }
   return cases;
