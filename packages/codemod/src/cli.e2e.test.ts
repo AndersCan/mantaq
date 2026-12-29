@@ -148,6 +148,19 @@ describe("mantaq-codemod CLI", () => {
     expect(read({ root, name: "packages/dep/node_modules/lib/index.ts" })).toBe(TEXT);
   });
 
+  test("a project that lives under node_modules migrates its own sources", () => {
+    const root = mkdtempSync(join(tmpdir(), "mantaq-codemod-"));
+    roots.push(root);
+    const app = join(root, "node_modules", "app");
+    mkdirSync(join(app, "src"), { recursive: true });
+    symlinkSync(join(PACKAGE, "node_modules"), join(app, "node_modules"), "dir");
+    writeFileSync(join(app, "tsconfig.json"), JSON.stringify(CONFIG));
+    writeFileSync(join(app, SOURCE), TEXT);
+    const ran = runCli(["node_modules/app/tsconfig.json"], { cwd: root });
+    expect(ran.code).toBe(0);
+    expect(read({ root: app, name: SOURCE })).not.toBe(TEXT);
+  });
+
   test("a mistyped --dry-run fails and writes nothing", () => {
     const root = project(CONFIG, { [SOURCE]: TEXT });
     expect(runCli(["tsconfig.json", "--dryrun"], { cwd: root })).toEqual({

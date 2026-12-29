@@ -8,7 +8,7 @@
  * the type checker is the oracle, and unresolved sites fail there on purpose.
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 import { migrate } from "./migrate.ts";
 
@@ -25,7 +25,10 @@ function readProject(config: string): Project {
   const path = resolve(config);
   const read = ts.readConfigFile(path, (file) => ts.sys.readFile(file));
   const parsed = ts.parseJsonConfigFileContent(read.config ?? {}, ts.sys, dirname(path));
-  const fileNames = parsed.fileNames.filter((file) => !file.includes("/node_modules/"));
+  // Only the segments below the config's folder count: a project may live under node_modules.
+  const fileNames = parsed.fileNames.filter(
+    (file) => !relative(dirname(path), file).split(sep).includes("node_modules"),
+  );
   const sources = { ...parsed, fileNames };
   // Without a readable config, the errors of parsing it say nothing more.
   return {
