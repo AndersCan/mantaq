@@ -68,6 +68,10 @@ test.each(RESERVED)(
     expect(() =>
       Actor({ inputs: [poke], states: [reserved], initial: reserved, clock, setup: () => {} }),
     ).toThrow(`[Actor] state name "${name}" is reserved`);
+    const declared: AnyStateRef[] = [idle];
+    expect(() =>
+      Actor({ inputs: [poke], states: declared, initial: reserved, clock, setup: () => {} }),
+    ).toThrow(`[Actor] initial state "${name}" not found`);
     Actor({ inputs: [poke], states: [idle], initial: idle, clock, setup: () => {} });
     expect(() => clock.advance(1)).not.toThrow();
   },
