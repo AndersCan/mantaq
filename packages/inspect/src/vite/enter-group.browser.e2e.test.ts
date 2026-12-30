@@ -31,9 +31,10 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
-  await browser?.close();
-  await server?.close();
+  const closed = await Promise.allSettled([browser?.close(), server?.close()]);
   rmSync(cacheDir, { recursive: true, force: true });
+  const failed = closed.flatMap((each) => (each.status === "rejected" ? [each.reason] : []));
+  if (failed.length > 0) throw new AggregateError(failed, "browser or server failed to close");
 });
 
 /** The drawn nodes marked current, the path above the canvas and the address bar's query. */
