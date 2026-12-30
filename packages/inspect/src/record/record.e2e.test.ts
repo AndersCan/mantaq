@@ -1,6 +1,8 @@
 import { config } from "../config.ts";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, test } from "vite-plus/test";
@@ -35,6 +37,13 @@ const make = recordRuns(${factory});
 ${body}`,
   );
   return join(dir, "__runs__", "a.test.json");
+}
+
+/** The temp folder where the test files of one runs file leave their notes; see claims.ts. */
+function claimFolder(runsFile: string): string {
+  const user = process.getuid?.() ?? "user";
+  const hash = createHash("sha256").update(runsFile).digest("hex");
+  return join(tmpdir(), `mantaq-runs-1-${user}`, hash);
 }
 
 function run(dir: string, env: Record<string, string>): { ok: boolean; output: string } {
@@ -696,6 +705,26 @@ export const make = recordRuns(timed);
     const result = run(dir, {});
     expect(result.ok).toBe(false);
     expect(result.output).toMatch(CLASH);
+  });
+
+  test("a source deleted since its note is not a clash, so a renamed source passes", () => {
+    const dir = join(SCRATCH, "deleted-source");
+    mkdirSync(dir, { recursive: true });
+    sibling(dir, "cart.test.ts", ADDS);
+    expect(run(dir, {})).toMatchObject({ ok: true });
+    rmSync(join(dir, "cart.test.ts"));
+    sibling(dir, "cart.test.tsx", ADDS);
+    expect(run(dir, {})).toMatchObject({ ok: true });
+  });
+
+  test("a note that is not JSON is skipped, not a clash", () => {
+    const dir = join(SCRATCH, "unreadable-note");
+    mkdirSync(dir, { recursive: true });
+    sibling(dir, "cart.test.ts", ADDS);
+    expect(run(dir, {})).toMatchObject({ ok: true });
+    const folder = claimFolder(join(dir, "__runs__", "cart.test.json"));
+    writeFileSync(join(folder, "cart.test.tsx"), "not json");
+    expect(run(dir, {})).toMatchObject({ ok: true });
   });
 
   test("a source run alone passes; adding a .tsx later fails and keeps the first run", () => {
