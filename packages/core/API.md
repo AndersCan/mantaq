@@ -541,7 +541,7 @@ type EventTypeOf<E extends AnyEventRef> =
 
 A handler as the actor stores it, in [`BuiltMaps.transitions`](#builtmaps): it takes any event and may emit any event. It is for tools that read a machine, not for handlers you write: `.on()` knows the event, the current state and the events you may emit, so a handler annotated with `TransitionHandler` does not fit it.
 
-It returns a `StepResult`: the state to go to (optional), an optional payload and any events to emit. The per-state payload checks of `TransitionResult` do not apply to it.
+It returns an object with the state to go to (optional: a state, or `{ state, payload }`), an optional payload and any events to emit (`emit`). The per-state payload checks of `TransitionResult` do not apply to it.
 
 ```ts
 type TransitionHandler<States extends readonly AnyStateRef[], ActorContext> = (
@@ -551,7 +551,11 @@ type TransitionHandler<States extends readonly AnyStateRef[], ActorContext> = (
     actor: AnyActor<ActorContext>;
     state: { name: string; payload: unknown };
   },
-) => StepResult<States[number]>;
+) => {
+  state?: States[number] | { state: States[number]; payload?: unknown };
+  payload?: unknown;
+  emit?: { type: string; payload?: unknown }[];
+};
 ```
 
 Type the `event` parameter if you use it, and leave the return type out or check the result against its target state with `satisfies`:
