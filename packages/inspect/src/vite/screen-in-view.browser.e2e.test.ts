@@ -32,8 +32,10 @@ beforeAll(async () => {
 afterAll(async () => {
   const closed = await Promise.allSettled([browser?.close(), server?.close()]);
   rmSync(cacheDir, { recursive: true, force: true });
-  const failed = closed.flatMap((each) => (each.status === "rejected" ? [each.reason] : []));
-  if (failed.length > 0) throw new AggregateError(failed, "browser or server failed to close");
+  const [failed] = closed.filter(
+    (each): each is PromiseRejectedResult => each.status === "rejected",
+  );
+  if (failed) throw failed.reason;
 });
 
 test("shows the Screen of a state far down a tall graph inside a 1400x800 window", async () => {
