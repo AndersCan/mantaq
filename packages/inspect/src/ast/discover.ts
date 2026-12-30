@@ -216,6 +216,25 @@ function fieldsFromTypes(
   return Object.fromEntries(entries);
 }
 
+/** Core's package, in the workspace (`packages/core`) or installed (`@mantaq/core`). */
+const CORE_FILE = /[\\/](?:packages[\\/]core|@mantaq[\\/]core)[\\/]/;
+
+/**
+ * True when the `create` of the type is declared by core's `Machine` interface. Decided by the
+ * declaration, not the name: a spread copy of a `machine(...)` keeps it, a user class named `Machine` does not.
+ */
+function declaredByCore(type: ts.Type): boolean {
+  const create = type.getProperty("create");
+  return (create?.declarations ?? []).some((declaration) => {
+    const owner = declaration.parent;
+    return (
+      ts.isInterfaceDeclaration(owner) &&
+      owner.name.text === "Machine" &&
+      CORE_FILE.test(owner.getSourceFile().fileName)
+    );
+  });
+}
+
 /** A `machine(id, { create })` value, read from the literal `id` and the actor `create` returns. */
 function machineValue(
   checker: ts.TypeChecker,
@@ -231,8 +250,8 @@ function machineValue(
     .at(-1);
   if (signature === undefined || !id.isStringLiteral()) return undefined;
   const returned = signature.getReturnType();
-  // A `create` typed `never` is a machine only when the export is a `machine(...)`, not a plain helper object.
-  if (returned.getFlags() & ts.TypeFlags.Never && type.getSymbol()?.getName() !== "Machine") {
+  // A `create` typed `never` is a machine only when core declares its `create`, not a plain helper object.
+  if (returned.getFlags() & ts.TypeFlags.Never && !declaredByCore(type)) {
     return undefined;
   }
   const unwrap = unwrapOf(checker, returned, node);
