@@ -347,11 +347,10 @@ export interface VizDriver {
   reset(): VizLiveState;
   step(step: VizStep): VizLiveState;
   /**
-   * What each step would do from where the actor is now, tried on a throwaway copy: the walk so
-   * far is replayed on a fresh actor with effect bodies held, then the step is applied. The live
-   * actor, its steps and its listener are untouched. Entry i is null when the copy did not reach
-   * the live state, regions and context (an effect ran for real, a timer fired), or the step threw
-   * in the driver itself.
+   * Outcome of each step from the current position, on a throwaway copy with effect bodies held;
+   * the live actor is untouched. Entry i is null when the copy diverges in the machine, regions,
+   * returned machines, map children (payload and context too after a real effect run), or the
+   * step throws.
    */
   dryRun?(steps: ReadonlyArray<VizStep>): Array<VizLiveStep | null>;
   /**
