@@ -84,6 +84,21 @@ describe("inspect: what cannot be done is a warning, never a guess", () => {
     );
   });
 
+  test("a machine re-exported through a spread still reports its create error", async () => {
+    const file = join(FIXTURES, "stub-create-spread.ts");
+    await expect(inspectModule(file, { load, fuzz: false })).rejects.toThrow(
+      'machine "refund": refund is not written yet',
+    );
+  });
+
+  test("a plain class named Machine with a never create is not a machine", async () => {
+    const file = join(FIXTURES, "class-named-machine.ts");
+    expect(await inspectModule(file, { load, fuzz: false })).toEqual({
+      machines: [],
+      warnings: [`${file}: no exported machine(...) found`],
+    });
+  });
+
   test("an actor instance is not a machine", async () => {
     const file = join(FIXTURES, "instance.ts");
     expect(await inspectModule(file, { load })).toEqual({
