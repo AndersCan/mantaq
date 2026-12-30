@@ -1,0 +1,5 @@
+---
+"@mantaq/inspect": patch
+---
+
+[user]: Two test files that record to the same run file now stop with an error naming both, also when they record through a shared helper, instead of one overwriting the other's runs.

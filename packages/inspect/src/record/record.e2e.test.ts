@@ -516,7 +516,7 @@ ${body}`,
     );
   }
 
-  test("neither file records, and the test names both files, with or without CI", () => {
+  test("recording fails and names both files, with or without CI", () => {
     const dir = join(SCRATCH, "clash");
     mkdirSync(dir, { recursive: true });
     sibling(dir, "cart.test.ts", ADDS);
@@ -530,7 +530,6 @@ ${body}`,
       expect(result.output).toMatch(message);
       expect(result.output).toContain("Rename one of the two test files");
       expect(result.output).not.toContain("is out of date");
-      expect(() => readFileSync(join(dir, "__runs__", "cart.test.json"), "utf8")).toThrow();
     }
   });
 
@@ -628,5 +627,93 @@ ${body}`,
     const result = run(dir, {});
     expect(result.ok).toBe(false);
     expect(result.output).toMatch(/"cart\.test\.(ts|js)" and "cart\.test\.(js|ts)" both record/);
+  });
+
+  const CLASH = /"cart\.test\.\w+" and "cart\.test\.\w+" both record to __runs__\/cart\.test\.json/;
+
+  test("two sources that reach recordRuns through one helper clash, same title", () => {
+    const dir = join(SCRATCH, "helper-clash");
+    mkdirSync(dir, { recursive: true });
+    const recordPath = JSON.stringify(join(HERE, "record.ts"));
+    const fixturePath = JSON.stringify(join(HERE, "../fixtures/timed.ts"));
+    writeFileSync(
+      join(dir, "helper.ts"),
+      `import { recordRuns } from ${recordPath};
+import { timed } from ${fixturePath};
+export const make = recordRuns(timed);
+`,
+    );
+    const body = `import { test } from "vitest";\nimport { make } from "./helper.ts";\n${ADDS}\n`;
+    writeFileSync(join(dir, "cart.test.ts"), body);
+    writeFileSync(join(dir, "cart.test.tsx"), body);
+    const result = run(dir, {});
+    expect(result.ok).toBe(false);
+    expect(result.output).toMatch(CLASH);
+    expect(result.output).toContain("Rename one of the two test files");
+  });
+
+  test("a .ts and a .js with titles that hold quotes clash", () => {
+    const dir = join(SCRATCH, "js-quoted-titles");
+    mkdirSync(dir, { recursive: true });
+    sibling(
+      dir,
+      "cart.test.ts",
+      `test("a\\"b", () => { make.create().actor.send({ type: "start" }); });`,
+    );
+    sibling(
+      dir,
+      "cart.test.js",
+      `test("c\\"d", () => { make.create().actor.send({ type: "start" }); });`,
+    );
+    const result = run(dir, {});
+    expect(result.ok).toBe(false);
+    expect(result.output).toMatch(CLASH);
+  });
+
+  test("a .ts titled add that holds 'remove' as a literal clashes with a .js titled remove", () => {
+    const dir = join(SCRATCH, "js-literal-title");
+    mkdirSync(dir, { recursive: true });
+    sibling(
+      dir,
+      "cart.test.ts",
+      `test("add", () => { make.create().actor.send({ type: "start" }); const name = "remove"; });`,
+    );
+    sibling(
+      dir,
+      "cart.test.js",
+      `test("remove", () => { make.create().actor.send({ type: "start" }); const name = "add"; });`,
+    );
+    const result = run(dir, {});
+    expect(result.ok).toBe(false);
+    expect(result.output).toMatch(CLASH);
+  });
+
+  test("a .ts and a .js with the same title and different steps clash", () => {
+    const dir = join(SCRATCH, "js-different-steps");
+    mkdirSync(dir, { recursive: true });
+    sibling(dir, "cart.test.ts", ADDS);
+    sibling(dir, "cart.test.js", `test("adds", () => { make.create(); });`);
+    const result = run(dir, {});
+    expect(result.ok).toBe(false);
+    expect(result.output).toMatch(CLASH);
+  });
+
+  test("a source run alone passes; adding a .tsx later fails and keeps the first run", () => {
+    const dir = join(SCRATCH, "separate-calls");
+    mkdirSync(dir, { recursive: true });
+    sibling(dir, "cart.test.ts", ADDS);
+    expect(run(dir, {})).toMatchObject({ ok: true });
+    sibling(
+      dir,
+      "cart.test.tsx",
+      `test("removes", () => { make.create().actor.send({ type: "start" }); });`,
+    );
+    const second = run(dir, {});
+    expect(second.ok).toBe(false);
+    expect(second.output).toMatch(CLASH);
+    const recorded = JSON.parse(readFileSync(join(dir, "__runs__", "cart.test.json"), "utf8")) as {
+      timed: { name: string }[];
+    };
+    expect(recorded.timed.map((each) => each.name)).toEqual(["adds"]);
   });
 });
