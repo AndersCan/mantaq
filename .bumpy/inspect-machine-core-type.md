@@ -2,4 +2,4 @@
 "@mantaq/inspect": patch
 ---
 
-Inspect no longer takes a class named Machine, or a plain object, for a machine whose create always throws; a machine re-exported through a spread still shows its error.
+[user]: The inspector reports a machine re-exported through a spread with its create error, and no longer reports a class named Machine as a machine.
