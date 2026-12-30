@@ -37,9 +37,12 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
-  await browser?.close();
-  await server?.close();
+  const closed = await Promise.allSettled([browser?.close(), server?.close()]);
   rmSync(cacheDir, { recursive: true, force: true });
+  const [failed] = closed.filter(
+    (each): each is PromiseRejectedResult => each.status === "rejected",
+  );
+  if (failed) throw failed.reason;
 });
 
 /** A shop order that runs through ten states, one event each, so its drawing runs wide. */

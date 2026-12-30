@@ -32,9 +32,12 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
-  await browser?.close();
-  await server?.close();
+  const closed = await Promise.allSettled([browser?.close(), server?.close()]);
   rmSync(cacheDir, { recursive: true, force: true });
+  const [failed] = closed.filter(
+    (each): each is PromiseRejectedResult => each.status === "rejected",
+  );
+  if (failed) throw failed.reason;
 });
 
 test("a message between two machines is a dotted line, and an arrow's click still wins", async () => {
