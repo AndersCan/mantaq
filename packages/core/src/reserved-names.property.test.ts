@@ -61,19 +61,21 @@ test.each(RESERVED)(
 test.each(RESERVED)(
   "a constructor that throws on %s leaves the shared clock advanceable",
   (name) => {
-    const clock = VirtualClock();
     const idle = state("idle")();
     const reserved: AnyStateRef = state(name)();
     const poke = event("poke")();
-    expect(() =>
-      Actor({ inputs: [poke], states: [reserved], initial: reserved, clock, setup: () => {} }),
-    ).toThrow(`[Actor] state name "${name}" is reserved`);
-    const declared: AnyStateRef[] = [idle];
-    expect(() =>
-      Actor({ inputs: [poke], states: declared, initial: reserved, clock, setup: () => {} }),
-    ).toThrow(`[Actor] initial state "${name}" not found`);
-    Actor({ inputs: [poke], states: [idle], initial: idle, clock, setup: () => {} });
-    expect(() => clock.advance(1)).not.toThrow();
+    const cases: { states: AnyStateRef[]; message: string }[] = [
+      { states: [reserved], message: `[Actor] state name "${name}" is reserved` },
+      { states: [idle], message: `[Actor] initial state "${name}" not found` },
+    ];
+    for (const { states, message } of cases) {
+      const clock = VirtualClock();
+      expect(() =>
+        Actor({ inputs: [poke], states, initial: reserved, clock, setup: () => {} }),
+      ).toThrow(message);
+      Actor({ inputs: [poke], states: [idle], initial: idle, clock, setup: () => {} });
+      expect(() => clock.advance(1)).not.toThrow();
+    }
   },
 );
 
