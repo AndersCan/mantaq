@@ -174,3 +174,16 @@ void test("a ts block ends at its own closing fence when its body holds a langua
     ],
   );
 });
+
+void test("a ts block in a file with Windows line endings is extracted without its carriage returns", () => {
+  const source = "```ts\r\nconst a = 1;\r\n```\r\n\r\n```ts\r\nconst b = 2;\r\n```\r\n";
+  const blocks = extractTsBlocks(source);
+  assert.deepEqual(
+    blocks.map(({ line, code }) => ({ line, code })),
+    [
+      { line: 1, code: "const a = 1;" },
+      { line: 5, code: "const b = 2;" },
+    ],
+  );
+  assert.ok(blocks.every((block) => !block.code.includes("\r")));
+});
