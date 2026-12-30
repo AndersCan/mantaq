@@ -172,7 +172,7 @@ function markerOf(before: string[]): string | undefined {
  * A `skip` or `separate` marker on the previous non-blank line flags the block (see snippetChains).
  */
 export function extractTsBlocks(source: string): TsBlock[] {
-  const lines = source.split("\n");
+  const lines = source.split(/\r?\n/);
   const blocks: TsBlock[] = [];
   for (let index = 0; index < lines.length; index++) {
     const [, space, fence, language] = lines[index].match(FENCE) ?? [];
