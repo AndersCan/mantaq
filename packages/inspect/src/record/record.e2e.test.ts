@@ -46,13 +46,19 @@ function claimFolder(runsFile: string): string {
   return join(tmpdir(), `mantaq-runs-1-${user}`, hash);
 }
 
-function run(dir: string, env: Record<string, string>): { ok: boolean; output: string } {
+interface RunOptions {
+  env?: Record<string, string>;
+  /** Test files to run; none runs them all. */
+  filters?: string[];
+}
+
+function run(dir: string, options: RunOptions = {}): { ok: boolean; output: string } {
   const result = spawnSync(
     join(PACKAGE, "node_modules/.bin/vp"),
-    ["test", "run", "--root", dir, "--silent=false"],
+    ["test", "run", "--root", dir, "--silent=false", ...(options.filters ?? [])],
     {
       cwd: PACKAGE,
-      env: { ...process.env, CI: "", FORCE_COLOR: "0", NO_COLOR: "1", ...env },
+      env: { ...process.env, CI: "", FORCE_COLOR: "0", NO_COLOR: "1", ...options.env },
       encoding: "utf8",
     },
   );
@@ -83,7 +89,7 @@ test("two actors", () => {
 describe("recordRuns", () => {
   test("the fixture records itself into its committed file", () => {
     const committed = readFileSync(join(HERE, "../fixtures/__runs__/timed.test.json"), "utf8");
-    const result = run(join(HERE, "../fixtures"), { CI: "1" });
+    const result = run(join(HERE, "../fixtures"), { env: { CI: "1" } });
     expect(result).toMatchObject({ ok: true });
     expect(committed).toContain('"times out"');
   });
@@ -112,7 +118,7 @@ test("same", () => { make.create().actor.send({ type: "start" }); });`,
     run(dir, {});
     const recorded = JSON.parse(readFileSync(file, "utf8")) as { timed: { name: string }[] };
     expect(recorded.timed.map((each) => each.name)).toEqual(["same", "same #2"]);
-    expect(run(dir, { CI: "1" })).toMatchObject({ ok: true });
+    expect(run(dir, { env: { CI: "1" } })).toMatchObject({ ok: true });
   });
 
   test("tests that run at the same time are not recorded and warn", () => {
@@ -147,7 +153,7 @@ test.concurrent("fails", async () => { make.create(); await later(); throw new E
     const file = testFile(dir, PASSING);
     run(dir, {});
     writeFileSync(file, readFileSync(file, "utf8").replace('"one"', '"uno"'));
-    const result = run(dir, { CI: "1" });
+    const result = run(dir, { env: { CI: "1" } });
     expect(result.ok).toBe(false);
     expect(result.output).toContain("is out of date");
   });
@@ -459,7 +465,7 @@ describe("recordRuns plays the page's walk with effects held", () => {
         fixture: REMEMBERED,
         factory: "rememberedAsk",
       });
-      const result = run(dir, { GITHUB_ACTIONS: "" });
+      const result = run(dir, { env: { GITHUB_ACTIONS: "" } });
       const line = result.output.split("\n").find((each) => each.includes("recordRuns: run"));
       const text = readFileSync(file, "utf8");
       expect({
@@ -746,7 +752,7 @@ export const make = recordRuns(timed);
     expect(recorded.timed.map((each) => each.name)).toEqual(["adds"]);
   });
 
-  test("a .ts run in one call and a differing .js run alone later clash, and keep the first run", () => {
+  test("a .ts run in one call and a differing .js run alone later passes", () => {
     const dir = join(SCRATCH, "separate-calls-js");
     mkdirSync(dir, { recursive: true });
     sibling(dir, "cart.test.ts", ADDS);
@@ -756,12 +762,6 @@ export const make = recordRuns(timed);
       "cart.test.js",
       `test("removes", () => { make.create().actor.send({ type: "start" }); });`,
     );
-    const second = run(dir, {});
-    expect(second.ok).toBe(false);
-    expect(second.output).toMatch(CLASH);
-    const recorded: { timed: Array<{ name: string }> } = JSON.parse(
-      readFileSync(join(dir, "__runs__", "cart.test.json"), "utf8"),
-    );
-    expect(recorded.timed.map((each) => each.name)).toEqual(["adds"]);
+    expect(run(dir, { filters: ["cart.test.js"] })).toMatchObject({ ok: true });
   });
 });

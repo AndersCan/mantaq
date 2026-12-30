@@ -39,19 +39,6 @@ function readClaim(path: string): Claim | undefined {
   return Either.isLeft(read) ? undefined : read[1];
 }
 
-/** The `id` and test name of each run in a runs text, as `id name` keys. */
-function testNamesOf(text: string): Set<string> {
-  const parsed = Either.from((): Record<string, Array<{ name: string }>> => JSON.parse(text));
-  if (Either.isLeft(parsed)) return new Set();
-  return new Set(
-    Object.entries(parsed[1]).flatMap(([id, list]) => list.map((each) => `${id} ${each.name}`)),
-  );
-}
-
-function isWithin(part: Set<string>, whole: Set<string>): boolean {
-  return [...part].every((key) => whole.has(key));
-}
-
 /** Notes what `testPath` recorded, and names another test file that records to the same runs file. */
 export function claimRuns(options: ClaimRunsOptions): string | undefined {
   const { testPath, file, runs, done } = options;
@@ -73,14 +60,7 @@ export function claimRuns(options: ClaimRunsOptions): string | undefined {
     }
     if (COMPILED.test(name) === COMPILED.test(self)) return true;
     // Compiled output beside its source records the same runs: compare both once they have ended.
-    // A note from an earlier vitest call is still a claim, since its file is unchanged.
-    const sameCall = other.call === call;
-    const stale = sameCall && other.at < changed;
-    const differs = other.done && other.runs !== runs;
-    if (stale || !differs) return false;
-    if (done) return true;
-    // A run file is written after each test: a run still going clashes only where it has a test the other lacks.
-    const isPart = isWithin(testNamesOf(runs), testNamesOf(other.runs));
-    return !isPart;
+    const same = other.call === call && other.at >= changed;
+    return same && done && other.done && other.runs !== runs;
   });
 }
