@@ -2,12 +2,13 @@ import { VirtualClock } from "@mantaq/core";
 import type { AnyActor, ErrorInfo, Machine } from "@mantaq/core";
 import { Either } from "@mantaq/utils";
 import type { VizJson, VizStep } from "@mantaq/viz";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { afterEach, expect } from "vite-plus/test";
+import { afterAll, afterEach, expect } from "vite-plus/test";
 import { messageOf, otherActorsOf } from "@mantaq/viz/internal";
 import type { FuzzTarget } from "../fuzz/run.ts";
 import { replaySteps } from "../live-page/replay.ts";
+import { claimRuns } from "./claims.ts";
 import { heldSteps, normalizeRun, RUN_DROPPED } from "./runs.ts";
 
 interface Recorded {
@@ -76,53 +77,26 @@ function textOf(runs: Map<string, Recorded[]>): string {
 }
 
 const SCRIPT = /\.[cm]?[jt]sx?$/;
-const COMPILED = /\.[cm]?jsx?$/;
-const IMPORTS_RECORD = /^\s*import\s*\{[^}]*\brecordRuns\b[^}]*\}\s*from/m;
 
 function sidecarOf(testPath: string): string {
   return join(dirname(testPath), "__runs__", `${basename(testPath).replace(SCRIPT, "")}.json`);
 }
 
-interface HasTitleOptions {
-  title: string;
+interface ClaimOptions {
+  /** The file has run all its tests, so its runs are complete. */
+  done: boolean;
 }
 
-/** True when `text` holds the title as a whole string literal, so `adds` does not hold `add`. */
-function hasTitle(text: string, options: HasTitleOptions): boolean {
-  const { title } = options;
-  return (
-    text.includes(`"${title}"`) || text.includes(`'${title}'`) || text.includes(`\`${title}\``)
-  );
-}
-
-interface ClashOfOptions {
-  title: string;
-}
-
-/** Another test file next to `testPath` that records to the same runs file, or undefined. */
-function clashOf(testPath: string, options: ClashOfOptions): string | undefined {
-  const dir = dirname(testPath);
-  const self = basename(testPath);
+/** Fails when another test file recorded to the runs file of `testPath`; call it before every write. */
+function claim(testPath: string, options: ClaimOptions): void {
+  const runs = files.get(testPath);
+  if (runs === undefined) return;
   const file = sidecarOf(testPath);
-  const listing = Either.from(() => readdirSync(dir));
-  if (Either.isLeft(listing)) return undefined;
-  const { title } = options;
-  const selfText = Either.from(() => readFileSync(testPath, "utf8"));
-  return listing[1].find((name) => {
-    if (name === self || !SCRIPT.test(name)) return false;
-    if (sidecarOf(join(dir, name)) !== file) return false;
-    const text = Either.from(() => readFileSync(join(dir, name), "utf8"));
-    if (Either.isLeft(text) || !IMPORTS_RECORD.test(text[1])) return false;
-    // Compiled output beside its source holds the same tests: it clashes only when the titles differ.
-    if (COMPILED.test(name) !== COMPILED.test(self)) {
-      return (
-        Either.isRight(selfText) &&
-        hasTitle(selfText[1], { title }) &&
-        !hasTitle(text[1], { title })
-      );
-    }
-    return true;
-  });
+  const clash = claimRuns({ testPath, file, runs: textOf(runs), done: options.done });
+  if (clash === undefined) return;
+  throw new Error(
+    `recordRuns: "${basename(testPath)}" and "${clash}" both record to __runs__/${basename(file)}, so one would overwrite the other. Rename one of the two test files.`,
+  );
 }
 
 function check(file: string, id: string, run: Recorded): void {
@@ -140,19 +114,13 @@ interface FlushOptions {
   each: Pending;
   run: Recorded;
   runs: Map<string, Recorded[]>;
-  title: string;
 }
 
 function flush(options: FlushOptions): void {
-  const { each, run, runs, title } = options;
+  const { each, run, runs } = options;
   const { testPath, id } = each;
   const file = sidecarOf(testPath);
-  const clash = clashOf(testPath, { title });
-  if (clash !== undefined) {
-    throw new Error(
-      `recordRuns: "${basename(testPath)}" and "${clash}" both record to __runs__/${basename(file)}, so one would overwrite the other. Rename one of the two test files.`,
-    );
-  }
+  claim(testPath, { done: false });
   if (process.env["CI"]) return check(file, id, run);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, textOf(runs));
@@ -228,11 +196,7 @@ function boardLine(each: Pending): string {
   return `on the board: ?${query}`;
 }
 
-interface FinishOptions {
-  title: string;
-}
-
-function finish(attempt: Pending[], options: FinishOptions): void {
+function finish(attempt: Pending[]): void {
   const counts = new Map<string, number>();
   const dropped: string[] = [];
   for (const each of attempt) {
@@ -261,7 +225,7 @@ function finish(attempt: Pending[], options: FinishOptions): void {
     files.set(each.testPath, runs);
     runs.set(each.id, list);
     list.push(run);
-    flush({ each, run, runs, title: options.title });
+    flush({ each, run, runs });
   }
   if (dropped.length > 0) throw new Error(dropped.join("\n"));
 }
@@ -276,7 +240,12 @@ afterEach(({ task }) => {
   }
   const failed = task.result?.state === "fail";
   if (failed) for (const each of attempt) console.log(boardLine(each));
-  if (!failed) finish(attempt, { title: task.name });
+  if (!failed) finish(attempt);
+});
+
+// A compiled copy is told from another test file by all its runs, so when both have ended.
+afterAll(() => {
+  for (const testPath of files.keys()) claim(testPath, { done: true });
 });
 
 /**
