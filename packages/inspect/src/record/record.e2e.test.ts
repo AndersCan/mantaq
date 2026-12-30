@@ -745,4 +745,23 @@ export const make = recordRuns(timed);
     };
     expect(recorded.timed.map((each) => each.name)).toEqual(["adds"]);
   });
+
+  test("a .ts run in one call and a differing .js run alone later clash, and keep the first run", () => {
+    const dir = join(SCRATCH, "separate-calls-js");
+    mkdirSync(dir, { recursive: true });
+    sibling(dir, "cart.test.ts", ADDS);
+    expect(run(dir, {})).toMatchObject({ ok: true });
+    sibling(
+      dir,
+      "cart.test.js",
+      `test("removes", () => { make.create().actor.send({ type: "start" }); });`,
+    );
+    const second = run(dir, {});
+    expect(second.ok).toBe(false);
+    expect(second.output).toMatch(CLASH);
+    const recorded: { timed: Array<{ name: string }> } = JSON.parse(
+      readFileSync(join(dir, "__runs__", "cart.test.json"), "utf8"),
+    );
+    expect(recorded.timed.map((each) => each.name)).toEqual(["adds"]);
+  });
 });
