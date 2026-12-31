@@ -7,7 +7,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { mantaqViz } from "./vite.ts";
 import type { ViteDevServer } from "vite";
-import { cleanUp } from "@mantaq/viz/internal";
+import { cleanUp } from "../../../viz/src/viewer/viewport/clean-up.ts";
 import { Either } from "@mantaq/utils";
 
 let server: ViteDevServer;

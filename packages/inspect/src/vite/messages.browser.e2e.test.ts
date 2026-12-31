@@ -7,7 +7,7 @@ import type { ViteDevServer } from "vite";
 import { chromium } from "playwright";
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vite-plus/test";
-import { cleanUp } from "@mantaq/viz/internal";
+import { cleanUp } from "../../../viz/src/viewer/viewport/clean-up.ts";
 import { Either } from "@mantaq/utils";
 
 let server: ViteDevServer;

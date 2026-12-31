@@ -190,6 +190,22 @@ test("hooked", () => { actor.send({ type: "start" }); });`,
     },
   );
 
+  test.skipIf(!config.fullSweep)("a retried test is recorded once under its plain name", () => {
+    const dir = join(SCRATCH, "retry");
+    const file = testFile(
+      dir,
+      `let tries = 0;
+test("flaky", { retry: 2 }, () => {
+  make.create().actor.send({ type: "start" });
+  tries += 1;
+  expect(tries).toBe(2);
+});`,
+    );
+    run(dir, {});
+    const recorded = JSON.parse(readFileSync(file, "utf8")) as { timed: { name: string }[] };
+    expect(recorded.timed.map((each) => each.name)).toEqual(["flaky"]);
+  });
+
   test.skipIf(!config.fullSweep)(
     "a Map payload is not recorded and warns, an empty object is kept",
     () => {
