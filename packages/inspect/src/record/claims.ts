@@ -1,9 +1,18 @@
 import { Either } from "@mantaq/utils";
 import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { isMainThread } from "node:worker_threads";
+import { config } from "../config.ts";
 
 /** What one test file last recorded, kept in the temp folder for the other files of its runs file. */
 interface Claim {
@@ -39,6 +48,35 @@ function readClaim(path: string): Claim | undefined {
   return Either.isLeft(read) ? undefined : read[1];
 }
 
+/** The recorded tests of a claim, as `id` and `name` pairs. */
+function namesOf(runs: string): Set<string> {
+  const read = Either.from((): Record<string, { name: string }[]> => JSON.parse(runs));
+  if (Either.isLeft(read)) return new Set();
+  return new Set(
+    Object.entries(read[1]).flatMap(([id, list]) => list.map((each) => `${id}\n${each.name}`)),
+  );
+}
+
+/** One set holds the other: two copies of a test file reach the same tests in the same order. */
+function nested(a: Set<string>, b: Set<string>): boolean {
+  const [small, big] = a.size <= b.size ? [a, b] : [b, a];
+  return [...small].every((each) => big.has(each));
+}
+
+/**
+ * Whether another file's claim clashes with ours, when both are the same kind and record one runs file.
+ * Compiled output beside its source records the same runs. Before either ends, a copy has only got
+ * further, so its tests are a subset of the other's. Without CI nothing is compared to the file, so a
+ * clash found here stops the write before it happens.
+ */
+function clashesWith(other: Claim, name: string, mine: Claim, self: string): boolean {
+  if (other.call !== mine.call || other.at < mine.changed) return false;
+  // Of two files whose tests differ, only the one that claimed later withdraws; the earlier keeps its runs.
+  const later = other.at < mine.at || (other.at === mine.at && name < self);
+  if (!config.ci && !nested(namesOf(other.runs), namesOf(mine.runs))) return later;
+  return mine.done && other.done && other.runs !== mine.runs && later;
+}
+
 /** Notes what `testPath` recorded, and names another test file that records to the same runs file. */
 export function claimRuns(options: ClaimRunsOptions): string | undefined {
   const { testPath, file, runs, done } = options;
@@ -52,15 +90,16 @@ export function claimRuns(options: ClaimRunsOptions): string | undefined {
   const draft = join(folder, `.${process.pid}-${self}`);
   writeFileSync(draft, JSON.stringify(mine));
   renameSync(draft, join(folder, self));
-  return readdirSync(folder).find((name) => {
+  const clash = readdirSync(folder).find((name) => {
     if (name === self || name.startsWith(".")) return false;
     const other = readClaim(join(folder, name));
     if (other === undefined || other.changed !== changedAt(join(dirname(testPath), name))) {
       return false;
     }
     if (COMPILED.test(name) === COMPILED.test(self)) return true;
-    // Compiled output beside its source records the same runs: compare both once they have ended.
-    const same = other.call === call && other.at >= changed;
-    return same && done && other.done && other.runs !== runs;
+    return clashesWith(other, name, mine, self);
   });
+  // The file that clashes withdraws its note, so the other file never sees it and keeps its runs whole.
+  if (clash !== undefined) rmSync(join(folder, self), { force: true });
+  return clash;
 }

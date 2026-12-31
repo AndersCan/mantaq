@@ -713,6 +713,48 @@ export const make = recordRuns(timed);
     expect(result.output).toMatch(CLASH);
   });
 
+  test("a .ts and a .js with other titles in one call: the file keeps one whole file's runs", () => {
+    const dir = join(SCRATCH, "js-one-call-whole");
+    mkdirSync(dir, { recursive: true });
+    sibling(
+      dir,
+      "cart.test.ts",
+      `${ADDS}\ntest("adds again", () => { make.create().actor.send({ type: "start" }); });`,
+    );
+    sibling(
+      dir,
+      "cart.test.js",
+      `test("removes", () => { make.create().actor.send({ type: "start" }); });`,
+    );
+    const result = run(dir, {});
+    expect(result.ok).toBe(false);
+    expect(result.output).toMatch(CLASH);
+    const recorded: { timed: { name: string }[] } = JSON.parse(
+      readFileSync(join(dir, "__runs__", "cart.test.json"), "utf8"),
+    );
+    const names: string[] = [];
+    for (const each of recorded.timed) names.push(each.name);
+    expect([["adds", "adds again"], ["removes"]]).toContainEqual(names);
+  });
+
+  test("with CI set, a .ts and a .js with other titles in one call clash once both have ended", () => {
+    const dir = join(SCRATCH, "js-one-call-ci");
+    mkdirSync(dir, { recursive: true });
+    sibling(
+      dir,
+      "cart.test.ts",
+      `${ADDS}\ntest("adds again", () => { make.create().actor.send({ type: "start" }); });`,
+    );
+    sibling(
+      dir,
+      "cart.test.js",
+      `test("removes", () => { make.create().actor.send({ type: "start" }); });`,
+    );
+    const result = run(dir, { env: { CI: "1" } });
+    expect(result.ok).toBe(false);
+    expect(result.output).toMatch(CLASH);
+  });
+
   test("a source deleted since its note is not a clash, so a renamed source passes", () => {
     const dir = join(SCRATCH, "deleted-source");
     mkdirSync(dir, { recursive: true });
@@ -733,7 +775,7 @@ export const make = recordRuns(timed);
     expect(run(dir, {})).toMatchObject({ ok: true });
   });
 
-  test("a source run alone passes; adding a .tsx later fails and keeps the first run", () => {
+  test("a source run alone passes; adding a .tsx later fails and keeps one whole run", () => {
     const dir = join(SCRATCH, "separate-calls");
     mkdirSync(dir, { recursive: true });
     sibling(dir, "cart.test.ts", ADDS);
@@ -749,7 +791,10 @@ export const make = recordRuns(timed);
     const recorded = JSON.parse(readFileSync(join(dir, "__runs__", "cart.test.json"), "utf8")) as {
       timed: { name: string }[];
     };
-    expect(recorded.timed.map((each) => each.name)).toEqual(["adds"]);
+    // Both files record again in one call, so which claimed first is worker timing: either whole run may stay.
+    const names: string[] = [];
+    for (const each of recorded.timed) names.push(each.name);
+    expect([["adds"], ["removes"]]).toContainEqual(names);
   });
 
   test("a .ts run in one call and a differing .js run alone later passes", () => {
