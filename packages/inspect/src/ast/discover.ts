@@ -1,5 +1,7 @@
 import type { VizField, VizJson } from "@mantaq/viz";
+import { dirname, join } from "node:path";
 import ts from "typescript";
+import { parsePackageName } from "./parse-package-name.ts";
 import { fieldsOf, fieldsOfAny, samplesOfAny } from "./payloads.ts";
 import type { LoadedSource } from "./program.ts";
 
@@ -216,8 +218,21 @@ function fieldsFromTypes(
   return Object.fromEntries(entries);
 }
 
-/** Core's package, in the workspace (`packages/core`) or installed (`@mantaq/core`). */
-const CORE_FILE = /[\\/](?:packages[\\/]core|@mantaq[\\/]core)[\\/]/;
+/** Core's package name, the same in the workspace (`packages/core`) and installed (`node_modules`). */
+const CORE_PACKAGE = "@mantaq/core";
+
+/** The `name` of the nearest package.json at or above the file, or undefined when there is none. */
+function packageNameOf(fileName: string): string | undefined {
+  let dir = dirname(fileName);
+  for (;;) {
+    const manifest = join(dir, "package.json");
+    const text = ts.sys.readFile(manifest);
+    if (text !== undefined) return parsePackageName(text);
+    const parent = dirname(dir);
+    if (parent === dir) return undefined;
+    dir = parent;
+  }
+}
 
 /**
  * True when the `create` of the type is declared by core's `Machine` interface. Decided by the
@@ -230,7 +245,7 @@ function declaredByCore(type: ts.Type): boolean {
     return (
       ts.isInterfaceDeclaration(owner) &&
       owner.name.text === "Machine" &&
-      CORE_FILE.test(owner.getSourceFile().fileName)
+      packageNameOf(owner.getSourceFile().fileName) === CORE_PACKAGE
     );
   });
 }
