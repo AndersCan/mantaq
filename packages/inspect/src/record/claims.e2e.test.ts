@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isMainThread } from "node:worker_threads";
@@ -48,6 +48,10 @@ describe("claimRuns", () => {
     const second = join(dir, "b.test.js");
     writeFileSync(first, "");
     writeFileSync(second, "");
+    // Written long before either claims, so no file's mtime is later than a claim's time, whatever the clock.
+    const past = new Date(Date.now() - 60_000);
+    utimesSync(first, past, past);
+    utimesSync(second, past, past);
     // Both ended, so the clash holds with CI set too: CI compares only finished files.
     expect(claimRuns({ testPath: first, file, runs: runsOf("one"), done: true })).toBeUndefined();
     expect(claimRuns({ testPath: second, file, runs: runsOf("two"), done: true })).toBe(
