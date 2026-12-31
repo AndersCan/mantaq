@@ -171,7 +171,7 @@ const evt = move.create({ x: 1, y: 2 }); // { type: "MOVE", payload: { x: 1, y: 
 if (move.is(evt)) evt.payload.x; // narrowed
 ```
 
-`is()` is true only for the object `create()` made. A payload-less event reaches handlers, effects and `on("transition")` as a copy with `payload: {}`, for which `is()` is false: compare `event.type` there.
+`is()` is true only for the object `create()` made. A payload-less event (no payload, or `undefined`) reaches handlers, effects and `on("transition")` as a copy with `payload: {}`, for which `is()` is false: compare `event.type` there. A `null` payload reaches them as `null`, on the object that was sent.
 
 ### Context
 
@@ -585,7 +585,7 @@ type AnyEventRef = EventRef<string, object | void>;
 
 ### InternalEvent
 
-Runtime event shape: `{ type: string; payload?: unknown }`. The structural contract the queue, effects, and region wiring move. Public despite the prefix; it is the allowlist exception. Handlers always receive a `payload`. A payload-less event is normalized to `payload: {}` at the dispatch boundary, so payload-reading handlers never hit `undefined`.
+Runtime event shape: `{ type: string; payload?: unknown }`. The structural contract the queue, effects, and region wiring move. Public despite the prefix; it is the allowlist exception. A payload-less event (`undefined`) is normalized to `payload: {}` at the dispatch boundary, so payload-reading handlers never hit `undefined`. A `null` payload is passed as is.
 
 ```ts
 type InternalEvent = { type: string; payload?: unknown };
