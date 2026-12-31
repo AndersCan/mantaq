@@ -613,6 +613,27 @@ describe("Actor payload normalization", () => {
     actor.send(update.create({ codeSize: 3 }));
     expect(seen).toEqual({ codeSize: 3 });
   });
+
+  test("a null payload reaches the handler as null", () => {
+    const idle = state("idle")();
+    const startEvent = event("GO")<{ n: number }>();
+    let seen: unknown = "unset";
+    const actor = Actor({
+      inputs: [startEvent],
+      states: [idle],
+      initial: idle,
+      setup: (m) => {
+        m.state(idle).on(startEvent, {
+          handler: (e) => {
+            seen = e.payload;
+            return {};
+          },
+        });
+      },
+    });
+    actor.send({ type: "GO", payload: null } as never);
+    expect(seen).toBeNull();
+  });
 });
 
 describe("Actor snapshot payload", () => {
