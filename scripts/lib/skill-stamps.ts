@@ -20,7 +20,7 @@ const NAMED = /(@mantaq\/[\w-]+)`?(?:(?:@|:?\s*)`?v?(\d+\.\d+))?/g;
 export function checkStamps(source: string, options: StampOptions): StampCheck {
   const problems: StampCheck["problems"] = [];
   let isStamped = false;
-  const lines = source.split("\n");
+  const lines = source.split(/\r\n|\r|\n/);
   for (const [start, first] of lines.entries()) {
     if (!/written against/i.test(first)) continue;
     const named = namesInStamp(lines, { start });
