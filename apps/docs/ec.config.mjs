@@ -11,7 +11,8 @@ const lineBreaks = definePlugin({
     postprocessRenderedLine: ({ codeBlock, lineIndex, line, renderData }) => {
       const code = select(".code", renderData.lineAst);
       // Expressive Code draws an empty line with a line break, which that conversion adds to its own.
-      if (line.text === "" && code) code.children = [{ type: "text", value: " " }];
+      // The span is where it puts the `+` or `-` of an added or removed line.
+      if (line.text === "" && code) code.children = [h("span", " ")];
       if (lineIndex === codeBlock.getLines().length - 1) return;
       code?.children.push(h("span", { hidden: true, style: "display:none!important" }, "\n"));
     },
