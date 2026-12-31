@@ -349,9 +349,8 @@ export interface VizDriver {
   /**
    * Outcome of each step from the current position, on a throwaway copy with effect bodies held;
    * the live actor is untouched. Entry i is null when the copy diverges from the live actor in the
-   * machine, regions, returned machines or map children, or in the machine's context (after a real
-   * effect run, also the payload and context of every part: a timer may have changed them), or the
-   * step throws in the driver itself.
+   * machine, regions, returned machines, map children or context, or the step throws in the driver
+   * itself. With `effectMode` "real", payloads are compared too.
    */
   dryRun?(steps: ReadonlyArray<VizStep>): Array<VizLiveStep | null>;
   /**
