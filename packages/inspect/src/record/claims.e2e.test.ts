@@ -23,9 +23,10 @@ describe("claimRuns", () => {
     writeFileSync(sibling, "");
     const testPath = join(dir, "cart.test.ts");
     writeFileSync(testPath, "");
+    const user = process.getuid?.() ?? "user";
     const folder = join(
       tmpdir(),
-      `mantaq-runs-1-${process.getuid?.() ?? "user"}`,
+      `mantaq-runs-1-${user}`,
       createHash("sha256").update(file).digest("hex"),
     );
     const call = isMainThread ? process.ppid : process.pid;
