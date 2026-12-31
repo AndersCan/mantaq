@@ -6,3 +6,4 @@ export type { ActorMapLike, FoundMaps, MapListener } from "./watch/parts/maps.ts
 export { messageOf } from "./watch/parts/message-of.ts";
 export { contextJson, jsonOf } from "./watch/parts/parse-json.ts";
 export { encodeLiveStep } from "./moves.ts";
+export { cleanUp } from "./viewer/viewport/clean-up.ts";

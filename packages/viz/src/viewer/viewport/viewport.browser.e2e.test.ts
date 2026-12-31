@@ -4,11 +4,13 @@ import { browserTestEnv } from "./env.ts";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import { join } from "node:path";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import type { Point } from "./zoom.ts";
 import { tmpdir } from "node:os";
 import type { viewportOf } from "./viewport.ts";
 import type { ViteDevServer } from "vite";
+import { cleanUp } from "./clean-up.ts";
+import { Either } from "@mantaq/utils";
 
 declare global {
   interface Window {
@@ -40,12 +42,8 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
-  const closed = await Promise.allSettled([browser?.close(), server?.close()]);
-  rmSync(cacheDir, { recursive: true, force: true });
-  const [failed] = closed.filter(
-    (each): each is PromiseRejectedResult => each.status === "rejected",
-  );
-  if (failed) throw failed.reason;
+  const cleaned = await cleanUp([browser?.close(), server?.close()], { folder: cacheDir });
+  if (Either.isLeft(cleaned)) throw Either.getLeft(cleaned);
 });
 
 interface Layout {

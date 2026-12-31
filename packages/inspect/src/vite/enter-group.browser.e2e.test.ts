@@ -3,10 +3,12 @@ import type { Browser, Page } from "playwright";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import { join } from "node:path";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { mantaqViz } from "./vite.ts";
 import type { ViteDevServer } from "vite";
+import { cleanUp } from "@mantaq/viz/internal";
+import { Either } from "@mantaq/utils";
 
 let server: ViteDevServer;
 let browser: Browser;
@@ -31,12 +33,8 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
-  const closed = await Promise.allSettled([browser?.close(), server?.close()]);
-  rmSync(cacheDir, { recursive: true, force: true });
-  const [failed] = closed.filter(
-    (each): each is PromiseRejectedResult => each.status === "rejected",
-  );
-  if (failed) throw failed.reason;
+  const cleaned = await cleanUp([browser?.close(), server?.close()], { folder: cacheDir });
+  if (Either.isLeft(cleaned)) throw Either.getLeft(cleaned);
 });
 
 /** The drawn nodes marked current, the path above the canvas and the address bar's query. */

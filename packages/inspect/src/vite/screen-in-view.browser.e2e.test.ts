@@ -1,12 +1,14 @@
 import { mantaqViz } from "./vite.ts";
 import { join } from "node:path";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { createServer } from "vite";
 import type { ViteDevServer } from "vite";
 import { chromium } from "playwright";
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vite-plus/test";
+import { cleanUp } from "@mantaq/viz/internal";
+import { Either } from "@mantaq/utils";
 
 let server: ViteDevServer;
 let browser: Browser;
@@ -30,12 +32,8 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
-  const closed = await Promise.allSettled([browser?.close(), server?.close()]);
-  rmSync(cacheDir, { recursive: true, force: true });
-  const [failed] = closed.filter(
-    (each): each is PromiseRejectedResult => each.status === "rejected",
-  );
-  if (failed) throw failed.reason;
+  const cleaned = await cleanUp([browser?.close(), server?.close()], { folder: cacheDir });
+  if (Either.isLeft(cleaned)) throw Either.getLeft(cleaned);
 });
 
 test("shows the Screen of a state far down a tall graph inside a 1400x800 window", async () => {

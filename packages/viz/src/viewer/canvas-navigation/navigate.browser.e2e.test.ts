@@ -1,12 +1,14 @@
 import { afterAll, beforeAll, expect, test } from "vite-plus/test";
 import type { Browser, Page } from "playwright";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { browserTestEnv } from "../viewport/env.ts";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import type { ViteDevServer } from "vite";
+import { Either } from "@mantaq/utils";
+import { cleanUp } from "../viewport/clean-up.ts";
 
 declare global {
   interface Window {
@@ -39,12 +41,8 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
-  const closed = await Promise.allSettled([browser?.close(), server?.close()]);
-  rmSync(cacheDir, { recursive: true, force: true });
-  const [failed] = closed.filter(
-    (each): each is PromiseRejectedResult => each.status === "rejected",
-  );
-  if (failed) throw failed.reason;
+  const cleaned = await cleanUp([browser?.close(), server?.close()], { folder: cacheDir });
+  if (Either.isLeft(cleaned)) throw Either.getLeft(cleaned);
 });
 
 /** A shop order that runs through ten states, one event each, so its drawing runs wide. */
