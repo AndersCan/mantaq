@@ -29,3 +29,8 @@ void test("missing or non-string name/description fail", () => {
 void test("missing frontmatter fails", () => {
   assert.deepEqual(checkFrontmatter("# hi\n"), ["no frontmatter block"]);
 });
+
+void test("Windows line endings are read as LF ones", () => {
+  const source = "---\nname: x\ndescription: y\n---\n\n# Body\n";
+  assert.deepEqual(checkFrontmatter(source.replaceAll("\n", "\r\n")), []);
+});

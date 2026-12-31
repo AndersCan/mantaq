@@ -67,3 +67,31 @@ void test("a stamp region ends at a blank line, a heading or a list item", () =>
     assert.deepEqual(checkStamps(source, { versions }).problems, []);
   }
 });
+
+void test("a lone CR ends a line, so a stale version on the next line is reported at its own line", () => {
+  const source = "Intro\rWritten against: `@mantaq/core`\r`0.10`";
+  const { isStamped, problems } = checkStamps(source, { versions });
+  assert.equal(isStamped, true);
+  assert.deepEqual(
+    problems.map(({ line }) => line),
+    [2],
+  );
+});
+
+void test("a stale version in backticks or on the next line is reported at its package's line", () => {
+  const stale = [
+    "Written against: `@mantaq/core` `0.10`",
+    "Written against: `@mantaq/core`: `0.10`",
+    "Written against: `@mantaq/core`\n0.10",
+    "Written against: `@mantaq/core`\r\n`0.10`",
+  ];
+  for (const source of stale) {
+    const { isStamped, problems } = checkStamps(source, { versions });
+    assert.equal(isStamped, true);
+    assert.deepEqual(
+      problems.map(({ line }) => line),
+      [1],
+    );
+    assert.match(problems[0].message, /^@mantaq\/core stamped 0\.10, /);
+  }
+});

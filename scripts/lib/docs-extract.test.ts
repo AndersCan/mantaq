@@ -187,3 +187,9 @@ void test("a ts block in a file with Windows line endings is extracted without i
   );
   assert.ok(blocks.every((block) => !block.code.includes("\r")));
 });
+
+void test("a file with lone CR line endings gives the blocks and lines of its LF copy", () => {
+  const source = "```ts\nconst a = 1;\n```\n\n```ts\nconst b = 2;\n```\n";
+  assert.deepEqual(extractTsBlocks(source.replaceAll("\n", "\r")), extractTsBlocks(source));
+  assert.equal(extractTsBlocks(source).length, 2);
+});
