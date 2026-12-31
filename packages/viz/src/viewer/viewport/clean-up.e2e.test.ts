@@ -50,6 +50,14 @@ describe("cleanUp", () => {
     expect(Either.getLeft(result)).toBe(removeError);
   });
 
+  test("a close that rejects without a reason is reported with a message", async () => {
+    const result = await cleanUp([Promise.reject(undefined)], {
+      folder: "/unused",
+      remove: () => {},
+    });
+    expect(Either.getLeft(result)).toEqual(new Error("a close failed without a reason"));
+  });
+
   test("a close that never settles is given up after 5 s, and the folder is still removed", async () => {
     const removed: string[] = [];
     const result = await cleanUp([new Promise<void>(() => {})], {
