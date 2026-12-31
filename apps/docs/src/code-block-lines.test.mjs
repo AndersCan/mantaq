@@ -5,6 +5,8 @@ import ecConfig from "../ec.config.mjs";
 import { ExpressiveCode } from "@astrojs/starlight/expressive-code";
 
 const SOURCE = "npm create vite@latest my-app\n\ncd my-app\nnpm install";
+/** An empty line is drawn by a space. */
+const DRAWN = "npm create vite@latest my-app\n \ncd my-app\nnpm install";
 
 /** Every text node, as `textContent` or a tag stripper reads it. */
 function textContent(node) {
@@ -17,23 +19,26 @@ function textContent(node) {
 async function renderedCode(plugins) {
   const block = { code: SOURCE, language: "sh" };
   const { renderedGroupAst } = await new ExpressiveCode({ plugins }).render(block);
-  return select("code", renderedGroupAst);
+  return select("pre", renderedGroupAst);
 }
 
 test("the text of a code block keeps its line breaks", async () => {
-  expect(textContent(await renderedCode(ecConfig.plugins))).toBe(SOURCE);
+  expect(textContent(await renderedCode(ecConfig.plugins))).toBe(DRAWN);
   expect(textContent(await renderedCode([]))).toContain("my-appnpm install");
 });
 
-test("the llms.txt conversion, which breaks lines at each div, gets no extra lines", async () => {
-  const before = toText(await renderedCode([]));
-  expect(toText(await renderedCode(ecConfig.plugins))).toBe(before);
+test("the llms.txt conversion, which breaks lines at each div, keeps one empty line as one", async () => {
+  expect(toText(await renderedCode(ecConfig.plugins))).toBe(DRAWN);
+  expect(toText(await renderedCode([]))).toBe(
+    "npm create vite@latest my-app\n\n\ncd my-app\nnpm install",
+  );
 });
 
 test("a line break is not drawn: the page's CSS reset overrides `hidden` alone", async () => {
   const breaks = selectAll("span[hidden]", await renderedCode(ecConfig.plugins));
-  // One per line, but none for the empty line and the last line.
+  // One per line, but none for the last line.
   expect(breaks.map((each) => each.properties.style)).toEqual([
+    "display:none!important",
     "display:none!important",
     "display:none!important",
   ]);
