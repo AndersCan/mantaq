@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isMainThread } from "node:worker_threads";
@@ -48,6 +48,10 @@ describe("claimRuns", () => {
     const second = join(dir, "b.test.js");
     writeFileSync(first, "");
     writeFileSync(second, "");
+    // Both written long before either claims: a claim's time is whole milliseconds, a file's mtime is not.
+    const past = new Date(Date.now() - 60_000);
+    utimesSync(first, past, past);
+    utimesSync(second, past, past);
     expect(claimRuns({ testPath: first, file, runs: runsOf("one"), done: false })).toBeUndefined();
     expect(claimRuns({ testPath: second, file, runs: runsOf("two"), done: false })).toBe(
       "a.test.ts",
