@@ -71,11 +71,10 @@ function nested(a: Set<string>, b: Set<string>): boolean {
  */
 function clashesWith(other: Claim, name: string, mine: Claim, self: string): boolean {
   if (other.call !== mine.call || other.at < mine.changed) return false;
-  if (!config.ci && !nested(namesOf(other.runs), namesOf(mine.runs))) {
-    // Of two files whose tests differ, only the one that claimed later withdraws; the earlier keeps its runs.
-    return other.at < mine.at || (other.at === mine.at && name < self);
-  }
-  return mine.done && other.done && other.runs !== mine.runs;
+  // Of two files whose tests differ, only the one that claimed later withdraws; the earlier keeps its runs.
+  const later = other.at < mine.at || (other.at === mine.at && name < self);
+  if (!config.ci && !nested(namesOf(other.runs), namesOf(mine.runs))) return later;
+  return mine.done && other.done && other.runs !== mine.runs && later;
 }
 
 /** Notes what `testPath` recorded, and names another test file that records to the same runs file. */

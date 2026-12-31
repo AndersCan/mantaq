@@ -60,4 +60,40 @@ describe("claimRuns", () => {
     // The later file withdrew, so the earlier one sees no clash and keeps its runs.
     expect(claimRuns({ testPath: first, file, runs: runsOf("one"), done: true })).toBeUndefined();
   });
+
+  test("of two finished files whose tests nest, only the later claim withdraws", () => {
+    const { dir, file } = scratch();
+    // Named so the later-named file claims second on a tie in the clock.
+    const first = join(dir, "cart.test.js");
+    const second = join(dir, "cart.test.ts");
+    writeFileSync(first, "");
+    writeFileSync(second, "");
+    const past = new Date(Date.now() - 60_000);
+    utimesSync(first, past, past);
+    utimesSync(second, past, past);
+    const both = JSON.stringify({ cart: [{ name: "adds" }, { name: "adds again" }] });
+    const one = JSON.stringify({ cart: [{ name: "adds" }] });
+    // The later file's note is already there, as when both files end at once.
+    const call = isMainThread ? process.ppid : process.pid;
+    const user = process.getuid?.() ?? "user";
+    const folder = join(
+      tmpdir(),
+      `mantaq-runs-1-${user}`,
+      createHash("sha256").update(file).digest("hex"),
+    );
+    mkdirSync(folder, { recursive: true });
+    const note = {
+      call,
+      changed: statSync(second).mtimeMs,
+      at: Date.now() + 1000,
+      done: true,
+      runs: one,
+    };
+    writeFileSync(join(folder, "cart.test.ts"), JSON.stringify(note));
+    // The earlier file keeps its runs: the later file is the one that withdraws.
+    expect(claimRuns({ testPath: first, file, runs: both, done: true })).toBeUndefined();
+    expect(statSync(join(folder, "cart.test.js"), { throwIfNoEntry: false })).toBeDefined();
+    expect(claimRuns({ testPath: second, file, runs: one, done: true })).toBe("cart.test.js");
+    expect(claimRuns({ testPath: first, file, runs: both, done: true })).toBeUndefined();
+  });
 });
