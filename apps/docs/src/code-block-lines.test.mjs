@@ -16,8 +16,15 @@ function textContent(node) {
   return text;
 }
 
-async function renderedCode(plugins) {
-  const block = { code: SOURCE, language: "sh" };
+/**
+ * @typedef {object} RenderedCodeOptions
+ * @property {string} [code] The block's text; `SOURCE` when left out.
+ * @property {string} [meta] What follows the language on the fence, such as `ins={2}`.
+ */
+
+/** @param {RenderedCodeOptions} options */
+async function renderedCode(plugins, options = {}) {
+  const block = { code: options.code ?? SOURCE, language: "sh", meta: options.meta ?? "" };
   const { renderedGroupAst } = await new ExpressiveCode({ plugins }).render(block);
   return select("pre", renderedGroupAst);
 }
@@ -42,4 +49,30 @@ test("a line break is not drawn: the page's CSS reset overrides `hidden` alone",
     "display:none!important",
     "display:none!important",
   ]);
+});
+
+/**
+ * @typedef {object} WithMarkOptions
+ * @property {ReturnType<typeof select>} pre The rendered `pre` element.
+ * @property {string} mark The `+` or `-` the llms.txt conversion puts in.
+ */
+
+/**
+ * As the llms.txt conversion does: puts the mark in the first span that is not an indent.
+ * @param {WithMarkOptions} options
+ */
+function withMark(options) {
+  const { pre, mark } = options;
+  const target = select("span:not(.indent)", select(".ec-line.ins, .ec-line.del", pre));
+  const [first] = target.children;
+  first.value = `${mark}${first.value}`;
+  return toText(pre);
+}
+
+test.each([
+  { name: "added", code: "a\n\nb", meta: "ins={2}", mark: "+", shown: "a\n+ \nb" },
+  { name: "removed", code: "a\n\nb", meta: "del={2}", mark: "-", shown: "a\n- \nb" },
+])("an empty line keeps its mark in llms.txt: $name", async ({ code, meta, mark, shown }) => {
+  const pre = await renderedCode(ecConfig.plugins, { code, meta });
+  expect(withMark({ pre, mark })).toBe(shown);
 });
