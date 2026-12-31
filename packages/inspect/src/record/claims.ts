@@ -63,6 +63,21 @@ function nested(a: Set<string>, b: Set<string>): boolean {
   return [...small].every((each) => big.has(each));
 }
 
+/**
+ * Whether another file's claim clashes with ours, when both are the same kind and record one runs file.
+ * Compiled output beside its source records the same runs. Before either ends, a copy has only got
+ * further, so its tests are a subset of the other's. Without CI nothing is compared to the file, so a
+ * clash found here stops the write before it happens.
+ */
+function clashesWith(other: Claim, name: string, mine: Claim, self: string): boolean {
+  if (other.call !== mine.call || other.at < mine.changed) return false;
+  if (!config.ci && !nested(namesOf(other.runs), namesOf(mine.runs))) {
+    // Of two files whose tests differ, only the one that claimed later withdraws; the earlier keeps its runs.
+    return other.at < mine.at || (other.at === mine.at && name < self);
+  }
+  return mine.done && other.done && other.runs !== mine.runs;
+}
+
 /** Notes what `testPath` recorded, and names another test file that records to the same runs file. */
 export function claimRuns(options: ClaimRunsOptions): string | undefined {
   const { testPath, file, runs, done } = options;
@@ -83,15 +98,7 @@ export function claimRuns(options: ClaimRunsOptions): string | undefined {
       return false;
     }
     if (COMPILED.test(name) === COMPILED.test(self)) return true;
-    /**
-     * Compiled output beside its source records the same runs. Before either ends, a copy has only
-     * got further, so its tests are a subset of the other's. Without CI nothing is compared to the
-     * file, so a clash found here stops the write before it happens.
-     */
-    const same = other.call === call && other.at >= changed;
-    if (!same) return false;
-    if (!config.ci && !nested(namesOf(other.runs), namesOf(runs))) return true;
-    return done && other.done && other.runs !== runs;
+    return clashesWith(other, name, mine, self);
   });
   // The file that clashes withdraws its note, so the other file never sees it and keeps its runs whole.
   if (clash !== undefined) rmSync(join(folder, self), { force: true });
