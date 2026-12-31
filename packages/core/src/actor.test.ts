@@ -1061,3 +1061,26 @@ describe("Actor event identity and lookups", () => {
     expect(seen).toEqual(["idle", "end"]);
   });
 });
+
+test("a null payload reaches the handler as null, on the object that was sent", () => {
+  const idle = state("idle")();
+  const start = event("START")();
+  const seen: unknown[] = [];
+  const actor = Actor({
+    inputs: [start],
+    states: [idle],
+    initial: idle,
+    setup: (m) => {
+      m.state(idle).on(start, {
+        handler: (received) => {
+          seen.push(received);
+          return {};
+        },
+      });
+    },
+  });
+  const sent = Object.assign(start.create(), { payload: null });
+  actor.inject(sent);
+  expect(seen[0]).toBe(sent);
+  expect([start.is(seen[0]), seen]).toEqual([true, [{ type: "START", payload: null }]]);
+});
