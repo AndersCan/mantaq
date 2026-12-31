@@ -84,6 +84,32 @@ describe("live step text", () => {
     },
   );
 
+  test.each(["a=b", "a>b", "a[b]", "@x", "=", "x%3Dy", "a b", "ü/ä"])(
+    "a region named %s round-trips, with and without a payload",
+    (region) => {
+      const alone: VizStep = { kind: "event", event: "go", payload: null, actor: { region } };
+      const steps: VizStep[] = [alone, { ...alone, payload: { a: "=>" } }];
+      expect(decodeLiveSteps(steps.map(encodeLiveStep))).toEqual(steps);
+    },
+  );
+
+  test("a region with a mark is percent-encoded in its step text", () => {
+    const step: VizStep = { kind: "event", event: "go", payload: null, actor: { region: "a=b" } };
+    expect(encodeLiveStep(step)).toBe("=a%3Db>go");
+    expect(decodeLiveSteps(["=a%3Db>go"])).toEqual([step]);
+  });
+
+  test("a region named like an encoded event id is still a region", () => {
+    const step: VizStep = { kind: "event", event: "a=b", payload: null, actor: { region: "x=y" } };
+    expect(decodeLiveSteps([encodeLiveStep(step)])).toEqual([step]);
+  });
+
+  test("a region without a mark is written as it is", () => {
+    const step: VizStep = { kind: "event", event: "go", payload: null, actor: { region: "a%3Db" } };
+    expect(encodeLiveStep(step)).toBe("a%3Db>go");
+    expect(decodeLiveSteps(["a%3Db>go"])).toEqual([step]);
+  });
+
   test("the text of an event id with none of the marks is the id itself", () => {
     const ids = ["go", "50%", "a%20b", "a%3Db", "x%25", "a@b", "jobs.DONE"];
     expect(ids.map((event) => encodeLiveStep({ kind: "event", event, payload: null }))).toEqual(

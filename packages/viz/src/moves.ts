@@ -110,9 +110,16 @@ export function splitEntry(
   options: { idAt: number },
 ): { head: string; json: string | undefined } {
   const { idAt } = options;
-  const cut = entry.indexOf("=", entry[idAt] === "=" ? idAt + 1 : 0);
+  const cut = entry.indexOf("=", entry[idAt] === "=" ? idAt + 1 : idAt);
   if (cut === -1) return { head: entry, json: undefined };
   return { head: entry.slice(0, cut), json: entry.slice(cut + 1) };
+}
+
+/**
+ * A region name where `=`, `>`, `[`, `]` or a first `@` means something is written `=<percent-encoded>`.
+ */
+function encodeRegion(region: string): string {
+  return /[=>[\]]|^@/.test(region) ? `=${encodeURIComponent(region)}` : region;
 }
 
 /**
@@ -126,14 +133,20 @@ export function encodeLiveStep(step: VizStep): string {
   return step.payload === null ? event : `${event}=${JSON.stringify(step.payload)}`;
 }
 
-/** The URL prefix of an actor ref: the region path, or `map[key]` with the key encoded. */
+/** The URL prefix of an actor ref: the region name, or `map[key]` with the key encoded. */
 function actorText(actor: VizActorRef): string {
-  return "region" in actor ? actor.region : `${actor.map}[${encodeURIComponent(actor.key)}]`;
+  return "region" in actor
+    ? encodeRegion(actor.region)
+    : `${actor.map}[${encodeURIComponent(actor.key)}]`;
 }
 
 const CHILD = /^([^[\]>]+)\[([^\]]*)\]$/;
 
 function decodeActor(text: string): VizActorRef | null {
+  if (text.startsWith("=")) {
+    const region = decodeEventId(text);
+    return region === null ? null : { region };
+  }
   const child = CHILD.exec(text);
   if (child === null) return { region: text };
   const key = Either.from(() => decodeURIComponent(child[2] ?? ""));
@@ -164,7 +177,7 @@ function decodeLiveStep(text: string): VizStep | null {
     const ms = Number(text.slice(1));
     return text.length > 1 && Number.isFinite(ms) && ms >= 0 ? { kind: "advance", ms } : null;
   }
-  const actor = /^[^=>]*>/.exec(text)?.[0] ?? "";
+  const actor = /^(=[^=>]*|[^=>]*)>/.exec(text)?.[0] ?? "";
   const { head, json } = splitEntry(text, { idAt: actor.length });
   const sent = decodeHead(head);
   const payload = json === undefined ? { value: null } : parseJson(json);

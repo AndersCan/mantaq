@@ -5,7 +5,7 @@ import type { VizJson, VizStep } from "@mantaq/viz";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { afterAll, afterEach, expect } from "vite-plus/test";
-import { messageOf, otherActorsOf } from "@mantaq/viz/internal";
+import { encodeLiveStep, messageOf, otherActorsOf } from "@mantaq/viz/internal";
 import type { FuzzTarget } from "../fuzz/run.ts";
 import { replaySteps } from "../live-page/replay.ts";
 import { claimRuns } from "./claims.ts";
@@ -167,13 +167,6 @@ function heldProblem(each: Pending, run: Recorded): string {
 }
 
 /** A step as the board's address holds it: `@800`, `go`, `waiter>go={"a":1}`. */
-function stepText(step: VizStep): string {
-  if (step.kind === "advance") return `@${step.ms}`;
-  const ref = step.actor;
-  const head = ref !== undefined && "region" in ref ? `${ref.region}>${step.event}` : step.event;
-  return `${head}=${JSON.stringify(step.payload)}`;
-}
-
 /** The board address that replays a failed test's walk up to where it failed. */
 function boardLine(each: Pending): string {
   const run = {
@@ -191,7 +184,7 @@ function boardLine(each: Pending): string {
   }
   const query = new URLSearchParams({ machine: each.id });
   for (const step of heldSteps(target, { run, ran: replayed[1][1] })) {
-    query.append("step", stepText(step));
+    query.append("step", encodeLiveStep(step));
   }
   return `on the board: ?${query}`;
 }

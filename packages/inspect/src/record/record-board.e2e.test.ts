@@ -206,3 +206,29 @@ test("a throw keeps its place among the steps that came after it", () => {
     "on the board: ?machine=boardRelay&step=waiter%3Eserved%3D%7B%7D&step=cooked%3D%7B%7D",
   ]);
 });
+
+test("a region named with = keeps its name in the board address", () => {
+  const { lines } = boardLines(
+    "named",
+    `test("named", () => {
+  const made = make.create();
+  made["a=b"].send({ type: "ping" } as never);
+  expect(made["a=b"].state.name).toBe("hot");
+});`,
+    { path: join(HERE, "../fixtures/board-walk.ts"), factory: "boardNamed" },
+  );
+  expect(lines).toEqual(["on the board: ?machine=boardNamed&step=%3Da%253Db%3Eping%3D%7B%7D"]);
+});
+
+test("a null payload prints as a plain step, not as null", () => {
+  const { lines } = boardLines(
+    "null-payload",
+    `test("null payload", () => {
+  const { actor } = make.create();
+  actor.send({ type: "ping", payload: null } as never);
+  expect(actor.state.name).toBe("hot");
+});`,
+    WALK,
+  );
+  expect(lines).toEqual(["on the board: ?machine=boardWalk&step=ping"]);
+});

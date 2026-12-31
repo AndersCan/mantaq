@@ -109,3 +109,11 @@ export const boardRelay = machine("boardRelay", {
     return { actor: kitchen, waiter };
   },
 });
+
+/** A second walk whose extra region is named with `=`. */
+export const boardNamed = machine("boardNamed", {
+  create: ({ clock }) => ({
+    actor: boardWalk.create({ clock }).actor,
+    "a=b": boardWalk.create({ clock }).actor,
+  }),
+});
