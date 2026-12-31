@@ -99,6 +99,14 @@ describe("inspect: what cannot be done is a warning, never a guess", () => {
     });
   });
 
+  test("an app's own Machine interface under a packages/core folder is not core's", async () => {
+    const file = join(FIXTURES, "app/packages/core/user-machine.ts");
+    expect(await inspectModule(file, { load, fuzz: false })).toEqual({
+      machines: [],
+      warnings: [`${file}: no exported machine(...) found`],
+    });
+  });
+
   test("an actor instance is not a machine", async () => {
     const file = join(FIXTURES, "instance.ts");
     expect(await inspectModule(file, { load })).toEqual({
