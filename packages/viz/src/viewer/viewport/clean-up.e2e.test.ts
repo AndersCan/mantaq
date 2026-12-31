@@ -67,4 +67,13 @@ describe("cleanUp", () => {
     expect(Either.getLeft(result)).toEqual(new Error("closing did not settle within 5000 ms"));
     expect(removed).toEqual(["/unused"]);
   }, 15_000);
+
+  test("a close that failed is returned when another never settles", async () => {
+    const closeError = new Error("server close failed");
+    const result = await cleanUp([new Promise<void>(() => {}), Promise.reject(closeError)], {
+      folder: "/unused",
+      remove: () => {},
+    });
+    expect(Either.getLeft(result)).toBe(closeError);
+  }, 15_000);
 });
