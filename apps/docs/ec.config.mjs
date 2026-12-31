@@ -9,9 +9,10 @@ const lineBreaks = definePlugin({
   name: "line-breaks",
   hooks: {
     postprocessRenderedLine: ({ codeBlock, lineIndex, line, renderData }) => {
-      // Expressive Code writes the line break of an empty line itself.
-      if (line.text === "" || lineIndex === codeBlock.getLines().length - 1) return;
       const code = select(".code", renderData.lineAst);
+      // Expressive Code draws an empty line with a line break, which that conversion adds to its own.
+      if (line.text === "" && code) code.children = [{ type: "text", value: " " }];
+      if (lineIndex === codeBlock.getLines().length - 1) return;
       code?.children.push(h("span", { hidden: true, style: "display:none!important" }, "\n"));
     },
   },
