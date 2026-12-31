@@ -187,8 +187,16 @@ const target: InspectTarget = {
     {
       name: "basic info, through payment",
       steps: [
-        { kind: "event", event: "submitBasicInfo", payload: null },
-        { kind: "event", event: "submitShipping", payload: null },
+        {
+          kind: "event",
+          event: "submitBasicInfo",
+          payload: { email: "ana@example.com", name: "Ana Lima" },
+        },
+        {
+          kind: "event",
+          event: "submitShipping",
+          payload: { street: "1 Main Street", city: "Lisbon", zip: "1000-001" },
+        },
         { kind: "event", event: "submitPayment", payload: { cardNumber: "4242424242424242" } },
         { kind: "event", event: "paymentOk", payload: { orderId: "ord_4242" } },
       ],
