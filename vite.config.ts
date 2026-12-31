@@ -5,7 +5,7 @@ export default defineConfig({
     "*": "vp check --fix",
   },
   fmt: {
-    ignorePatterns: ["**/__runs__/**"],
+    ignorePatterns: ["**/__runs__/**", "packages/inspect/src/fixtures/broken-manifest/**"],
     /** html templates keep their hand layout, so a tag with many attributes can stay one attribute per line instead of being folded back whenever it fits. */
     overrides: [
       {
@@ -20,7 +20,7 @@ export default defineConfig({
       { name: "mantaq", specifier: "./scripts/oxlint-plugin.ts" },
     ],
     plugins: ["eslint", "typescript", "unicorn", "oxc", "import"],
-    ignorePatterns: ["apps/docs/**"],
+    ignorePatterns: ["apps/docs/**", "packages/inspect/src/fixtures/broken-manifest/**"],
     rules: {
       "vite-plus/prefer-vite-plus-imports": "error",
       "typescript/no-explicit-any": "error",

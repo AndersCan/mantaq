@@ -107,6 +107,14 @@ describe("inspect: what cannot be done is a warning, never a guess", () => {
     });
   });
 
+  test("a package.json that is not valid JSON above an app's Machine interface does not throw", async () => {
+    const file = join(FIXTURES, "broken-manifest/helper.ts");
+    expect(await inspectModule(file, { load, fuzz: false })).toEqual({
+      machines: [],
+      warnings: [`${file}: no exported machine(...) found`],
+    });
+  });
+
   test("an actor instance is not a machine", async () => {
     const file = join(FIXTURES, "instance.ts");
     expect(await inspectModule(file, { load })).toEqual({

@@ -219,6 +219,7 @@ function fieldsFromTypes(
   return Object.fromEntries(entries);
 }
 
+/** Core's package name: the same in the workspace (`packages/core`) and installed (`node_modules`). */
 const CORE_PACKAGE = "@mantaq/core";
 
 /** The package.json text in `dir`, or undefined when there is none. */
@@ -235,28 +236,30 @@ interface DiscoverOptions {
   readManifest?: ReadManifest;
 }
 
-/** The `name` of the package a folder belongs to: the nearest package.json at or above it. */
-function packageNameIn(dir: string, readManifest: ReadManifest): string | undefined {
-  const text = readManifest(dir);
-  if (text !== undefined) return parsePackageName(text);
-  const parent = dirname(dir);
-  return parent === dir ? undefined : packageNameIn(parent, readManifest);
+/** The `name` of the nearest package.json at or above the file, or undefined when there is none. */
+function packageNameOf(fileName: string, readManifest: ReadManifest): string | undefined {
+  let dir = dirname(fileName);
+  for (;;) {
+    const text = readManifest(dir);
+    if (text !== undefined) return parsePackageName(text);
+    const parent = dirname(dir);
+    if (parent === dir) return undefined;
+    dir = parent;
+  }
 }
-
-type PackageOf = (fileName: string) => string | undefined;
 
 /**
  * True when the `create` of the type is declared by core's `Machine` interface. Decided by the
  * declaration, not the name: a spread copy of a `machine(...)` keeps it, a user class named `Machine` does not.
  */
-function declaredByCore(type: ts.Type, packageOf: PackageOf): boolean {
+function declaredByCore(type: ts.Type, readManifest: ReadManifest): boolean {
   const create = type.getProperty("create");
   return (create?.declarations ?? []).some((declaration) => {
     const owner = declaration.parent;
     return (
       ts.isInterfaceDeclaration(owner) &&
       owner.name.text === "Machine" &&
-      packageOf(owner.getSourceFile().fileName) === CORE_PACKAGE
+      packageNameOf(owner.getSourceFile().fileName, readManifest) === CORE_PACKAGE
     );
   });
 }
@@ -265,7 +268,7 @@ interface MachineValueContext {
   type: ts.Type;
   name: string;
   node: ts.Node;
-  packageOf: PackageOf;
+  readManifest: ReadManifest;
 }
 
 /** A `machine(id, { create })` value, read from the literal `id` and the actor `create` returns. */
@@ -273,7 +276,7 @@ function machineValue(
   checker: ts.TypeChecker,
   context: MachineValueContext,
 ): MachineExport | undefined {
-  const { type, name, node, packageOf } = context;
+  const { type, name, node, readManifest } = context;
   const idProperty = type.getProperty("id");
   const create = type.getProperty("create");
   if (idProperty === undefined || create === undefined) return undefined;
@@ -284,7 +287,7 @@ function machineValue(
   if (signature === undefined || !id.isStringLiteral()) return undefined;
   const returned = signature.getReturnType();
   // A `create` typed `never` is a machine only when core declares its `create`, not a plain helper object.
-  if (returned.getFlags() & ts.TypeFlags.Never && !declaredByCore(type, packageOf)) {
+  if (returned.getFlags() & ts.TypeFlags.Never && !declaredByCore(type, readManifest)) {
     return undefined;
   }
   const unwrap = unwrapOf(checker, returned, node);
@@ -304,18 +307,18 @@ function machineValue(
 interface MachineExportOptions {
   symbol: ts.Symbol;
   node: ts.Node;
-  packageOf: PackageOf;
+  readManifest: ReadManifest;
 }
 
 function machineExport(
   checker: ts.TypeChecker,
   options: MachineExportOptions,
 ): MachineExport | undefined {
-  const { symbol, node, packageOf } = options;
+  const { symbol, node, readManifest } = options;
   const target =
     symbol.getFlags() & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
   const type = checker.getTypeOfSymbolAtLocation(target, node);
-  return machineValue(checker, { type, name: symbol.getName(), node, packageOf });
+  return machineValue(checker, { type, name: symbol.getName(), node, readManifest });
 }
 
 /** The `machine(...)` exports of the file, in source order. Nothing else counts: no factory, no bare actor. */
@@ -327,18 +330,12 @@ export function machineExports(
   const module = checker.getSymbolAtLocation(sourceFile);
   if (module === undefined) return [];
   const readManifest = options.readManifest ?? unsafeReadManifest;
-  const packageOf: PackageOf = (fileName) => packageNameIn(dirname(fileName), readManifest);
-  const symbols = [...checker.getExportsOfModule(module)];
-  symbols.sort((left, right) => startOf(left) - startOf(right));
-  const found: MachineExport[] = [];
-  for (const symbol of symbols) {
-    const machine = machineExport(checker, { symbol, node: sourceFile, packageOf });
-    if (machine !== undefined) found.push(machine);
-  }
-  return found;
-}
-
-/** Where the symbol is declared in its file, for the source order of the exports. */
-function startOf(symbol: ts.Symbol): number {
-  return symbol.declarations?.[0]?.getStart() ?? 0;
+  return checker
+    .getExportsOfModule(module)
+    .flatMap((symbol) => {
+      const found = machineExport(checker, { symbol, node: sourceFile, readManifest });
+      return found === undefined ? [] : [{ found, at: symbol.declarations?.[0]?.getStart() ?? 0 }];
+    })
+    .sort((left, right) => left.at - right.at)
+    .map(({ found }) => found);
 }
