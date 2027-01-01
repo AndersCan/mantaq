@@ -120,6 +120,10 @@ function step(message: StepAt): VizWatchMessage {
 }
 
 describe("PR tracker server", () => {
+  /**
+   * `mantaq-viz` loads the TypeScript compiler on every run: about 0.9s alone, about 3s with 8 runs at once
+   * (measured locally), which exceeds the 5s default on a loaded CI runner.
+   */
   test("the server sends the page, then the tracker's open message and each step it takes", async () => {
     const parsed = parseViz(await vizJsonText());
     if (Either.isLeft(parsed)) throw new Error(parsed[0][0]?.message);
@@ -191,5 +195,5 @@ describe("PR tracker server", () => {
         at: tracker({ open: 1, merged: 0 }, { "#101": "approved" }),
       }),
     });
-  });
+  }, 30_000);
 });
