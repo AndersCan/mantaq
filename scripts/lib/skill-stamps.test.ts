@@ -95,3 +95,23 @@ void test("a stale version in backticks or on the next line is reported at its p
     assert.match(problems[0].message, /^@mantaq\/core stamped 0\.10, /);
   }
 });
+
+void test("a stamp naming a subpath package is checked against its package's version", () => {
+  assert.deepEqual(checkStamps("Written against: `@mantaq/viz/html` 0.46.", { versions }), {
+    isStamped: true,
+    problems: [],
+  });
+  assert.deepEqual(checkStamps("Written against: `@mantaq/viz/html` 0.4.", { versions }).problems, [
+    { line: 1, message: "@mantaq/viz/html stamped 0.4, workspace has 0.46.0" },
+  ]);
+  assert.deepEqual(
+    checkStamps("Written against: `@mantaq/viz/html`@0.4.0", { versions }).problems,
+    [{ line: 1, message: "@mantaq/viz/html stamped 0.4, workspace has 0.46.0" }],
+  );
+});
+
+void test("an unknown subpath package is reported, not skipped", () => {
+  assert.deepEqual(checkStamps("Written against: `@mantaq/nope/x` 9.9.", { versions }).problems, [
+    { line: 1, message: "@mantaq/nope/x is not a published workspace package" },
+  ]);
+});
