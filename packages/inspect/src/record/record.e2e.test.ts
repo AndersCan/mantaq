@@ -741,9 +741,10 @@ export const make = recordRuns(timed);
     const dir = join(SCRATCH, "js-some-titles");
     mkdirSync(dir, { recursive: true });
     const file = join(dir, "__runs__", "cart.test.json");
-    sibling(dir, "cart.test.ts", `${ADDS}\n${ADDS.replace("adds", "adds again")}`);
+    const again = ADDS.replace("adds", "adds again");
+    sibling(dir, "cart.test.ts", `${ADDS}\n${again}`);
     const target = JSON.stringify(file);
-    // The .js records only once the .ts has written both its runs.
+    // The .js records once the .ts has written both runs; a missing write fails the poll, never passes.
     sibling(
       dir,
       "cart.test.js",

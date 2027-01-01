@@ -118,4 +118,56 @@ describe("claimRuns", () => {
     expect(claimRuns({ ...all, testPath: whole })).toEqual({ clash: undefined, covered: false });
     expect(claimRuns({ ...all, testPath: part })).toEqual({ clash: undefined, covered: false });
   });
+
+  test("a superset is not covering when it is another call's, stale, or has other tests", () => {
+    const { dir, file } = scratch();
+    const whole = join(dir, "cart.test.ts");
+    const part = join(dir, "cart.test.js");
+    writeFileSync(whole, "");
+    writeFileSync(part, "");
+    const past = new Date(Date.now() - 60_000);
+    utimesSync(whole, past, past);
+    utimesSync(part, past, past);
+    const changed = statSync(part).mtimeMs;
+    const call = isMainThread ? process.ppid : process.pid;
+    const one = { testPath: whole, file, runs: runsOf("adds"), done: false };
+    const both = JSON.stringify({ cart: [{ name: "adds" }, { name: "adds again" }] });
+    // Another vitest call recorded the superset.
+    plant(file, {
+      name: "cart.test.js",
+      note: { call: call + 1, changed, at: Date.now(), done: false, runs: both },
+    });
+    expect(claimRuns(one)).toEqual({ clash: undefined, covered: false });
+    // The superset is from an older version of the file than ours.
+    plant(file, {
+      name: "cart.test.js",
+      note: { call, changed, at: past.getTime() - 60_000, done: false, runs: both },
+    });
+    expect(claimRuns(one)).toEqual({ clash: undefined, covered: false });
+    // Larger, but its tests are not ours.
+    const other = JSON.stringify({ cart: [{ name: "x" }, { name: "y" }, { name: "z" }] });
+    plant(file, {
+      name: "cart.test.js",
+      note: { call, changed, at: Date.now(), done: false, runs: other },
+    });
+    expect(claimRuns(one).covered).toBe(false);
+  });
 });
+
+interface PlantOptions {
+  /** The test file whose note it is. */
+  name: string;
+  note: object;
+}
+
+/** Writes another test file's note into the folder of `file`, as that file's own run would. */
+function plant(file: string, options: PlantOptions): void {
+  const user = process.getuid?.() ?? "user";
+  const folder = join(
+    tmpdir(),
+    `mantaq-runs-1-${user}`,
+    createHash("sha256").update(file).digest("hex"),
+  );
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, options.name), JSON.stringify(options.note));
+}
