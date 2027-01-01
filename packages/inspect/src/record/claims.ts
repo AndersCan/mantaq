@@ -77,8 +77,22 @@ function clashesWith(other: Claim, name: string, mine: Claim, self: string): boo
   return mine.done && other.done && other.runs !== mine.runs && later;
 }
 
-/** Notes what `testPath` recorded, and names another test file that records to the same runs file. */
-export function claimRuns(options: ClaimRunsOptions): string | undefined {
+/** Whether another file of this call recorded every test of ours and more, as a copy that is further along has. */
+function covers(other: Claim, mine: Claim): boolean {
+  if (other.call !== mine.call || other.at < mine.changed) return false;
+  const [theirs, ours] = [namesOf(other.runs), namesOf(mine.runs)];
+  return theirs.size > ours.size && nested(theirs, ours);
+}
+
+interface Claimed {
+  /** Another test file that records to the same runs file. */
+  clash: string | undefined;
+  /** Another file recorded all these tests and more: writing ours would drop some of its runs. */
+  covered: boolean;
+}
+
+/** Notes what `testPath` recorded, and compares it with the other test files of the same runs file. */
+export function claimRuns(options: ClaimRunsOptions): Claimed {
   const { testPath, file, runs, done } = options;
   const self = basename(testPath);
   const folder = join(tmpdir(), FOLDER, createHash("sha256").update(file).digest("hex"));
@@ -90,6 +104,7 @@ export function claimRuns(options: ClaimRunsOptions): string | undefined {
   const draft = join(folder, `.${process.pid}-${self}`);
   writeFileSync(draft, JSON.stringify(mine));
   renameSync(draft, join(folder, self));
+  let covered = false;
   const clash = readdirSync(folder).find((name) => {
     if (name === self || name.startsWith(".")) return false;
     const other = readClaim(join(folder, name));
@@ -97,9 +112,10 @@ export function claimRuns(options: ClaimRunsOptions): string | undefined {
       return false;
     }
     if (COMPILED.test(name) === COMPILED.test(self)) return true;
+    covered ||= covers(other, mine);
     return clashesWith(other, name, mine, self);
   });
   // The file that clashes withdraws its note, so the other file never sees it and keeps its runs whole.
   if (clash !== undefined) rmSync(join(folder, self), { force: true });
-  return clash;
+  return { clash, covered };
 }

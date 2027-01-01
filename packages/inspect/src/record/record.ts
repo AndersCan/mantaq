@@ -87,13 +87,16 @@ interface ClaimOptions {
   done: boolean;
 }
 
-/** Fails when another test file recorded to the runs file of `testPath`; call it before every write. */
-function claim(testPath: string, options: ClaimOptions): void {
+/**
+ * Fails when another test file recorded to the runs file of `testPath`; call it before every write.
+ * `covered`: the other file recorded these tests and more, so writing would drop some of its runs.
+ */
+function claim(testPath: string, options: ClaimOptions): { covered: boolean } {
   const runs = files.get(testPath);
-  if (runs === undefined) return;
+  if (runs === undefined) return { covered: false };
   const file = sidecarOf(testPath);
-  const clash = claimRuns({ testPath, file, runs: textOf(runs), done: options.done });
-  if (clash === undefined) return;
+  const { clash, covered } = claimRuns({ testPath, file, runs: textOf(runs), done: options.done });
+  if (clash === undefined) return { covered };
   throw new Error(
     `recordRuns: "${basename(testPath)}" and "${clash}" both record to __runs__/${basename(file)}, so one would overwrite the other. Rename one of the two test files.`,
   );
@@ -120,8 +123,9 @@ function flush(options: FlushOptions): void {
   const { each, run, runs } = options;
   const { testPath, id } = each;
   const file = sidecarOf(testPath);
-  claim(testPath, { done: false });
+  const { covered } = claim(testPath, { done: false });
   if (process.env["CI"]) return check(file, id, run);
+  if (covered) return;
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, textOf(runs));
 }
@@ -166,7 +170,6 @@ function heldProblem(each: Pending, run: Recorded): string {
   return Either.isLeft(problem) ? "" : problem[1];
 }
 
-/** A step as the board's address holds it: `@800`, `go`, `waiter>go={"a":1}`. */
 /** The board address that replays a failed test's walk up to where it failed. */
 function boardLine(each: Pending): string {
   const run = {

@@ -737,6 +737,34 @@ export const make = recordRuns(timed);
     expect([["adds", "adds again"], ["removes"]]).toContainEqual(names);
   });
 
+  test("a .js with only some of the .ts tests, recorded last, leaves the whole runs in the file", () => {
+    const dir = join(SCRATCH, "js-some-titles");
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, "__runs__", "cart.test.json");
+    const again = ADDS.replace("adds", "adds again");
+    sibling(dir, "cart.test.ts", `${ADDS}\n${again}`);
+    const target = JSON.stringify(file);
+    // The .js records once the .ts has written both runs; a missing write fails the poll, never passes.
+    sibling(
+      dir,
+      "cart.test.js",
+      `import { existsSync, readFileSync } from "node:fs";
+test("adds", async () => {
+  const written = () => (existsSync(${target}) ? readFileSync(${target}, "utf8") : "");
+  await expect.poll(written, { timeout: 4000 }).toContain("adds again");
+  make.create().actor.send({ type: "start" });
+});`,
+    );
+    const result = run(dir, {});
+    expect(result.ok).toBe(false);
+    expect(result.output).toMatch(CLASH);
+    const recorded = JSON.parse(readFileSync(file, "utf8"));
+    expect(recorded.timed.map((each: { name: string }) => each.name)).toEqual([
+      "adds",
+      "adds again",
+    ]);
+  });
+
   test("with CI set, a .ts and a .js with other titles in one call clash once both have ended", () => {
     const dir = join(SCRATCH, "js-one-call-ci");
     mkdirSync(dir, { recursive: true });
