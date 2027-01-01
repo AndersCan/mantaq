@@ -39,7 +39,7 @@ describe("claimRuns", () => {
     };
     mkdirSync(folder, { recursive: true });
     writeFileSync(join(folder, "cart.test.js"), JSON.stringify(note));
-    expect(claimRuns({ testPath, file, runs: runsOf("adds"), done: false })).toBeUndefined();
+    expect(claimRuns({ testPath, file, runs: runsOf("adds"), done: false }).clash).toBeUndefined();
   });
 
   test("of two files with different tests, the one that claimed later withdraws", () => {
@@ -53,12 +53,16 @@ describe("claimRuns", () => {
     utimesSync(first, past, past);
     utimesSync(second, past, past);
     // Both ended, so the clash holds with CI set too: CI compares only finished files.
-    expect(claimRuns({ testPath: first, file, runs: runsOf("one"), done: true })).toBeUndefined();
-    expect(claimRuns({ testPath: second, file, runs: runsOf("two"), done: true })).toBe(
+    expect(
+      claimRuns({ testPath: first, file, runs: runsOf("one"), done: true }).clash,
+    ).toBeUndefined();
+    expect(claimRuns({ testPath: second, file, runs: runsOf("two"), done: true }).clash).toBe(
       "a.test.ts",
     );
     // The later file withdrew, so the earlier one sees no clash and keeps its runs.
-    expect(claimRuns({ testPath: first, file, runs: runsOf("one"), done: true })).toBeUndefined();
+    expect(
+      claimRuns({ testPath: first, file, runs: runsOf("one"), done: true }).clash,
+    ).toBeUndefined();
   });
 
   test("of two finished files whose tests nest, only the later claim withdraws", () => {
@@ -91,9 +95,27 @@ describe("claimRuns", () => {
     };
     writeFileSync(join(folder, "cart.test.ts"), JSON.stringify(note));
     // The earlier file keeps its runs: the later file is the one that withdraws.
-    expect(claimRuns({ testPath: first, file, runs: both, done: true })).toBeUndefined();
+    expect(claimRuns({ testPath: first, file, runs: both, done: true }).clash).toBeUndefined();
     expect(statSync(join(folder, "cart.test.js"), { throwIfNoEntry: false })).toBeDefined();
-    expect(claimRuns({ testPath: second, file, runs: one, done: true })).toBe("cart.test.js");
-    expect(claimRuns({ testPath: first, file, runs: both, done: true })).toBeUndefined();
+    expect(claimRuns({ testPath: second, file, runs: one, done: true }).clash).toBe("cart.test.js");
+    expect(claimRuns({ testPath: first, file, runs: both, done: true }).clash).toBeUndefined();
+  });
+
+  test("a file whose tests are some of another's is covered, until it has recorded as many", () => {
+    const { dir, file } = scratch();
+    const whole = join(dir, "cart.test.ts");
+    const part = join(dir, "cart.test.js");
+    writeFileSync(whole, "");
+    writeFileSync(part, "");
+    const past = new Date(Date.now() - 60_000);
+    utimesSync(whole, past, past);
+    utimesSync(part, past, past);
+    const both = JSON.stringify({ cart: [{ name: "adds" }, { name: "adds again" }] });
+    const one = { file, runs: runsOf("adds"), done: false };
+    const all = { file, runs: both, done: false };
+    expect(claimRuns({ ...all, testPath: whole })).toEqual({ clash: undefined, covered: false });
+    expect(claimRuns({ ...one, testPath: part })).toEqual({ clash: undefined, covered: true });
+    expect(claimRuns({ ...all, testPath: whole })).toEqual({ clash: undefined, covered: false });
+    expect(claimRuns({ ...all, testPath: part })).toEqual({ clash: undefined, covered: false });
   });
 });
