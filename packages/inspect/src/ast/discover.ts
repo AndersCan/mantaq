@@ -235,12 +235,15 @@ function packageNameOf(fileName: string): string | undefined {
 }
 
 /**
- * True when the `create` of the type is declared by core's `Machine` interface. Decided by the
- * declaration, not the name: a spread copy of a `machine(...)` keeps it, a user class named `Machine` does not.
+ * True when the `id` or `create` of the type is declared by core's `Machine` interface. Decided by the
+ * declaration, not the name: a spread copy of a `machine(...)` keeps those it does not replace, a user
+ * class named `Machine` has neither.
  */
 function declaredByCore(type: ts.Type): boolean {
-  const create = type.getProperty("create");
-  return (create?.declarations ?? []).some((declaration) => {
+  const declarations = ["id", "create"].flatMap(
+    (name) => type.getProperty(name)?.declarations ?? [],
+  );
+  return declarations.some((declaration) => {
     const owner = declaration.parent;
     return (
       ts.isInterfaceDeclaration(owner) &&
@@ -265,7 +268,7 @@ function machineValue(
     .at(-1);
   if (signature === undefined || !id.isStringLiteral()) return undefined;
   const returned = signature.getReturnType();
-  // A `create` typed `never` is a machine only when core declares its `create`, not a plain helper object.
+  // A `create` typed `never` is a machine only when core declares one of its properties, not a plain helper object.
   if (returned.getFlags() & ts.TypeFlags.Never && !declaredByCore(type)) {
     return undefined;
   }
