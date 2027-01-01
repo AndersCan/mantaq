@@ -9,8 +9,8 @@ interface StampCheck {
   problems: { line: number; message: string }[];
 }
 
-/** A package and the version after it, which may be in backticks or on the next line. */
-const NAMED = /(@mantaq\/[\w-]+)`?(?:(?:@|:?\s*)`?v?(\d+\.\d+))?/g;
+/** A package, with any subpath (`@mantaq/inspect/vite`), and the version after it. */
+const NAMED = /(@mantaq\/[\w-]+(?:\/[\w-]+)*)`?(?:(?:@|:?\s*)`?v?(\d+\.\d+))?/g;
 
 /**
  * Checks the "Written against" lines of a skill file. A stamp is a line with a version, from the
@@ -31,7 +31,7 @@ export function checkStamps(source: string, options: StampOptions): StampCheck {
     if (stamped.size > 0) isStamped = true;
     for (const { line, pkg, version } of named) {
       if (!stamped.has(line)) continue;
-      const actual = options.versions.get(pkg);
+      const actual = options.versions.get(pkg.split("/", 2).join("/"));
       if (actual === undefined) {
         problems.push({ line, message: `${pkg} is not a published workspace package` });
       } else if (version !== actual.split(".").slice(0, 2).join(".")) {
