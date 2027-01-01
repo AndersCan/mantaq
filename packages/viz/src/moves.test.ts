@@ -93,10 +93,34 @@ describe("live step text", () => {
     },
   );
 
+  test.each(["a=b", "a>b", "a[b]", "@x", "="])(
+    "a map named %s round-trips with its key, with and without a payload",
+    (map) => {
+      const alone: VizStep = {
+        kind: "event",
+        event: "go",
+        payload: null,
+        actor: { map, key: "k 1" },
+      };
+      const steps: VizStep[] = [alone, { ...alone, payload: { a: "=>" } }];
+      expect(decodeLiveSteps(steps.map(encodeLiveStep))).toEqual(steps);
+    },
+  );
+
   test("a region with a mark is percent-encoded in its step text", () => {
     const step: VizStep = { kind: "event", event: "go", payload: null, actor: { region: "a=b" } };
     expect(encodeLiveStep(step)).toBe("=a%3Db>go");
     expect(decodeLiveSteps(["=a%3Db>go"])).toEqual([step]);
+  });
+
+  test("a map with a mark is percent-encoded in its step text, its key too", () => {
+    const step: VizStep = {
+      kind: "event",
+      event: "go",
+      payload: null,
+      actor: { map: "a=b", key: "k 1" },
+    };
+    expect(encodeLiveStep(step)).toBe("=a%3Db[k%201]>go");
   });
 
   test("a region named like an encoded event id is still a region", () => {
@@ -118,7 +142,7 @@ describe("live step text", () => {
     expect(decodeLiveSteps(ids).map((step) => step.kind === "event" && step.event)).toEqual(ids);
   });
 
-  test.each(["=", "==1", "=%E0%A4%A", "upload>=", ">=a", "=a=nope"])(
+  test.each(["=", "==1", "=%E0%A4%A", "upload>=", ">=a", "=a=nope", "=[k]>go"])(
     "%s is no step and ends the list",
     (text) => {
       expect(decodeLiveSteps([text, "go"])).toEqual([]);

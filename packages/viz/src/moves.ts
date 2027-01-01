@@ -116,10 +116,10 @@ export function splitEntry(
 }
 
 /**
- * A region name where `=`, `>`, `[`, `]` or a first `@` means something is written `=<percent-encoded>`.
+ * A region or map name where `=`, `>`, `[`, `]` or a first `@` means something is written `=<percent-encoded>`.
  */
-function encodeRegion(region: string): string {
-  return /[=>[\]]|^@/.test(region) ? `=${encodeURIComponent(region)}` : region;
+function encodeName(name: string): string {
+  return /[=>[\]]|^@/.test(name) ? `=${encodeURIComponent(name)}` : name;
 }
 
 /**
@@ -133,24 +133,26 @@ export function encodeLiveStep(step: VizStep): string {
   return step.payload === null ? event : `${event}=${JSON.stringify(step.payload)}`;
 }
 
-/** The URL prefix of an actor ref: the region name, or `map[key]` with the key encoded. */
+/** The URL prefix of an actor ref: the region name, or `map[key]` with the map and key encoded. */
 function actorText(actor: VizActorRef): string {
   return "region" in actor
-    ? encodeRegion(actor.region)
-    : `${actor.map}[${encodeURIComponent(actor.key)}]`;
+    ? encodeName(actor.region)
+    : `${encodeName(actor.map)}[${encodeURIComponent(actor.key)}]`;
 }
 
 const CHILD = /^([^[\]>]+)\[([^\]]*)\]$/;
 
 function decodeActor(text: string): VizActorRef | null {
-  if (text.startsWith("=")) {
+  // A map's name may start with `=` too, so `map[key]` is read before a region written `=<...>`.
+  const child = CHILD.exec(text);
+  if (child === null) {
+    if (!text.startsWith("=")) return { region: text };
     const region = decodeEventId(text);
     return region === null ? null : { region };
   }
-  const child = CHILD.exec(text);
-  if (child === null) return { region: text };
+  const map = decodeEventId(child[1] ?? "");
   const key = Either.from(() => decodeURIComponent(child[2] ?? ""));
-  return Either.isLeft(key) ? null : { map: child[1] ?? "", key: key[1] };
+  return map === null || Either.isLeft(key) ? null : { map, key: key[1] };
 }
 
 function parseJson(text: string): { value: VizJson } | null {
