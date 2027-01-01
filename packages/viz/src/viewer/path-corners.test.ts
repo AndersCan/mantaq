@@ -62,3 +62,27 @@ test("a closing Z adds no corner", () => {
     { x: 10, y: 0 },
   ]);
 });
+
+test("a NaN coordinate is kept as a corner value", () => {
+  expect(cornersOf("M NaN,0 L10,0")).toEqual([
+    { x: Number.NaN, y: 0 },
+    { x: 10, y: 0 },
+  ]);
+});
+
+test("a lone trailing number after a pair makes no corner", () => {
+  expect(cornersOf("M0,0 L10")).toEqual([{ x: 0, y: 0 }]);
+});
+
+test("a command letter drops a number left unpaired before it", () => {
+  expect(cornersOf("M0 L5 Z 7,8")).toEqual([{ x: 7, y: 8 }]);
+});
+
+test("H and V move one coordinate and keep the other from the last corner", () => {
+  expect(cornersOf("M0,0 L10,5 H20 V30")).toEqual([
+    { x: 0, y: 0 },
+    { x: 10, y: 5 },
+    { x: 20, y: 5 },
+    { x: 20, y: 30 },
+  ]);
+});
