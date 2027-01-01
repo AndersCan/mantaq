@@ -40,3 +40,12 @@ test("a signed, decimal or exponent coordinate keeps its value with a space afte
     { x: 1, y: 1 },
   ]);
 });
+
+test("a space after a close-path letter before the next subpath still makes its corner", () => {
+  expect(cornersOf("M 0,0 L 10,0 Z M 20,20")).toEqual([
+    { x: 0, y: 0 },
+    { x: 10, y: 0 },
+    { x: 0, y: 0 },
+    { x: 20, y: 20 },
+  ]);
+});
