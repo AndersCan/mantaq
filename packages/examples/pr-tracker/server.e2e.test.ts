@@ -15,7 +15,7 @@ import {
   type Watch,
   watch,
 } from "@mantaq/viz";
-import { describe, expect, test, vi } from "vite-plus/test";
+import { beforeAll, describe, expect, test, vi } from "vite-plus/test";
 import { prApproved, prOpened, prTracker } from "./pr-tracker.ts";
 import { share, trackerServer } from "./server.ts";
 
@@ -120,12 +120,14 @@ function step(message: StepAt): VizWatchMessage {
 }
 
 describe("PR tracker server", () => {
-  /**
-   * `mantaq-viz` loads the TypeScript compiler on every run: about 0.9s alone, about 3s with 8 runs at once
-   * (measured locally), which exceeds the 5s default on a loaded CI runner.
-   */
+  // The CLI runs in a hook, not the test body: its own limit covers the TypeScript load, and the test keeps the 5s default for the server.
+  let vizText = "";
+  beforeAll(async () => {
+    vizText = await vizJsonText();
+  });
+
   test("the server sends the page, then the tracker's open message and each step it takes", async () => {
-    const parsed = parseViz(await vizJsonText());
+    const parsed = parseViz(vizText);
     if (Either.isLeft(parsed)) throw new Error(parsed[0][0]?.message);
     const made = prTracker.create({ clock: VirtualClock() });
     const watched = watch({ viz: parsed[1], machines: { prTracker: made }, share });
@@ -195,5 +197,5 @@ describe("PR tracker server", () => {
         at: tracker({ open: 1, merged: 0 }, { "#101": "approved" }),
       }),
     });
-  }, 30_000);
+  });
 });
