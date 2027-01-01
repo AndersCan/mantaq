@@ -113,16 +113,15 @@ function unquote(line: string, options: UnquoteOptions): string | undefined {
   return rest;
 }
 
-interface FenceStepOptions {
+interface IsClosingOptions {
   /** the opening fence's run of backticks or tildes */
   fence: string;
 }
 
-/** +1 for a fence of the opening character and length or more that opens a language, -1 for a bare one that closes, else 0. */
-function fenceStep(line: string, options: FenceStepOptions): number {
+/** Whether a line is a bare fence of the opening character and length or more. */
+function isClosing(line: string, options: IsClosingOptions): boolean {
   const [, run = "", rest = ""] = line.match(FENCE_LINE) ?? [];
-  if (run[0] !== options.fence[0] || run.length < options.fence.length) return 0;
-  return rest.trim() === "" ? -1 : 1;
+  return run[0] === options.fence[0] && run.length >= options.fence.length && rest.trim() === "";
 }
 
 interface ClosingLineOptions {
@@ -130,8 +129,6 @@ interface ClosingLineOptions {
   fence: string;
   quotes: number;
   indent: number;
-  /** whether a nested language fence opens a level; false for a ts block, whose body is code */
-  nests: boolean;
 }
 
 interface ClosingLine {
@@ -141,19 +138,15 @@ interface ClosingLine {
 }
 
 /**
- * Scans a block from its opening line. A nested fence of a language adds 1 to the depth when the
- * block `nests` (a ts block does not: a language fence in its code is just code), a bare one takes
- * 1; the block closes at depth 0. A quoted block also ends at a line without its quote marks.
+ * Scans a block from its opening line to the first bare fence that closes it, as GitHub does: a
+ * fence with a language inside it is text. A quoted block also ends at a line without its quote marks.
  */
 function closingLine(lines: string[], options: ClosingLineOptions): ClosingLine {
   const body: string[] = [];
-  let depth = 1;
   for (let close = options.index + 1; close < lines.length; close++) {
     const rest = unquote(lines[close], { count: options.quotes });
     if (rest === undefined) return { close, closed: false, body };
-    const step = fenceStep(rest, { fence: options.fence });
-    if (step < 0 || options.nests) depth += step;
-    if (depth === 0) return { close, closed: true, body };
+    if (isClosing(rest, { fence: options.fence })) return { close, closed: true, body };
     body.push(rest.slice(Math.min(options.indent, rest.search(/\S|$/))));
   }
   return { close: lines.length, closed: false, body };
@@ -168,7 +161,7 @@ function markerOf(before: string[]): string | undefined {
 
 /**
  * `ts` and `typescript` fenced blocks with their 1-based start line. Other blocks are skipped to
- * their closing fence, nested fences included, so a `ts` fence shown inside one is not extracted.
+ * their closing fence, so a `ts` fence shown inside one is not extracted.
  * A `skip` or `separate` marker on the previous non-blank line flags the block (see snippetChains).
  */
 export function extractTsBlocks(source: string): TsBlock[] {
@@ -184,7 +177,6 @@ export function extractTsBlocks(source: string): TsBlock[] {
       fence,
       quotes: (space.match(/>/g) ?? []).length,
       indent: space.replace(/>\s?/g, "").length,
-      nests: !isTs,
     });
     if (!isTs && !found.closed) continue;
     index = found.closed ? found.close : found.close - 1;

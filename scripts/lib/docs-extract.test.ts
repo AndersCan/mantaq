@@ -117,11 +117,12 @@ void test("a ts fence shown inside another block is not extracted; one after it 
   );
 });
 
-void test("an unclosed block of another language does not hide a later ts block", () => {
-  const source = ["```mermaid", "graph TD", "", "```ts", "const a = 1;", "```"].join("\n");
+void test("a block of another language runs to the next bare fence, and a ts block after it is found", () => {
+  const unclosed = ["```mermaid", "graph TD", "", "```ts", "shown", "```"];
+  const source = [...unclosed, "```ts", "real", "```"].join("\n");
   assert.deepEqual(
     extractTsBlocks(source).map(({ line, code }) => ({ line, code })),
-    [{ line: 4, code: "const a = 1;" }],
+    [{ line: 7, code: "real" }],
   );
 });
 
@@ -150,6 +151,30 @@ void test("a ts block after a nested md block is found", () => {
   assert.deepEqual(
     extractTsBlocks(source).map(({ line, code }) => ({ line, code })),
     [{ line: 6, code: "real" }],
+  );
+});
+
+void test("a block closes at its first bare fence, so a ts block after that is found", () => {
+  const source = ["```md", "```ts", "shown", "```", "```ts", "real", "```", "```"].join("\n");
+  assert.deepEqual(
+    extractTsBlocks(source).map(({ line, code }) => ({ line, code })),
+    [{ line: 5, code: "real" }],
+  );
+});
+
+void test("a block is closed only by a bare fence of its own character", () => {
+  const source = ["```md", "~~~", "```ts", "shown", "```", "```ts", "real", "```"].join("\n");
+  assert.deepEqual(
+    extractTsBlocks(source).map(({ line, code }) => ({ line, code })),
+    [{ line: 6, code: "real" }],
+  );
+});
+
+void test("an unclosed block of another language does not hide a ts block after it", () => {
+  const source = ["```mermaid", "graph TD", "~~~ts", "real", "~~~"].join("\n");
+  assert.deepEqual(
+    extractTsBlocks(source).map(({ line, code }) => ({ line, code })),
+    [{ line: 3, code: "real" }],
   );
 });
 
