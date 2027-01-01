@@ -2,16 +2,21 @@ import type { Point } from "@dagrejs/dagre";
 
 /** The corners of a path of straight lines (`M0,0 L10,0`), for tests that write a route as its path. */
 export function cornersOf(path: string): Point[] {
-  // Spacing is not a corner: close up spaces around commas, and set each command letter apart as its own token.
-  const closed = path
-    .trim()
-    .replace(/\s*,\s*/g, ",")
-    .replace(/\s*([MLHVCSQTAZmlhvcsqtaz])\s*/g, " $1");
-  const parts = closed.split(/\s+/).filter((corner) => corner !== "");
+  // A token is a command letter, NaN or a number; spaces and commas between them are not corners.
+  const tokens = path.match(/NaN|[A-Za-z]|[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/gi) ?? [];
   const corners: Point[] = [];
-  for (const corner of parts) {
-    const [x = 0, y = 0] = corner.slice(1).split(",").map(Number);
-    corners.push({ x, y });
+  let pending: number[] = [];
+  for (const token of tokens) {
+    // A command letter starts a new pair; Z closes back to a corner already read, so it adds none.
+    if (/^[a-z]$/i.test(token)) {
+      pending = [];
+      continue;
+    }
+    pending.push(Number(token));
+    if (pending.length === 2) {
+      corners.push({ x: pending[0], y: pending[1] });
+      pending = [];
+    }
   }
   return corners;
 }

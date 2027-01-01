@@ -41,11 +41,24 @@ test("a signed, decimal or exponent coordinate keeps its value with a space afte
   ]);
 });
 
-test("a space after a close-path letter before the next subpath still makes its corner", () => {
+test("a close-path letter before the next subpath adds no corner, and the next subpath still makes its corner", () => {
   expect(cornersOf("M 0,0 L 10,0 Z M 20,20")).toEqual([
     { x: 0, y: 0 },
     { x: 10, y: 0 },
-    { x: 0, y: 0 },
     { x: 20, y: 20 },
+  ]);
+});
+
+test("a space between a corner's numbers makes no corner", () => {
+  expect(cornersOf("M 0 0 L 10 0")).toEqual([
+    { x: 0, y: 0 },
+    { x: 10, y: 0 },
+  ]);
+});
+
+test("a closing Z adds no corner", () => {
+  expect(cornersOf("M0,0 L10,0 Z")).toEqual([
+    { x: 0, y: 0 },
+    { x: 10, y: 0 },
   ]);
 });
