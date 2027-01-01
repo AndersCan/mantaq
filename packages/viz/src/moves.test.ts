@@ -142,7 +142,7 @@ describe("live step text", () => {
     expect(decodeLiveSteps(ids).map((step) => step.kind === "event" && step.event)).toEqual(ids);
   });
 
-  test.each(["=", "==1", "=%E0%A4%A", "upload>=", ">=a", "=a=nope"])(
+  test.each(["=", "==1", "=%E0%A4%A", "upload>=", ">=a", "=a=nope", "=[k]>go"])(
     "%s is no step and ends the list",
     (text) => {
       expect(decodeLiveSteps([text, "go"])).toEqual([]);
