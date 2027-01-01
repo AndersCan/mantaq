@@ -9,10 +9,7 @@ interface StampCheck {
   problems: { line: number; message: string }[];
 }
 
-/**
- * A package, with an optional subpath (`@mantaq/inspect/vite`), and the version after it, which may
- * be in backticks or on the next line.
- */
+/** A package, with any subpath (`@mantaq/inspect/vite`), and the version after it. */
 const NAMED = /(@mantaq\/[\w-]+(?:\/[\w-]+)*)`?(?:(?:@|:?\s*)`?v?(\d+\.\d+))?/g;
 
 /**
@@ -34,7 +31,7 @@ export function checkStamps(source: string, options: StampOptions): StampCheck {
     if (stamped.size > 0) isStamped = true;
     for (const { line, pkg, version } of named) {
       if (!stamped.has(line)) continue;
-      const actual = options.versions.get(packageName(pkg));
+      const actual = options.versions.get(pkg.split("/", 2).join("/"));
       if (actual === undefined) {
         problems.push({ line, message: `${pkg} is not a published workspace package` });
       } else if (version !== actual.split(".").slice(0, 2).join(".")) {
@@ -76,12 +73,6 @@ function namesInStamp(lines: string[], options: NamesInStampOptions): NamedPacka
     named.push({ line: start + beforeLines.length, pkg, version });
   }
   return named;
-}
-
-/** The package a name belongs to: `@mantaq/inspect/vite` is `@mantaq/inspect`. */
-function packageName(name: string): string {
-  const [scope, bare] = name.split("/");
-  return `${scope}/${bare}`;
 }
 
 /** Whether a line ends a stamp's region: blank, a heading, a list item or another "Written against". */
