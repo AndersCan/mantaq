@@ -18,3 +18,25 @@ test("a path with line breaks or tabs between corners reads the same corners", (
     { x: 10, y: 0 },
   ]);
 });
+
+test("a space after a command letter or a comma makes no corner", () => {
+  expect(cornersOf("M 0,0 L 10,0")).toEqual([
+    { x: 0, y: 0 },
+    { x: 10, y: 0 },
+  ]);
+  expect(cornersOf("M0, 0 L10,0")).toEqual([
+    { x: 0, y: 0 },
+    { x: 10, y: 0 },
+  ]);
+  expect(cornersOf("M 0 , 0 L 10 , 0")).toEqual([
+    { x: 0, y: 0 },
+    { x: 10, y: 0 },
+  ]);
+});
+
+test("a signed, decimal or exponent coordinate keeps its value with a space after the letter", () => {
+  expect(cornersOf("M -5.5,-2e1 L 1,1")).toEqual([
+    { x: -5.5, y: -20 },
+    { x: 1, y: 1 },
+  ]);
+});
