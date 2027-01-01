@@ -162,6 +162,22 @@ void test("a block closes at its first bare fence, so a ts block after that is f
   );
 });
 
+void test("a block is closed only by a bare fence of its own character", () => {
+  const source = ["```md", "~~~", "```ts", "shown", "```", "```ts", "real", "```"].join("\n");
+  assert.deepEqual(
+    extractTsBlocks(source).map(({ line, code }) => ({ line, code })),
+    [{ line: 6, code: "real" }],
+  );
+});
+
+void test("an unclosed block of another language does not hide a ts block after it", () => {
+  const source = ["```mermaid", "graph TD", "~~~ts", "real", "~~~"].join("\n");
+  assert.deepEqual(
+    extractTsBlocks(source).map(({ line, code }) => ({ line, code })),
+    [{ line: 3, code: "real" }],
+  );
+});
+
 void test("a ts block ends at its own closing fence when its body holds a language fence", () => {
   const source = [
     "```ts",
