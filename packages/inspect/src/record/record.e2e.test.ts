@@ -190,6 +190,7 @@ test("hooked", () => { actor.send({ type: "start" }); });`,
     },
   );
 
+  // The retry option is inside the scratch fixture under test, not a standing suite retry.
   test.skipIf(!config.fullSweep)("a retried test is recorded once under its plain name", () => {
     const dir = join(SCRATCH, "retry");
     const file = testFile(
