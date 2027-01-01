@@ -161,6 +161,26 @@ describe("mantaq-codemod CLI", () => {
     expect(read({ root: app, name: SOURCE })).not.toBe(TEXT);
   });
 
+  test("a project under node_modules leaves the package beside it alone", () => {
+    const root = mkdtempSync(join(tmpdir(), "mantaq-codemod-"));
+    roots.push(root);
+    const app = join(root, "node_modules", "app");
+    const lib = join(root, "node_modules", "lib");
+    for (const dir of [app, lib]) {
+      mkdirSync(join(dir, "src"), { recursive: true });
+      symlinkSync(join(PACKAGE, "node_modules"), join(dir, "node_modules"), "dir");
+      writeFileSync(join(dir, SOURCE), TEXT);
+    }
+    // The config sits in a folder of its package, so the package's own sources are reached with `..` too.
+    mkdirSync(join(app, "config"));
+    const config = { ...CONFIG, include: ["../src", "../../lib/src"] };
+    writeFileSync(join(app, "config", "tsconfig.json"), JSON.stringify(config));
+    const ran = runCli(["node_modules/app/config/tsconfig.json"], { cwd: root });
+    expect(ran.code).toBe(0);
+    expect(read({ root: app, name: SOURCE })).not.toBe(TEXT);
+    expect(read({ root: lib, name: SOURCE })).toBe(TEXT);
+  });
+
   test("a mistyped --dry-run fails and writes nothing", () => {
     const root = project(CONFIG, { [SOURCE]: TEXT });
     expect(runCli(["tsconfig.json", "--dryrun"], { cwd: root })).toEqual({

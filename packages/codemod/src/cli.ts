@@ -8,7 +8,7 @@
  * the type checker is the oracle, and unresolved sites fail there on purpose.
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { dirname, relative, resolve, sep } from "node:path";
+import { dirname, resolve, sep } from "node:path";
 import ts from "typescript";
 import { migrate } from "./migrate.ts";
 
@@ -21,14 +21,21 @@ interface Project {
   skippedNodeModules: boolean;
 }
 
+/** The folder of the innermost `node_modules` package that holds `path`; undefined outside `node_modules`. */
+function installedPackage(path: string): string | undefined {
+  return /^.*\/node_modules\/(?:@[^/]+\/)?[^/]+/.exec(path.split(sep).join("/"))?.[0];
+}
+
 function readProject(config: string): Project {
   const path = resolve(config);
   const read = ts.readConfigFile(path, (file) => ts.sys.readFile(file));
   const parsed = ts.parseJsonConfigFileContent(read.config ?? {}, ts.sys, dirname(path));
-  // Only the segments below the config's folder count: a project may live under node_modules.
-  const fileNames = parsed.fileNames.filter(
-    (file) => !relative(dirname(path), file).split(sep).includes("node_modules"),
-  );
+  // A project may itself live under node_modules: its own package is migrated, no other installed one.
+  const own = installedPackage(dirname(path));
+  const fileNames = parsed.fileNames.filter((file) => {
+    const installed = installedPackage(file);
+    return installed === undefined || installed === own;
+  });
   const sources = { ...parsed, fileNames };
   // Without a readable config, the errors of parsing it say nothing more.
   return {
