@@ -37,7 +37,13 @@ const USER = process.getuid?.() ?? "user";
 /** One per user, whose own files it holds. The number is the version of `Claim`: raise it when that changes. */
 const FOLDER = `mantaq-runs-1-${USER}`;
 
-const COMPILED = /\.[cm]?jsx?$/;
+/**
+ * `js` or `jsx` for compiled output, undefined for TypeScript (`.ts`, `.tsx`). A `.js` and a `.jsx`
+ * beside each other are of different kinds, so each is compared with the other like with a TypeScript file.
+ */
+function kindOf(name: string): string | undefined {
+  return /\.[cm]?(jsx?)$/.exec(name)?.[1];
+}
 
 function changedAt(path: string): number | undefined {
   return statSync(path, { throwIfNoEntry: false })?.mtimeMs;
@@ -111,7 +117,7 @@ export function claimRuns(options: ClaimRunsOptions): Claimed {
     if (other === undefined || other.changed !== changedAt(join(dirname(testPath), name))) {
       return false;
     }
-    if (COMPILED.test(name) === COMPILED.test(self)) return true;
+    if (kindOf(name) === kindOf(self)) return true;
     covered ||= covers(other, mine);
     return clashesWith(other, name, mine, self);
   });

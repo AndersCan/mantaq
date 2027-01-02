@@ -119,6 +119,41 @@ describe("claimRuns", () => {
     expect(claimRuns({ ...all, testPath: part })).toEqual({ clash: undefined, covered: false });
   });
 
+  test("a compiled .js beside its .jsx is compared like one beside a .ts", () => {
+    const { dir, file } = scratch();
+    const source = join(dir, "cart.test.jsx");
+    const compiled = join(dir, "cart.test.js");
+    writeFileSync(source, "");
+    writeFileSync(compiled, "");
+    const past = new Date(Date.now() - 60_000);
+    utimesSync(source, past, past);
+    utimesSync(compiled, past, past);
+    const adds = { file, runs: runsOf("adds"), done: true };
+    // Another vitest call recorded other tests: not compared.
+    const call = (isMainThread ? process.ppid : process.pid) + 1;
+    const changed = statSync(compiled).mtimeMs;
+    plant(file, {
+      name: "cart.test.js",
+      note: { call, changed, at: Date.now(), done: true, runs: runsOf("removes") },
+    });
+    expect(claimRuns({ ...adds, testPath: source }).clash).toBeUndefined();
+    // The same runs in one call are no clash; other runs are.
+    expect(claimRuns({ ...adds, testPath: compiled }).clash).toBeUndefined();
+    // The .jsx claimed a second before, so the later claim of other runs in this call withdraws.
+    plant(file, {
+      name: "cart.test.jsx",
+      note: {
+        call: isMainThread ? process.ppid : process.pid,
+        changed: statSync(source).mtimeMs,
+        at: Date.now() - 1_000,
+        done: true,
+        runs: runsOf("adds"),
+      },
+    });
+    const removes = { ...adds, runs: runsOf("removes") };
+    expect(claimRuns({ ...removes, testPath: compiled }).clash).toBe("cart.test.jsx");
+  });
+
   test("a superset is not covering when it is another call's, stale, or has other tests", () => {
     const { dir, file } = scratch();
     const whole = join(dir, "cart.test.ts");
