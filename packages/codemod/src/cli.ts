@@ -31,10 +31,13 @@ function readProject(config: string): Project {
   const read = ts.readConfigFile(path, (file) => ts.sys.readFile(file));
   const parsed = ts.parseJsonConfigFileContent(read.config ?? {}, ts.sys, dirname(path));
   // A project may itself live under node_modules: its own package is migrated, no other installed one.
-  const own = installedPackage(dirname(path));
+  const folder = dirname(path).split(sep).join("/");
+  const own = installedPackage(folder);
   const fileNames = parsed.fileNames.filter((file) => {
-    const installed = installedPackage(file);
-    return installed === undefined || installed === own;
+    // In a project folder that is itself named node_modules, `src` is a folder, not an installed package.
+    const isInside = folder.endsWith("/node_modules") && file.startsWith(`${folder}/`);
+    const installed = installedPackage(isInside ? file.slice(folder.length) : file);
+    return installed === undefined || (!isInside && installed === own);
   });
   const sources = { ...parsed, fileNames };
   // Without a readable config, the errors of parsing it say nothing more.

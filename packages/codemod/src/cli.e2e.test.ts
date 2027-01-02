@@ -161,6 +161,23 @@ describe("mantaq-codemod CLI", () => {
     expect(read({ root: app, name: SOURCE })).not.toBe(TEXT);
   });
 
+  test("a project whose own folder is named node_modules migrates its sources, not what is installed in it", () => {
+    const root = mkdtempSync(join(tmpdir(), "mantaq-codemod-"));
+    roots.push(root);
+    const app = join(root, "node_modules");
+    const installed = "packages/dep/node_modules/lib/index.ts";
+    mkdirSync(join(app, "src"), { recursive: true });
+    mkdirSync(join(app, "packages/dep/node_modules/lib"), { recursive: true });
+    symlinkSync(join(PACKAGE, "node_modules/@mantaq"), join(app, "@mantaq"), "dir");
+    writeFileSync(join(app, "tsconfig.json"), JSON.stringify({ ...CONFIG, files: [installed] }));
+    writeFileSync(join(app, SOURCE), TEXT);
+    writeFileSync(join(app, installed), TEXT);
+    const ran = runCli(["tsconfig.json"], { cwd: app });
+    expect(ran.code).toBe(0);
+    expect(read({ root: app, name: SOURCE })).not.toBe(TEXT);
+    expect(read({ root: app, name: installed })).toBe(TEXT);
+  });
+
   test("a project under node_modules leaves the package beside it alone", () => {
     const root = mkdtempSync(join(tmpdir(), "mantaq-codemod-"));
     roots.push(root);
@@ -179,6 +196,24 @@ describe("mantaq-codemod CLI", () => {
     expect(ran.code).toBe(0);
     expect(read({ root: app, name: SOURCE })).not.toBe(TEXT);
     expect(read({ root: lib, name: SOURCE })).toBe(TEXT);
+  });
+
+  test("an ordinary project leaves a sibling package without package.json under node_modules alone", () => {
+    const root = mkdtempSync(join(tmpdir(), "mantaq-codemod-"));
+    roots.push(root);
+    const dep = join(root, "node_modules", "dep");
+    mkdirSync(dep, { recursive: true });
+    writeFileSync(join(dep, "index.ts"), TEXT);
+    writeFileSync(
+      join(root, "tsconfig.json"),
+      JSON.stringify({ ...CONFIG, include: ["node_modules/dep"] }),
+    );
+    expect(runCli(["tsconfig.json"], { cwd: root })).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: "tsconfig.json: no source files (node_modules is skipped)\n",
+    });
+    expect(read({ root: dep, name: "index.ts" })).toBe(TEXT);
   });
 
   test("a mistyped --dry-run fails and writes nothing", () => {
