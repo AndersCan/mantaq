@@ -7,8 +7,8 @@
  * file is written. Run `vp fmt` and `vp check` afterwards:
  * the type checker is the oracle, and unresolved sites fail there on purpose.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve, sep } from "node:path";
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve, sep } from "node:path";
 import ts from "typescript";
 import { migrate } from "./migrate.ts";
 
@@ -21,23 +21,9 @@ interface Project {
   skippedNodeModules: boolean;
 }
 
-function posix(path: string): string {
-  return path.split(sep).join("/");
-}
-
 /** The folder of the innermost `node_modules` package that holds `path`; undefined outside `node_modules`. */
 function installedPackage(path: string): string | undefined {
-  return /^.*\/node_modules\/(?:@[^/]+\/)?[^/]+/.exec(posix(path))?.[0];
-}
-
-/** The `node_modules` folder that directly holds the installed package `installed`. */
-function nodeModulesOf(installed: string): string {
-  return installed.slice(0, installed.lastIndexOf("/node_modules/") + "/node_modules".length);
-}
-
-/** Whether the folder `installed` is an installed package: every installed package holds a package.json. */
-function isInstalledPackage(installed: string): boolean {
-  return existsSync(join(installed, "package.json"));
+  return /^.*\/node_modules\/(?:@[^/]+\/)?[^/]+/.exec(path.split(sep).join("/"))?.[0];
 }
 
 function readProject(config: string): Project {
@@ -45,13 +31,13 @@ function readProject(config: string): Project {
   const read = ts.readConfigFile(path, (file) => ts.sys.readFile(file));
   const parsed = ts.parseJsonConfigFileContent(read.config ?? {}, ts.sys, dirname(path));
   // A project may itself live under node_modules: its own package is migrated, no other installed one.
-  const root = posix(dirname(path));
-  const own = installedPackage(root);
+  const folder = dirname(path).split(sep).join("/");
+  const own = installedPackage(folder);
   const fileNames = parsed.fileNames.filter((file) => {
-    const installed = installedPackage(file);
-    if (installed === undefined || installed === own) return true;
-    // Only when the config folder itself is named node_modules (#1350): a folder in it without a package.json is the project's own.
-    return nodeModulesOf(installed) === root && !isInstalledPackage(installed);
+    // In a project folder that is itself named node_modules, `src` is a folder, not an installed package.
+    const isInside = folder.endsWith("/node_modules") && file.startsWith(`${folder}/`);
+    const installed = installedPackage(isInside ? file.slice(folder.length) : file);
+    return installed === undefined || (!isInside && installed === own);
   });
   const sources = { ...parsed, fileNames };
   // Without a readable config, the errors of parsing it say nothing more.

@@ -161,37 +161,21 @@ describe("mantaq-codemod CLI", () => {
     expect(read({ root: app, name: SOURCE })).not.toBe(TEXT);
   });
 
-  test("a project whose own folder is named node_modules lists its sources", () => {
+  test("a project whose own folder is named node_modules migrates its sources, not what is installed in it", () => {
     const root = mkdtempSync(join(tmpdir(), "mantaq-codemod-"));
     roots.push(root);
-    const dir = join(root, "node_modules");
-    mkdirSync(join(dir, "src"), { recursive: true });
-    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify(CONFIG));
-    writeFileSync(join(dir, "src", "a.ts"), "export const a = 1;\n");
-    // The sources are found: a dry run exits 0 instead of "no source files".
-    expect(runCli(["node_modules/tsconfig.json", "--dry-run"], { cwd: root })).toEqual({
-      code: 0,
-      stdout: "0 file(s) to migrate\n",
-      stderr: "",
-    });
-  });
-
-  test("a project folder named node_modules skips an installed package beside its sources", () => {
-    const root = mkdtempSync(join(tmpdir(), "mantaq-codemod-"));
-    roots.push(root);
-    const dir = join(root, "node_modules");
-    const dep = join(dir, "dep");
-    mkdirSync(dep, { recursive: true });
-    writeFileSync(join(dep, "package.json"), JSON.stringify({ name: "dep", version: "1.0.0" }));
-    writeFileSync(join(dep, "index.ts"), TEXT);
-    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ ...CONFIG, include: ["dep"] }));
-    // The only match is an installed package, so the project has no sources and the run fails.
-    expect(runCli(["node_modules/tsconfig.json"], { cwd: root })).toEqual({
-      code: 1,
-      stdout: "",
-      stderr: "node_modules/tsconfig.json: no source files (node_modules is skipped)\n",
-    });
-    expect(read({ root: dep, name: "index.ts" })).toBe(TEXT);
+    const app = join(root, "node_modules");
+    const installed = "packages/dep/node_modules/lib/index.ts";
+    mkdirSync(join(app, "src"), { recursive: true });
+    mkdirSync(join(app, "packages/dep/node_modules/lib"), { recursive: true });
+    symlinkSync(join(PACKAGE, "node_modules/@mantaq"), join(app, "@mantaq"), "dir");
+    writeFileSync(join(app, "tsconfig.json"), JSON.stringify({ ...CONFIG, files: [installed] }));
+    writeFileSync(join(app, SOURCE), TEXT);
+    writeFileSync(join(app, installed), TEXT);
+    const ran = runCli(["tsconfig.json"], { cwd: app });
+    expect(ran.code).toBe(0);
+    expect(read({ root: app, name: SOURCE })).not.toBe(TEXT);
+    expect(read({ root: app, name: installed })).toBe(TEXT);
   });
 
   test("a project under node_modules leaves the package beside it alone", () => {
