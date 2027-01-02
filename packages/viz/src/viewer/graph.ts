@@ -556,13 +556,14 @@ function graphWidth(units: number): string {
 }
 
 function messageGroup(options: Pen, message: PlacedMessage): SVGElement {
+  const names = message.events.join(", ");
   const { doc, arrowhead } = options;
   return svg(
     doc,
     "g",
     {
       class: "message",
-      "aria-hidden": "true",
+      "aria-label": `Handoff: ${message.from} to ${message.to} on ${names}`,
       "data-message-from": message.from,
       "data-message-to": message.to,
     },
@@ -572,6 +573,19 @@ function messageGroup(options: Pen, message: PlacedMessage): SVGElement {
         "marker-end": `url(#${arrowhead})`,
         style: `--viz-dot-gap: ${message.dotGap}`,
       }),
+      svg(
+        doc,
+        "text",
+        { x: message.label.x, "text-anchor": "middle", "dominant-baseline": "central" },
+        message.events.map((event, i) =>
+          svg(
+            doc,
+            "tspan",
+            { x: message.label.x, y: message.label.y + (i - (message.events.length - 1) / 2) * 16 },
+            [event],
+          ),
+        ),
+      ),
     ],
   );
 }

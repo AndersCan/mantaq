@@ -235,6 +235,24 @@
   },
   {
     "rule": "label-clear",
+    "a": "label:shared:join.*1>reopenRequest#0",
+    "b": "path:shared:join.*1>reopenRequest#7",
+    "gap": 0
+  },
+  {
+    "rule": "label-clear",
+    "a": "label:shared:join.*1>reopenRequest#7",
+    "b": "path:shared:join.*1>reopenRequest#7",
+    "gap": 0
+  },
+  {
+    "rule": "label-clear",
+    "a": "label:shared:join.*3>askWithPastedLink#0",
+    "b": "path:shared:join.*1>reopenRequest#7",
+    "gap": 0
+  },
+  {
+    "rule": "label-clear",
     "a": "label:shared:lightbox.*1>CLOSE#0",
     "b": "path:shared:lightbox.*1>PHOTO_LIST_CHANGED#0",
     "gap": 0
@@ -339,13 +357,13 @@
     "rule": "node-inside",
     "a": "node:requests.showingRequests",
     "b": "node:requests.showingRequests",
-    "gap": -7486
+    "gap": -7498.5
   },
   {
     "rule": "node-inside",
     "a": "node:sync.waitingForAdminApproval",
     "b": "node:sync.waitingForAdminApproval",
-    "gap": -9709.5
+    "gap": -9741.5
   },
   {
     "rule": "nodes",
@@ -1141,18 +1159,6 @@
   },
   {
     "rule": "paths-near",
-    "a": "path:shared:join.*1>openLink#2",
-    "b": "path:shared:join.*1>reopenRequest#7",
-    "gap": 1
-  },
-  {
-    "rule": "paths-near",
-    "a": "path:shared:join.*1>openLink#4",
-    "b": "path:shared:join.*1>openLink#9",
-    "gap": 11
-  },
-  {
-    "rule": "paths-near",
     "a": "path:shared:join.*1>openLink#9",
     "b": "path:message:folders.showingAlbums>join.waitingForAdminToAccept",
     "gap": 5
@@ -1167,12 +1173,6 @@
     "rule": "paths-near",
     "a": "path:shared:join.*1>reopenRequest#7",
     "b": "path:shared:join.*3>askWithPastedLink#4",
-    "gap": 11
-  },
-  {
-    "rule": "paths-near",
-    "a": "path:shared:join.*1>reopenRequest#7",
-    "b": "path:shared:join.*4>requestSent#0",
     "gap": 11
   },
   {
@@ -1227,7 +1227,7 @@
     "rule": "region-edge",
     "a": "node:people.*2",
     "b": "region:people",
-    "gap": -6313
+    "gap": -6325.5
   },
   {
     "rule": "region-edge",
@@ -1245,7 +1245,7 @@
     "rule": "region-edge",
     "a": "node:requests.showingRequests",
     "b": "region:requests",
-    "gap": -7013
+    "gap": -7025.5
   },
   {
     "rule": "region-edge",
@@ -1263,6 +1263,6 @@
     "rule": "region-edge",
     "a": "node:sync.waitingForAdminApproval",
     "b": "region:sync",
-    "gap": -9428
+    "gap": -9436
   }
 ]
