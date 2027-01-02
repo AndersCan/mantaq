@@ -26,6 +26,22 @@ function installedPackage(path: string): string | undefined {
   return /^.*\/node_modules\/(?:@[^/]+\/)?[^/]+/.exec(path.split(sep).join("/"))?.[0];
 }
 
+/**
+ * Whether `relative` (a path below `folder`) lies in a package installed at the top of `folder`:
+ * `dep/...` or `@scope/name/...`, whose package.json has a `name`. A plain source folder such as `src` has none.
+ */
+function isTopLevelPackage(folder: string, relative: string): boolean {
+  const segments = relative.split("/").filter((segment) => segment !== "");
+  const length = segments[0]?.startsWith("@") ? 2 : 1;
+  const packageFolder = [folder, ...segments.slice(0, length)].join("/");
+  const text = ts.sys.readFile(`${packageFolder}/package.json`);
+  try {
+    return typeof JSON.parse(text ?? "null")?.name === "string";
+  } catch {
+    return false;
+  }
+}
+
 function readProject(config: string): Project {
   const path = resolve(config);
   const read = ts.readConfigFile(path, (file) => ts.sys.readFile(file));
@@ -36,7 +52,9 @@ function readProject(config: string): Project {
   const fileNames = parsed.fileNames.filter((file) => {
     // In a project folder that is itself named node_modules, `src` is a folder, not an installed package.
     const isInside = folder.endsWith("/node_modules") && file.startsWith(`${folder}/`);
-    const installed = installedPackage(isInside ? file.slice(folder.length) : file);
+    const relative = isInside ? file.slice(folder.length) : file;
+    if (isInside && isTopLevelPackage(folder, relative)) return false;
+    const installed = installedPackage(relative);
     return installed === undefined || (!isInside && installed === own);
   });
   const sources = { ...parsed, fileNames };
