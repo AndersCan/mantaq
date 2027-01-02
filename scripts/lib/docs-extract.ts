@@ -119,13 +119,28 @@ function unquote(line: string, options: UnquoteOptions): string | undefined {
   return rest;
 }
 
-/** The columns a line's leading white space takes; a tab goes on to the next multiple of 4. */
-function indentOf(line: string): number {
+/** The columns a run of text takes from the line's start; a tab goes on to the next multiple of 4. */
+function columnsOf(text: string): number {
   let columns = 0;
-  for (const space of line.match(/^\s*/)?.[0] ?? "") {
-    columns += space === "\t" ? 4 - (columns % 4) : 1;
+  for (const char of text) {
+    columns += char === "\t" ? 4 - (columns % 4) : 1;
   }
   return columns;
+}
+
+/** The columns a line's leading white space takes. */
+function indentOf(line: string): number {
+  return columnsOf(line.match(/^\s*/)?.[0] ?? "");
+}
+
+/**
+ * The columns of a fence's indent, with its quote marks taken out. A space before the first quote
+ * mark counts, so `    > ```ts` is indented 4 columns; the space after the last mark counts too.
+ */
+function fenceIndentOf(space: string): number {
+  const mark = space.indexOf(">");
+  if (mark < 0) return indentOf(space);
+  return indentOf(space.slice(0, mark)) + indentOf(space.replace(/^.*>\s?/, ""));
 }
 
 interface ListIndentOptions {
@@ -138,9 +153,9 @@ function listIndent(before: string[], options: ListIndentOptions): number {
   let { indent } = options;
   for (const line of before.toReversed()) {
     if (line.trim() === "" || indentOf(line) >= indent) continue;
-    const marker = line.match(LIST_ITEM)?.[2];
-    const text = indentOf(line) + (marker?.length ?? 0);
-    if (marker !== undefined && text <= indent) return text;
+    const listItem = line.match(LIST_ITEM);
+    const text = columnsOf(listItem?.[0] ?? "");
+    if (listItem !== null && text <= indent) return text;
     indent = indentOf(line);
   }
   return 0;
@@ -212,9 +227,9 @@ export function extractTsBlocks(source: string): TsBlock[] {
     if (fence === undefined) continue;
     const start = index;
     const quotes = (space.match(/>/g) ?? []).length;
-    const indent = indentOf(space.replace(/^.*>\s?/, ""));
+    const indent = fenceIndentOf(space);
     const previous = lines.slice(0, index);
-    const before = previous.map((line) => unquote(line, { count: quotes }) ?? "");
+    const before = previous.map((line) => unquote(line, { count: quotes }) ?? line);
     const list = listIndent(before, { indent });
     if (indent - list > MAX_FENCE_INDENT) continue;
     const isTs = language === "ts" || language === "typescript";
@@ -223,7 +238,8 @@ export function extractTsBlocks(source: string): TsBlock[] {
       fence,
       quotes,
       indent: space.replace(/>\s?/g, "").length,
-      list,
+      // a quoted block's lines are measured without their quote marks, so its list is not applied
+      list: quotes > 0 ? 0 : list,
     });
     index = found.closed ? found.close : found.close - 1;
     if (!isTs) continue;

@@ -219,6 +219,39 @@ void test("a fence in a list item is measured from the item's text", () => {
   }
 });
 
+void test("a blank line inside a list item does not end it: a fence after it is still in the item", () => {
+  const source = "- item\n  ```sh\n  ls\n\n  ```ts\n  real\n  ```\n  ```\n";
+  assert.deepEqual(
+    extractTsBlocks(source).map(({ code }) => code),
+    [],
+  );
+});
+
+void test("a list item's text starts after a marker's spaces: a fence past the text's indent is in it", () => {
+  assert.deepEqual(
+    extractTsBlocks("1. Step\n\n  ```ts\nreal\n```\n").map(({ code }) => code),
+    ["real"],
+  );
+});
+
+void test("a tab after a list marker counts to the next tab stop", () => {
+  assert.deepEqual(
+    extractTsBlocks("-\titem\n\n      ```ts\n      real\n      ```").map(({ code }) => code),
+    ["real"],
+  );
+});
+
+void test("a quote-prefixed fence indented 4 columns before its quote mark is code text", () => {
+  assert.deepEqual(extractTsBlocks("    > ```ts\n    > const a = 1;\n    > ```"), []);
+});
+
+void test("a quoted ts block in a list item is extracted", () => {
+  assert.deepEqual(
+    extractTsBlocks("- item\n\n    > ```ts\n    > x\n    > ```\n").map(({ code }) => code),
+    ["x"],
+  );
+});
+
 void test("a ts block ends at its own closing fence when its body holds a language fence", () => {
   const source = [
     "```ts",
