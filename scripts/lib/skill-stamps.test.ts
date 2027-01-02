@@ -108,3 +108,16 @@ void test("a stamp naming a subpath package is checked against its package", () 
     { line: 1, message: "@mantaq/nope/x is not a published workspace package" },
   ]);
 });
+
+void test("a version with a range mark or a V is checked like the bare version", () => {
+  for (const mark of ["~", "^", ">", "=", "<", ">=", ">= ", "V", "v"]) {
+    function stamp(version: string) {
+      return `Written against: \`@mantaq/core\` ${mark}${version}.`;
+    }
+    assert.deepEqual(checkStamps(stamp("0.11"), { versions }), {
+      isStamped: true,
+      problems: [{ line: 1, message: "@mantaq/core stamped 0.11, workspace has 0.12.3" }],
+    });
+    assert.deepEqual(checkStamps(stamp("0.12"), { versions }).problems, []);
+  }
+});

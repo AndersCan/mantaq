@@ -2,7 +2,7 @@ import { parseDocument } from "yaml";
 
 /** Returns the problems found in a SKILL.md frontmatter block (empty when valid). */
 export function checkFrontmatter(source: string): string[] {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---(\r?\n|$)/.exec(source);
+  const match = /^---\n([\s\S]*?)\n---(\n|$)/.exec(source.replace(/\r\n?/g, "\n"));
   if (match === null) return ["no frontmatter block"];
   const doc = parseDocument(match[1], { prettyErrors: true });
   if (doc.errors.length > 0) return doc.errors.map((error) => `YAML: ${error.message}`);

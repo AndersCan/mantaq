@@ -9,8 +9,8 @@ interface StampCheck {
   problems: { line: number; message: string }[];
 }
 
-/** A package, with any subpath (`@mantaq/inspect/vite`), and the version after it. */
-const NAMED = /(@mantaq\/[\w-]+(?:\/[\w-]+)*)`?(?:(?:@|:?\s*)`?v?(\d+\.\d+))?/g;
+/** A package, with any subpath (`@mantaq/inspect/vite`), and the version after it, with any range mark (`~`, `>=`). */
+const NAMED = /(@mantaq\/[\w-]+(?:\/[\w-]+)*)`?(?:(?:@|:?\s*)`?[~^<>=]*\s*[vV]?(\d+\.\d+))?/g;
 
 /**
  * Checks the "Written against" lines of a skill file. A stamp is a line with a version, from the
