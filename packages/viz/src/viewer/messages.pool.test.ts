@@ -21,17 +21,19 @@ const messages: VizFuzzMessage[] = [
   { from: "workersBusy", event: ASSIGNED, to: "workers.free" },
 ];
 
+const EMPTY_FUZZ = {
+  seed: 0,
+  iterations: 0,
+  corpus: [],
+  errors: [],
+  failedExpectations: [],
+  expectations: [],
+  messages: [],
+};
+
 const pool: VizMachine = {
   ...team,
-  fuzz: {
-    seed: 0,
-    iterations: 0,
-    corpus: [],
-    errors: [],
-    failedExpectations: [],
-    expectations: [],
-    messages,
-  },
+  fuzz: { ...EMPTY_FUZZ, messages },
 };
 
 const layout = placeMachine(pool);
@@ -69,4 +71,42 @@ test("the free worker sits left of the busy one", () => {
 
 test("the pool's lines are the ones messagesOf finds", () => {
   expect(messagesOf(pool)).toHaveLength(4);
+});
+
+test("an event recorded twice on one line is named once", () => {
+  const fuzz = pool.fuzz ?? { ...EMPTY_FUZZ };
+  const twice: VizMachine = {
+    ...pool,
+    fuzz: {
+      ...fuzz,
+      messages: [
+        { from: "workers.free", event: FAILED, to: "workWaiting" },
+        { from: "workers.free", event: FAILED, to: "workWaiting" },
+      ],
+    },
+  };
+  const [line] = placeMachine(twice).messages;
+  expect(line?.events).toEqual([FAILED]);
+});
+
+interface Spot {
+  x: number;
+  y: number;
+}
+
+interface DistanceOptions {
+  to: Spot | undefined;
+}
+
+function distanceTo(from: Spot | undefined, options: DistanceOptions): number {
+  return Math.hypot((from?.x ?? 0) - (options.to?.x ?? 0), (from?.y ?? 0) - (options.to?.y ?? 0));
+}
+
+test("a handoff line's points run from the sender to the receiver", () => {
+  const into = layout.messages.find((line) => line.to === "workers.free");
+  const sender = layout.nodes.find((node) => node.id === into?.from);
+  const receiver = layout.nodes.find((node) => node.id === "workers.free");
+  const [start] = into?.points ?? [];
+  expect(start).toBeDefined();
+  expect(distanceTo(start, { to: sender })).toBeLessThan(distanceTo(start, { to: receiver }));
 });

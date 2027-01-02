@@ -902,12 +902,23 @@ interface JoinPassingOptions {
   passing: Sides[];
 }
 
-/** A message box that starts less than 2 * LABEL_PAD below the content joins it; one that runs clear below stays out. */
-function joinPassing(options: JoinPassingOptions): Sides | undefined {
+/**
+ * A message box that starts less than 2 * LABEL_PAD below the content joins it whole; one that starts above
+ * the content widens it upward only, so its label stays clear of the region's top edge, and one that runs
+ * clear below stays out, so the region's bottom never grows to a line's far end.
+ */
+export function joinPassing(options: JoinPassingOptions): Sides | undefined {
   let joined = options.held;
   for (const sides of [...options.passing].sort((a, b) => a.top - b.top)) {
     if (joined === undefined) joined = sides;
-    else if (sides.top < joined.bottom + 2 * LABEL_PAD) {
+    else if (sides.top < joined.top) {
+      joined = {
+        ...joined,
+        top: sides.top,
+        left: Math.min(joined.left, sides.left),
+        right: Math.max(joined.right, sides.right),
+      };
+    } else if (sides.top < joined.bottom + 2 * LABEL_PAD) {
       joined = mergeSides([joined, sides]) ?? joined;
     }
   }
