@@ -178,6 +178,27 @@ describe("mantaq-codemod CLI", () => {
     expect(read({ root: app, name: installed })).toBe(TEXT);
   });
 
+  test("a project whose own folder is named node_modules leaves the packages installed at its top level alone", () => {
+    const root = mkdtempSync(join(tmpdir(), "mantaq-codemod-"));
+    roots.push(root);
+    const app = join(root, "node_modules");
+    mkdirSync(join(app, "src"), { recursive: true });
+    mkdirSync(join(app, "dep"), { recursive: true });
+    mkdirSync(join(app, "@s", "p"), { recursive: true });
+    symlinkSync(join(PACKAGE, "node_modules/@mantaq"), join(app, "@mantaq"), "dir");
+    writeFileSync(join(app, "tsconfig.json"), JSON.stringify({ ...CONFIG, include: ["**/*"] }));
+    writeFileSync(join(app, SOURCE), TEXT);
+    for (const dir of ["dep", "@s/p"]) {
+      writeFileSync(join(app, dir, "package.json"), JSON.stringify({ name: dir }));
+      writeFileSync(join(app, dir, "index.ts"), TEXT);
+    }
+    const ran = runCli(["tsconfig.json"], { cwd: app });
+    expect(ran.code).toBe(0);
+    expect(read({ root: app, name: SOURCE })).not.toBe(TEXT);
+    expect(read({ root: app, name: "dep/index.ts" })).toBe(TEXT);
+    expect(read({ root: app, name: "@s/p/index.ts" })).toBe(TEXT);
+  });
+
   test("a project under node_modules leaves the package beside it alone", () => {
     const root = mkdtempSync(join(tmpdir(), "mantaq-codemod-"));
     roots.push(root);

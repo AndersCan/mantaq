@@ -26,6 +26,17 @@ function installedPackage(path: string): string | undefined {
   return /^.*\/node_modules\/(?:@[^/]+\/)?[^/]+/.exec(path.split(sep).join("/"))?.[0];
 }
 
+/**
+ * Whether `relative` (a path below `folder`) lies in a package installed at the top of `folder`:
+ * `dep/...` or `@scope/name/...`, with a package.json in its folder.
+ */
+function isTopLevelPackage(folder: string, relative: string): boolean {
+  const segments = relative.split("/").filter((segment) => segment !== "");
+  const length = segments[0]?.startsWith("@") ? 2 : 1;
+  if (segments.length <= length) return false;
+  return ts.sys.fileExists(`${[folder, ...segments.slice(0, length)].join("/")}/package.json`);
+}
+
 function readProject(config: string): Project {
   const path = resolve(config);
   const read = ts.readConfigFile(path, (file) => ts.sys.readFile(file));
@@ -34,10 +45,14 @@ function readProject(config: string): Project {
   const folder = dirname(path).split(sep).join("/");
   const own = installedPackage(folder);
   const fileNames = parsed.fileNames.filter((file) => {
-    // In a project folder that is itself named node_modules, `src` is a folder, not an installed package.
-    const isInside = folder.endsWith("/node_modules") && file.startsWith(`${folder}/`);
-    const installed = installedPackage(isInside ? file.slice(folder.length) : file);
-    return installed === undefined || (!isInside && installed === own);
+    // In a project folder that is itself named node_modules, `src` is a folder, not an installed package,
+    // but a package installed at its top level (with a package.json) is left alone.
+    if (folder.endsWith("/node_modules") && file.startsWith(`${folder}/`)) {
+      const relative = file.slice(folder.length);
+      return !isTopLevelPackage(folder, relative) && installedPackage(relative) === undefined;
+    }
+    const installed = installedPackage(file);
+    return installed === undefined || installed === own;
   });
   const sources = { ...parsed, fileNames };
   // Without a readable config, the errors of parsing it say nothing more.
