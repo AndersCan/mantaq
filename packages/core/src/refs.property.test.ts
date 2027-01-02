@@ -1,3 +1,4 @@
+import { Either } from "@mantaq/utils";
 import type { Snapshot } from "./actor-internal.ts";
 import { parseTarget } from "./dispatch.ts";
 import { event } from "./event.ts";
@@ -128,15 +129,19 @@ describe("parseTarget property tests", () => {
     runProperty(fc.tuple(anyName, anyPayload), ([name, payload]) => {
       const ref = state(name)<unknown>();
       const bare = parseTarget({ state: ref, payload });
-      if (!bare || bare.state !== ref) return false;
-      if (bare.payload !== payload) return false;
+      const bareRight = Either.getRight(bare);
+      if (!bareRight || bareRight.state !== ref) return false;
+      if (bareRight.payload !== payload) return false;
 
-      const wrapped = parseTarget({ state: { state: ref, payload }, payload });
-      if (!wrapped || wrapped.state !== ref) return false;
-      if (wrapped.payload !== payload) return false;
+      const wrapped = parseTarget({ state: { state: ref, payload } });
+      const wrappedRight = Either.getRight(wrapped);
+      if (!wrappedRight || wrappedRight.state !== ref) return false;
+      if (wrappedRight.payload !== payload) return false;
 
-      if (parseTarget({}) !== undefined) return false;
-      return true;
+      const twice = parseTarget({ state: { state: ref, payload }, payload });
+      if (Either.getLeft(twice) === undefined) return false;
+
+      return Either.getLeft(parseTarget({})) !== undefined;
     });
   });
 });

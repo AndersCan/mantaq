@@ -25,7 +25,7 @@ import type { InternalEvent } from "./index.ts";
 import { parseContextOption } from "./parse-context-option.ts";
 import { InternalQueue } from "./queue.ts";
 import { buildSnapshot } from "./snapshot.ts";
-import { StateRef, isStateRef } from "./state.ts";
+import { StateRef } from "./state.ts";
 import type { AnyStateRef } from "./state.ts";
 import { Subscribers } from "./subscribers.ts";
 import { createAbortController } from "./abort.ts";
@@ -469,18 +469,17 @@ export function Actor<
     next: { step: StepResult<States[number]> },
   ): { target?: string; effects?: string[] } {
     const resolved = parseTarget<States[number]>(next.step);
-    if (!resolved) return {};
-    if (!isStateRef(resolved.state)) {
-      enterError("transition", { event, error: new Error("invalid transition target") });
+    if (Either.isLeft(resolved)) {
+      enterError("transition", { event, error: resolved[0] });
       return {};
     }
     effectAbort?.abort();
-    currentState = resolved.state;
+    currentState = resolved[1].state;
     const target = currentState.name;
-    currentPayload = resolved.payload;
+    currentPayload = resolved[1].payload;
     lastEntry = { state: currentState, context: contextValue };
-    const ran = runEffectList(event, { payloadForState: resolved.payload });
-    if (resolved.state.isFinal && stepping) subs.emitDone();
+    const ran = runEffectList(event, { payloadForState: resolved[1].payload });
+    if (currentState.isFinal && stepping) subs.emitDone();
     return { target, effects: ran };
   }
 
