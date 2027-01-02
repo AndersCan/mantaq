@@ -33,7 +33,7 @@ export async function cleanUp(
   });
   const failures = results.filter((each) => each.status === "rejected");
   const failed = failures.find((each) => each.reason !== timeout) ?? failures[0];
-  if (failed) return Either.left(failed.reason ?? new Error("a close failed without a reason"));
+  if (failed) return Either.left(failed.reason || new Error("a close failed without a reason"));
   if (Either.isLeft(removal)) return removal;
   return Either.right();
 }
