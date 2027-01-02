@@ -149,3 +149,29 @@ describe("live step text", () => {
     },
   );
 });
+
+describe("a name or key with half of a surrogate pair", () => {
+  test("is written with U+FFFD in its place, and the link opens", () => {
+    for (const [actor, head] of [
+      [{ map: "m", key: "a\uD800" }, "m[a%EF%BF%BD]"],
+      [{ map: "m=\uDC00", key: "k" }, "=m%3D%EF%BF%BD[k]"],
+    ] as const) {
+      const text = encodeLiveStep({ kind: "event", event: "go", payload: null, actor });
+      expect(text).toBe(`${head}>go`);
+      expect(decodeLiveSteps([text])).toHaveLength(1);
+    }
+    expect(encodeLiveStep({ kind: "event", event: "=\uD800", payload: null })).toBe(
+      "=%3D%EF%BF%BD",
+    );
+  });
+
+  test("a whole pair is kept", () => {
+    const step = {
+      kind: "event",
+      event: "go",
+      payload: null,
+      actor: { map: "m", key: "😀" },
+    } as const;
+    expect(decodeLiveSteps([encodeLiveStep(step)])).toEqual([step]);
+  });
+});
