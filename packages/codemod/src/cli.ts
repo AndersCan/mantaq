@@ -21,9 +21,18 @@ interface Project {
   skippedNodeModules: boolean;
 }
 
+function posix(path: string): string {
+  return path.split(sep).join("/");
+}
+
 /** The folder of the innermost `node_modules` package that holds `path`; undefined outside `node_modules`. */
 function installedPackage(path: string): string | undefined {
-  return /^.*\/node_modules\/(?:@[^/]+\/)?[^/]+/.exec(path.split(sep).join("/"))?.[0];
+  return /^.*\/node_modules\/(?:@[^/]+\/)?[^/]+/.exec(posix(path))?.[0];
+}
+
+/** The `node_modules` folder that directly holds the installed package `installed`. */
+function nodeModulesOf(installed: string): string {
+  return installed.slice(0, installed.lastIndexOf("/node_modules/") + "/node_modules".length);
 }
 
 function readProject(config: string): Project {
@@ -31,10 +40,12 @@ function readProject(config: string): Project {
   const read = ts.readConfigFile(path, (file) => ts.sys.readFile(file));
   const parsed = ts.parseJsonConfigFileContent(read.config ?? {}, ts.sys, dirname(path));
   // A project may itself live under node_modules: its own package is migrated, no other installed one.
-  const own = installedPackage(dirname(path));
+  // A project folder named node_modules holds its own sources, so its files are not installed ones.
+  const root = posix(dirname(path));
+  const own = installedPackage(root);
   const fileNames = parsed.fileNames.filter((file) => {
     const installed = installedPackage(file);
-    return installed === undefined || installed === own;
+    return installed === undefined || installed === own || nodeModulesOf(installed) === root;
   });
   const sources = { ...parsed, fileNames };
   // Without a readable config, the errors of parsing it say nothing more.

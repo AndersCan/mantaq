@@ -161,6 +161,21 @@ describe("mantaq-codemod CLI", () => {
     expect(read({ root: app, name: SOURCE })).not.toBe(TEXT);
   });
 
+  test("a project whose own folder is named node_modules lists its sources", () => {
+    const root = mkdtempSync(join(tmpdir(), "mantaq-codemod-"));
+    roots.push(root);
+    const dir = join(root, "node_modules");
+    mkdirSync(join(dir, "src"), { recursive: true });
+    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify(CONFIG));
+    writeFileSync(join(dir, "src", "a.ts"), "export const a = 1;\n");
+    // The sources are found: a dry run exits 0 instead of "no source files".
+    expect(runCli(["node_modules/tsconfig.json", "--dry-run"], { cwd: root })).toEqual({
+      code: 0,
+      stdout: "0 file(s) to migrate\n",
+      stderr: "",
+    });
+  });
+
   test("a project under node_modules leaves the package beside it alone", () => {
     const root = mkdtempSync(join(tmpdir(), "mantaq-codemod-"));
     roots.push(root);
