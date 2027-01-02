@@ -292,7 +292,7 @@ handler: () => ({ state: loaded, payload: { usr: 1 } }); // error: 'usr' does no
 - A payload type that includes `undefined` may be left out.
 - To stay and change the payload, name the current state in `to` and in the result: `{ state: loaded, payload }`. That is a self-transition, so its effects run again. A payload without a state does not compile.
 - A payload given both in `state.payload` and beside `state` kills the machine with an error naming both places. A payload beside `{ state }` with none of its own is used.
-- A state typed as `AnyStateRef`, and events passed to `inject`, are not checked: `inject` is for events from outside, whose type the machine cannot know.
+- A state of type `AnyStateRef` (any name, `unknown` payload) and events passed to `inject` are not checked: `inject` is for events from outside, whose type the machine cannot know.
 - A helper that is generic in the state itself (`<S extends AnyStateRef>`) cannot return `{ state }`, since `S` may need a payload. Make it generic in the name or the payload: `StateRef<Name>`, `StateRef<"loaded", P>`.
 
 ### ActorOptions
