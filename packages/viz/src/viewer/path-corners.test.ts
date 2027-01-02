@@ -86,3 +86,31 @@ test("H and V move one coordinate and keep the other from the last corner", () =
     { x: 20, y: 30 },
   ]);
 });
+
+test("an infinite coordinate is kept as a corner value", () => {
+  expect(cornersOf("M Infinity,0 L10,-Infinity")).toEqual([
+    { x: Number.POSITIVE_INFINITY, y: 0 },
+    { x: 10, y: Number.NEGATIVE_INFINITY },
+  ]);
+});
+
+test("a lowercase command measures from the current point", () => {
+  expect(cornersOf("M10,10 l5,0 h5 v-5 m1,1 2,2")).toEqual([
+    { x: 10, y: 10 },
+    { x: 15, y: 10 },
+    { x: 20, y: 10 },
+    { x: 20, y: 5 },
+    { x: 21, y: 6 },
+    { x: 23, y: 8 },
+  ]);
+});
+
+test("after Z the next command measures from where the subpath started", () => {
+  const closed = [
+    { x: 0, y: 5 },
+    { x: 10, y: 7 },
+  ];
+  expect(cornersOf("M0,5 L10,7 Z V20")).toEqual([...closed, { x: 0, y: 20 }]);
+  expect(cornersOf("M0,5 L10,7 Z H20")).toEqual([...closed, { x: 20, y: 5 }]);
+  expect(cornersOf("M0,5 10,7 z l1,1")).toEqual([...closed, { x: 1, y: 6 }]);
+});
