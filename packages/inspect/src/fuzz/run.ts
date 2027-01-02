@@ -384,6 +384,93 @@ function noteDelivery(
  * last moved this step (a timer-driven output). With no known sender nothing
  * is noted. `step` ends the step before it and starts one: the fuzzer's own send has no sender.
  */
+/** A watched actor: its key, the machine name shown on wires, and the prefix of its state ids. */
+interface WatchedOwner {
+  actor: AnyActor<unknown>;
+  label: string;
+  prefix?: string;
+}
+
+interface WatchedWire {
+  key: string;
+  owner: WatchedOwner;
+}
+
+interface NoteWatchedOptions {
+  sent: SentMessage[];
+  wires: Wire[];
+  delivery: Delivery;
+  receiver: string;
+  handled: boolean;
+}
+
+/** Note a judged delivery, once its `send` has returned. */
+function noteWatched(options: NoteWatchedOptions): void {
+  const { sent, wires, delivery, receiver, handled } = options;
+  const { sender, senderId, event, took } = delivery;
+  if (!delivery.returned || took === undefined) return;
+  if (sender === null || senderId === null) return;
+  noteDelivery({ sent, wires }, { sender, senderId, event, receiver, took }, handled);
+}
+
+interface JudgeOptions {
+  delivery: Delivery;
+  took: Delivery["took"];
+}
+
+interface StateIdOptions {
+  owner: WatchedOwner;
+  state: string;
+}
+
+function stateIdOf(options: StateIdOptions): string {
+  const { owner, state } = options;
+  return owner.prefix === undefined ? state : `${owner.prefix}.${state}`;
+}
+
+/** Wire every pool child as it starts: its sends and arrivals are noted under the map's name. */
+interface WatchPoolChildrenOptions {
+  maps: Readonly<Record<string, ActorMapLike>>;
+  wire: (options: WatchedWire) => void;
+  /** Runs `run` with the named machine as the sender of anything it sends. */
+  sendAs: (name: string, run: () => void) => void;
+}
+
+function watchPoolChildren(options: WatchPoolChildrenOptions): void {
+  const { maps, wire, sendAs } = options;
+  for (const [name, map] of Object.entries(maps)) {
+    // A send from a running machine keeps that machine as the sender.
+    const send: unknown = Reflect.get(map, "send");
+    if (typeof send === "function") {
+      Either.from(() => {
+        Reflect.set(map, "send", (...args: unknown[]) =>
+          sendAs(name, () => {
+            Reflect.apply(send, map, args);
+          }),
+        );
+      });
+    }
+    function wireChild(key: string): void {
+      const child = map.get(key);
+      if (!isActor(child)) return;
+      wire({ key: `${name}#${key}`, owner: { actor: child, label: name, prefix: name } });
+    }
+    const spawn = map.spawn.bind(map);
+    const ensure = map.ensure.bind(map);
+    Either.from(() => {
+      map.spawn = (key) => {
+        spawn(key);
+        wireChild(key);
+      };
+      map.ensure = (key) => {
+        ensure(key);
+        wireChild(key);
+      };
+    });
+    for (const key of map.keys()) wireChild(key);
+  }
+}
+
 function watchSends(context: {
   parts: Readonly<Record<string, AnyActor<unknown>>>;
   maps: Readonly<Record<string, ActorMapLike>>;
@@ -394,9 +481,8 @@ function watchSends(context: {
   const lost: LostSend[] = [];
   const sent: SentMessage[] = [];
   const wires: Wire[] = [];
+  const owners = new Map<string, WatchedOwner>();
   let mover: string | null = null;
-  const idOf = (name: string, state: string): string =>
-    name === root ? state : `${name}.${state}`;
   const restoring = (run: () => void): void => {
     const saved = mover;
     try {
@@ -406,65 +492,71 @@ function watchSends(context: {
     }
   };
   const settle: Array<() => void> = [];
-  for (const [name, part] of Object.entries(parts)) {
+  function wire(options: WatchedWire): void {
+    const { key, owner } = options;
+    const part = owner.actor;
+    if (owners.get(key)?.actor === part) return;
+    owners.set(key, owner);
     const send = part.send.bind(part);
     const isLost = nowhereHandled(part);
     /** The message whose handler runs now; its transition says in which state it was taken. */
     let taking: Delivery | null = null;
-    const note = (delivery: Delivery): void => {
-      const { sender, senderId, event, took } = delivery;
-      if (!delivery.returned || took === undefined) return;
-      if (sender === null || senderId === null) return;
-      noteDelivery(
-        { sent, wires },
-        { sender, senderId, event, receiver: name, took },
-        !isLost(event),
-      );
-    };
-    const judge = (delivery: Delivery, took: string | null): void => {
-      delivery.took = took;
-      note(delivery);
-    };
+    function note(delivery: Delivery): void {
+      noteWatched({
+        sent,
+        wires,
+        delivery,
+        receiver: owner.label,
+        handled: !isLost(delivery.event),
+      });
+    }
+    function judge(verdict: JudgeOptions): void {
+      verdict.delivery.took = verdict.took;
+      note(verdict.delivery);
+    }
     Either.from(() => {
       const deliveries = watchDeliveries<Delivery>(part, {
         taken: (delivery) => {
           taking = delivery;
-          mover = name;
+          mover = key;
         },
         dropped: (delivery) => {
-          judge(delivery, null);
+          judge({ delivery, took: null });
         },
       });
       settle.push(() => {
         deliveries.flush();
-        if (taking !== null) judge(taking, null);
+        if (taking !== null) judge({ delivery: taking, took: null });
         taking = null;
       });
       part.on("transition", {
         fn: (change) => {
           if (taking?.event === change.event.type) {
-            judge(taking, idOf(name, change.from));
+            judge({ delivery: taking, took: stateIdOf({ owner, state: change.from }) });
             taking = null;
           }
-          mover = name;
+          mover = key;
         },
       });
       part.send = (event) => {
-        const senderState = mover === null || mover === name ? undefined : parts[mover]?.state.name;
-        const senderId =
-          mover === null || senderState === undefined ? null : idOf(mover, senderState);
-        if (
-          mover !== null &&
-          isLost(event.type) &&
-          !lost.some(
-            (each) => each.sender === mover && each.receiver === name && each.event === event.type,
-          )
-        ) {
-          lost.push({ sender: mover, receiver: name, event: event.type, step: at() });
+        const senderOwner = mover === null || mover === key ? undefined : owners.get(mover);
+        const senderState = senderOwner?.actor.state.name;
+        const senderId: Delivery["senderId"] =
+          senderOwner && senderState !== undefined
+            ? stateIdOf({ owner: senderOwner, state: senderState })
+            : null;
+        const sender = mover === null ? null : (owners.get(mover)?.label ?? mover);
+        const seenLost = lost.some(
+          (each) =>
+            each.sender === sender && each.receiver === owner.label && each.event === event.type,
+        );
+        const isNewLost = sender !== null && isLost(event.type) && !seenLost;
+        if (isNewLost) {
+          lost.push({ sender, receiver: owner.label, event: event.type, step: at() });
         }
-        const delivery: Delivery = { sender: mover, senderId, event: event.type, returned: false };
+        const delivery: Delivery = { sender, senderId, event: event.type, returned: false };
         restoring(() => {
-          mover = name;
+          mover = key;
           deliveries.send(delivery, () => {
             send(event);
           });
@@ -474,18 +566,21 @@ function watchSends(context: {
       };
     });
   }
-  for (const [name, map] of Object.entries(maps)) {
-    const send: unknown = Reflect.get(map, "send");
-    if (typeof send !== "function") continue;
-    Either.from(() => {
-      Reflect.set(map, "send", (...args: unknown[]) =>
-        restoring(() => {
-          mover = name;
-          Reflect.apply(send, map, args);
-        }),
-      );
+  for (const [name, part] of Object.entries(parts)) {
+    wire({
+      key: name,
+      owner: { actor: part, label: name, prefix: name === root ? undefined : name },
     });
   }
+  watchPoolChildren({
+    maps,
+    wire,
+    sendAs: (name, run) =>
+      restoring(() => {
+        mover ??= name;
+        run();
+      }),
+  });
   return {
     lost,
     sent,
