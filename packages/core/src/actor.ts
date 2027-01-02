@@ -470,8 +470,11 @@ export function Actor<
   ): { target?: string; effects?: string[] } {
     const resolved = parseTarget<States[number]>(next.step);
     if (!resolved) return {};
-    if (!isStateRef(resolved.state)) {
-      enterError("transition", { event, error: new Error("invalid transition target") });
+    if (resolved.error || !isStateRef(resolved.state)) {
+      enterError("transition", {
+        event,
+        error: resolved.error ?? new Error("invalid transition target"),
+      });
       return {};
     }
     effectAbort?.abort();

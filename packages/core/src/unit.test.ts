@@ -381,6 +381,14 @@ describe("parseTarget", () => {
     });
   });
 
+  test("a payload in the envelope and at the top level is an error", () => {
+    const idle = state("idle")<{ x: number }>();
+    const result = parseTarget({ state: { state: idle, payload: { x: 1 } }, payload: { x: 2 } });
+    expect(result?.error?.message).toBe(
+      "payload given in state.payload and in the top-level payload",
+    );
+  });
+
   test("returns undefined when no state", () => {
     expect(parseTarget({})).toBeUndefined();
   });

@@ -131,9 +131,11 @@ describe("parseTarget property tests", () => {
       if (!bare || bare.state !== ref) return false;
       if (bare.payload !== payload) return false;
 
-      const wrapped = parseTarget({ state: { state: ref, payload }, payload });
+      const wrapped = parseTarget({ state: { state: ref, payload } });
       if (!wrapped || wrapped.state !== ref) return false;
       if (wrapped.payload !== payload) return false;
+      if (parseTarget({ state: { state: ref, payload }, payload })?.error === undefined)
+        return false;
 
       if (parseTarget({}) !== undefined) return false;
       return true;
