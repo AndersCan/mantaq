@@ -88,13 +88,18 @@ export function unhandledSends(
   );
 }
 
+/** Percent-encoded text for a link; half of a surrogate pair, which no URL can hold, becomes U+FFFD. */
+function encodeText(text: string): string {
+  return encodeURIComponent(text.replace(/\p{Surrogate}/gu, "\uFFFD"));
+}
+
 /**
- * An event id for a step or payload entry, where `=`, `>` and a first `@` mean something: an id
+ * An event id for a step or payload entry, where `=`, `>`, a first `@` or a lone surrogate mean something: an id
  * that holds one is written `=<percent-encoded>`. No other entry has a `=` where its id starts, so
  * every other id is read as written.
  */
 export function encodeEventId(event: string): string {
-  return /[=>]|^@/.test(event) ? `=${encodeURIComponent(event)}` : event;
+  return /[=>]|^@|\p{Surrogate}/u.test(event) ? `=${encodeText(event)}` : event;
 }
 
 /** Inverse of `encodeEventId`; null when the text holds no id. */
@@ -116,10 +121,10 @@ export function splitEntry(
 }
 
 /**
- * A region or map name where `=`, `>`, `[`, `]` or a first `@` means something is written `=<percent-encoded>`.
+ * A region or map name where `=`, `>`, `[`, `]`, a first `@` or a lone surrogate means something is written `=<percent-encoded>`.
  */
 function encodeName(name: string): string {
-  return /[=>[\]]|^@/.test(name) ? `=${encodeURIComponent(name)}` : name;
+  return /[=>[\]]|^@|\p{Surrogate}/u.test(name) ? `=${encodeText(name)}` : name;
 }
 
 /**
@@ -137,7 +142,7 @@ export function encodeLiveStep(step: VizStep): string {
 function actorText(actor: VizActorRef): string {
   return "region" in actor
     ? encodeName(actor.region)
-    : `${encodeName(actor.map)}[${encodeURIComponent(actor.key)}]`;
+    : `${encodeName(actor.map)}[${encodeText(actor.key)}]`;
 }
 
 const CHILD = /^([^[\]>]+)\[([^\]]*)\]$/;
