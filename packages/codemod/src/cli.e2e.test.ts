@@ -188,6 +188,8 @@ describe("mantaq-codemod CLI", () => {
     symlinkSync(join(PACKAGE, "node_modules/@mantaq"), join(app, "@mantaq"), "dir");
     writeFileSync(join(app, "tsconfig.json"), JSON.stringify({ ...CONFIG, include: ["**/*"] }));
     writeFileSync(join(app, SOURCE), TEXT);
+    writeFileSync(join(app, "src", "package.json"), JSON.stringify({ type: "module" }));
+    writeFileSync(join(app, "src", "index.ts"), TEXT);
     for (const dir of ["dep", "@s/p"]) {
       writeFileSync(join(app, dir, "package.json"), JSON.stringify({ name: dir }));
       writeFileSync(join(app, dir, "index.ts"), TEXT);
@@ -195,6 +197,7 @@ describe("mantaq-codemod CLI", () => {
     const ran = runCli(["tsconfig.json"], { cwd: app });
     expect(ran.code).toBe(0);
     expect(read({ root: app, name: SOURCE })).not.toBe(TEXT);
+    expect(read({ root: app, name: "src/index.ts" })).not.toBe(TEXT);
     expect(read({ root: app, name: "dep/index.ts" })).toBe(TEXT);
     expect(read({ root: app, name: "@s/p/index.ts" })).toBe(TEXT);
   });
