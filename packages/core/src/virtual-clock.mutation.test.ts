@@ -274,3 +274,22 @@ describe("VirtualClock directed mutation tests", () => {
     expect(clock.now()).toBe(2_000_000);
   });
 });
+
+test("a nested advance from an interval callback fires each interval once per deadline", () => {
+  const clock = VirtualClock();
+  const fires: string[] = [];
+  let nested = false;
+  clock.setInterval(10, {
+    cb: () => {
+      fires.push("a");
+      if (!nested) {
+        nested = true;
+        clock.advance(5);
+      }
+    },
+  });
+  clock.setInterval(10, { cb: () => fires.push("b") });
+  clock.advance(12);
+  expect(fires).toEqual(["a", "b"]);
+  expect(clock.now()).toBe(15);
+});
