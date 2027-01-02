@@ -36,7 +36,7 @@ The principles behind this are in [vision.md](../vision.md).
 ## Later
 
 6. **Core and sugar are finished, fixes only** (S). Core 1.0 is the finish line.
-   - Done when: justus and ekrooh share one core version, core has gone three months without a breaking change (16 March 2027 at the earliest), and 1.0 is on npm.
+   - Done when: justus and ekrooh share one core version, core has gone three months without a breaking change (counted from the last breaking change in `packages/core/CHANGELOG.md`), and 1.0 is on npm.
 
 ## Not doing
 

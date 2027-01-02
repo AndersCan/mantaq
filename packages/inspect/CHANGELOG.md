@@ -5,7 +5,7 @@
 <sub>2026-12-23</sub>
 
 - _(minor)_
-  Breaking: `@mantaq/inspect/vite` no longer exports `STYLESHEETS`, which was deprecated in 0.48.4. Import `PAGE_STYLESHEETS` from `@mantaq/viz` instead: the same list, read-only. Where a `string[]` is needed, write `[...PAGE_STYLESHEETS]`.
+  Breaking: `@mantaq/inspect/vite` no longer exports `STYLESHEETS`, which was deprecated in 0.48.4. Import `PAGE_STYLESHEETS` from `@mantaq/viz` instead: the same list, typed as read-only. Where a `string[]` is needed, write `[...PAGE_STYLESHEETS]`.
 - _(patch)_
   An arrow keeps the condition of an earlier `if` when its `else` goes on, when the handler runs off its end, and after a `throw`. A returned spread or computed key is marked as not resolved instead of shown as "stays put"; `as const`, `satisfies`, parentheses and nested ternaries around the state are read. A destructured event (`({ payload }) => ...`) shows the payload fields the handler reads.
 - _(patch)_
