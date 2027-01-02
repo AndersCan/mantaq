@@ -53,8 +53,8 @@ test("a message between two machines is a dotted line, and an arrow's click stil
     })),
   );
   expect(lines).toEqual([
-    { from: "gaveUp", to: "payment.charging", text: 0, arrow: 1, dashed: true },
-    { from: "waitingForPayment", to: "payment.ready", text: 0, arrow: 1, dashed: true },
+    { from: "gaveUp", to: "payment.charging", text: 1, arrow: 1, dashed: true },
+    { from: "waitingForPayment", to: "payment.ready", text: 1, arrow: 1, dashed: true },
   ]);
   expect(await page.locator("g.edge").count()).toBe(6);
   await page.screenshot({ path: process.env["MESSAGES_SHOT"] ?? "/tmp/messages-checkout.png" });

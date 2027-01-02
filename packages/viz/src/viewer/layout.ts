@@ -107,8 +107,10 @@ export interface PlacedRegion {
   title: LabelBox;
 }
 
-/** A message line: no label, never clicked. */
+/** A message line, never clicked; its label names every event recorded between its two ends. */
 export interface PlacedMessage {
+  events: string[];
+  label: LabelBox;
   from: string;
   to: string;
   path: string;
@@ -218,6 +220,7 @@ const SIDE_MARGIN = 2 * LABEL_PAD;
 const MIN_DOT_GAP = 3;
 const MAX_DOT_GAP = 12;
 const DOT_GAP_PER_LENGTH = 1 / 24;
+const MESSAGE_ID = "message:";
 const ANY_LABEL = "any state";
 
 /** A machine with the shared arrows already swapped in for the edges they stand for. */
@@ -414,15 +417,41 @@ export function messagesOf(machine: VizMachine): VizFuzzMessage[] {
   return found;
 }
 
-function messageEdge(message: VizFuzzMessage): VizEdge {
+/** Every event recorded from one end of the line to the other, in document order. */
+function eventsBetween(machine: VizMachine, line: VizFuzzMessage): string[] {
+  const events: string[] = [];
+  for (const each of machine.fuzz?.messages ?? []) {
+    const sameLine = each.from === line.from && each.to === line.to;
+    if (sameLine && !events.includes(each.event)) events.push(each.event);
+  }
+  return events;
+}
+
+/** True for a message into a pool's worker: dagre gets it backwards, so the pool stays left of the machine that feeds it. */
+function intoPool(machine: VizMachine, edge: VizEdge): boolean {
+  return isMessage(edge) && machine.maps.includes(scopeOf(targetOf(edge)));
+}
+
+/** The edge's ends as dagre gets them. */
+function rankedEnds(machine: VizMachine, edge: VizEdge): [string, string] {
+  const ends: [string, string] = [edge.from, targetOf(edge)];
+  return intoPool(machine, edge) ? [ends[1], ends[0]] : ends;
+}
+
+interface MessageEdgeOptions {
+  /** Every event recorded on this line, in document order. */
+  events: string[];
+}
+
+function messageEdge(message: VizFuzzMessage, options: MessageEdgeOptions): VizEdge {
   return {
-    id: `message:${message.from}>${message.to}`,
+    id: `${MESSAGE_ID}${message.from}>${message.to}`,
     from: message.from,
     to: message.to,
     event: message.event,
     kind: "transition",
     origin: "declared",
-    emits: [],
+    emits: options.events,
     contexts: [],
     explanation: null,
     doc: null,
@@ -432,11 +461,14 @@ function messageEdge(message: VizFuzzMessage): VizEdge {
 }
 
 function isMessage(edge: VizEdge): boolean {
-  return edge.id.startsWith("message:");
+  return edge.id.startsWith(MESSAGE_ID);
 }
 
 function labelSize(edge: VizEdge): { width: number; height: number } {
-  if (isMessage(edge)) return { width: 0, height: 0 };
+  if (isMessage(edge)) {
+    const widths = edge.emits.map((event) => textWidth(event));
+    return { width: Math.max(...widths) + 8, height: LABEL_HEIGHT * edge.emits.length };
+  }
   const lines = edgeLines(edge);
   const widest = Math.max(
     ...lines.map((line, index) => textWidth(line, index === 0 ? 12 : CONDITION_FONT)),
@@ -476,6 +508,9 @@ function labelRoom(edge: VizEdge, options: FlowOptions): Size {
 /** What dagre keeps free for a label: down, also the gap between the label and the line beside it. */
 function labelReserve(edge: VizEdge, options: FlowOptions): Size {
   const room = labelRoom(edge, options);
+  if (isMessage(edge)) {
+    return { ...room, height: Math.max(room.height, 2 * room.height - LABEL_HEIGHT) };
+  }
   return options.flow === "down" ? { ...room, height: room.height + LEVEL_CLEAR } : room;
 }
 
@@ -647,7 +682,7 @@ function graphOf(machine: Drawing, specs: ReadonlyMap<string, Spec>): LayoutGrap
       height: size.height,
       labelpos: "c",
     };
-    graph.setEdge(edge.from, targetOf(edge), label, edge.id);
+    graph.setEdge(...rankedEnds(machine, edge), label, edge.id);
   }
   return graph;
 }
@@ -699,9 +734,10 @@ function routesOf(
   const routes = new Map<string, Point[]>();
   for (const edge of machine.edges) {
     if (!isDrawn(edge) || isLoop(edge)) continue;
-    const placed = graph.edge(edge.from, targetOf(edge), edge.id);
+    const placed = graph.edge(...rankedEnds(machine, edge), edge.id);
     const centre = { x: placed.x ?? 0, y: placed.y ?? 0 };
     const points = (placed.points ?? []).map((point: Point) => ({ x: point.x, y: point.y }));
+    if (intoPool(machine, edge)) points.reverse();
     const beside = besideLabel(edge, { machine, centre, points });
     labels.set(edge.id, beside.label);
     routes.set(edge.id, beside.points);
@@ -803,7 +839,7 @@ interface Context {
 
 /** Bounds of a region's members: nodes with their loops and entry room, labels, child regions. */
 function contentOf(region: string, geo: Geo, context: Context): Sides | null {
-  const found: Sides[] = [];
+  const { found, passing } = edgeBoxesIn(region, { geo, context });
   for (const [id, centre] of geo.nodes) {
     const spec = context.specs.get(id);
     if (spec === undefined || !within(region, context.owners.get(id))) continue;
@@ -814,6 +850,25 @@ function contentOf(region: string, geo: Geo, context: Context): Sides | null {
     });
     found.push({ ...sides, top: sides.top - MARK_OVERHANG, right: sides.right + MARK_OVERHANG });
   }
+  for (const [other, sides] of geo.regions) {
+    if (other.startsWith(`${region}.`)) found.push(sides);
+  }
+  return joinPassing({ held: mergeSides(found) ?? undefined, passing }) ?? null;
+}
+
+interface EdgeBoxesInOptions {
+  geo: Geo;
+  context: Context;
+}
+
+/** Labels and route points inside the region; message lines and their labels go to `passing`. */
+function edgeBoxesIn(
+  region: string,
+  options: EdgeBoxesInOptions,
+): { found: Sides[]; passing: Sides[] } {
+  const { geo, context } = options;
+  const found: Sides[] = [];
+  const passing: Sides[] = [];
   const dagreBox = geo.regions.get(region);
   const inside = (point: Point): boolean =>
     dagreBox !== undefined &&
@@ -825,19 +880,49 @@ function contentOf(region: string, geo: Geo, context: Context): Sides | null {
     const centre = geo.labels.get(edge.id);
     if (centre === undefined) continue;
     const size = labelSize(edge);
-    if (inside({ x: centre.x, y: centre.y - LEVEL_CLEAR - size.height / 2 }))
-      found.push(sidesOf({ ...centre, ...size }));
-  }
-  for (const route of geo.routes.values()) {
-    for (const point of route.slice(1, -1)) {
-      if (inside(point))
-        found.push({ left: point.x, right: point.x, top: point.y, bottom: point.y });
+    if (inside({ x: centre.x, y: centre.y - LEVEL_CLEAR - size.height / 2 })) {
+      (edge.id.startsWith(MESSAGE_ID) ? passing : found).push(sidesOf({ ...centre, ...size }));
     }
   }
-  for (const [other, sides] of geo.regions) {
-    if (other.startsWith(`${region}.`)) found.push(sides);
+  for (const [id, route] of geo.routes) {
+    for (const point of route.slice(1, -1)) {
+      if (inside(point)) {
+        const pointBox = { left: point.x, right: point.x, top: point.y, bottom: point.y };
+        (id.startsWith(MESSAGE_ID) ? passing : found).push(pointBox);
+      }
+    }
   }
-  return mergeSides(found);
+  return { found, passing };
+}
+
+interface JoinPassingOptions {
+  /** The region's content so far, if any. */
+  held: Sides | undefined;
+  /** Message boxes and labels that join only when they start close below the content. */
+  passing: Sides[];
+}
+
+/**
+ * A message box that starts less than 2 * LABEL_PAD below the content joins it whole; one that starts above
+ * the content widens it upward only, so its label stays clear of the region's top edge, and one that runs
+ * clear below stays out, so the region's bottom never grows to a line's far end.
+ */
+export function joinPassing(options: JoinPassingOptions): Sides | undefined {
+  let joined = options.held;
+  for (const sides of [...options.passing].sort((a, b) => a.top - b.top)) {
+    if (joined === undefined) joined = sides;
+    else if (sides.top < joined.top) {
+      joined = {
+        ...joined,
+        top: sides.top,
+        left: Math.min(joined.left, sides.left),
+        right: Math.max(joined.right, sides.right),
+      };
+    } else if (sides.top < joined.bottom + 2 * LABEL_PAD) {
+      joined = mergeSides([joined, sides]) ?? joined;
+    }
+  }
+  return joined;
 }
 
 function contentOrPoint(region: string, geo: Geo, context: Context): Sides {
@@ -1169,7 +1254,10 @@ export function placeMachine(base: VizMachine, options: LayoutOptions = {}): Mac
   }
   const machine: Drawing = {
     ...base,
-    edges: [...shared.edges, ...messagesOf(base).map(messageEdge)],
+    edges: [
+      ...shared.edges,
+      ...messagesOf(base).map((m) => messageEdge(m, { events: eventsBetween(base, m) })),
+    ],
     shared,
     holds,
     members: drawnMembersOf(base, { shared }),
@@ -1193,7 +1281,8 @@ export function placeMachine(base: VizMachine, options: LayoutOptions = {}): Mac
     );
     const shift = Math.max(0, LABEL_PAD - Math.min(...ys));
     insertSpace(geo, "y", -Infinity, shift);
-    geo.height = Math.max(geo.height, Math.max(...ys) + shift + LABEL_PAD);
+    const bottoms = built.layout.messages.map((line) => line.label.y + line.label.height / 2);
+    geo.height = Math.max(geo.height, Math.max(...ys, ...bottoms) + shift + LABEL_PAD);
     built = assemble(machine, specs, geo, regions);
   }
   return flow === "down" ? turnedBack(built.layout, machine) : labelsNearSource(built.layout);
@@ -1292,6 +1381,7 @@ function assemble(
     edges,
     placedRegions.map((region) => region.title),
   );
+  const messageLines = laned.edges.filter((placed) => isMessage(placed.edge));
   return {
     widen: laned.widen,
     layout: {
@@ -1299,15 +1389,15 @@ function assemble(
       height: geo.height,
       nodes,
       edges: laned.edges.filter((placed) => !isMessage(placed.edge)),
-      messages: laned.edges
-        .filter((placed) => isMessage(placed.edge))
-        .map((placed) => ({
-          from: placed.edge.from,
-          to: placed.target,
-          path: placed.path,
-          points: placed.points,
-          dotGap: placed.dotGap,
-        })),
+      messages: messageLines.map((placed) => ({
+        from: placed.edge.from,
+        to: placed.target,
+        events: placed.edge.emits,
+        label: placed.label,
+        path: placed.path,
+        points: placed.points,
+        dotGap: placed.dotGap,
+      })),
       regions: placedRegions,
       entries: starts.map((id) => {
         const at = boxes.get(id) ?? { x: 0, y: 0, width: 0, height: 0 };

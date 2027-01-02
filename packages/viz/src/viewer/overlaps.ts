@@ -334,7 +334,7 @@ function shapesOf(layout: MachineLayout): Shapes {
           target: placed.to,
           path,
           route: placed.points,
-          label: null,
+          label: placed.label,
           arrow: arrowBox(path),
         };
       }),

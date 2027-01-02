@@ -58,7 +58,17 @@ function layoutWith(message: string): MachineLayout {
     height: 200,
     nodes: [node("A", 100), node("B", 300), node("C", 240, 160)],
     edges: [edge],
-    messages: [{ from: "A", to: "B", path: message, points: cornersOf(message), dotGap: 6 }],
+    messages: [
+      {
+        from: "A",
+        to: "B",
+        events: ["go"],
+        label: { x: 360, y: 20, width: 30, height: 16 },
+        path: message,
+        points: cornersOf(message),
+        dotGap: 6,
+      },
+    ],
     regions: [],
     entries: [],
   };
