@@ -87,8 +87,14 @@ const SNIPPET_MARKER =
  */
 const FENCE = /^((?:\s*>)*\s*)(`{3,}(?!.*`)|~{3,})\s*([\w-]*)/;
 
-/** A line inside a block that is only a fence: its run of backticks or tildes, and what follows. */
-const FENCE_LINE = /^\s*(`{3,}|~{3,})(.*)$/;
+/** A line inside a block that is only a fence: its indent, its run of backticks or tildes, and what follows. */
+const FENCE_LINE = /^(\s*)(`{3,}|~{3,})(.*)$/;
+
+/** A list item's first line: its indent, and its marker with the spaces up to the item's text. */
+const LIST_ITEM = /^(\s*)((?:[-*+]|\d{1,9}[.)])(?:\s+|$))/;
+
+/** A fence indented further than this from where its list item's text starts is code text, not a fence. */
+const MAX_FENCE_INDENT = 3;
 
 interface TsBlock {
   line: number;
@@ -113,15 +119,45 @@ function unquote(line: string, options: UnquoteOptions): string | undefined {
   return rest;
 }
 
+/** The columns a line's leading white space takes; a tab goes on to the next multiple of 4. */
+function indentOf(line: string): number {
+  let columns = 0;
+  for (const space of line.match(/^\s*/)?.[0] ?? "") {
+    columns += space === "\t" ? 4 - (columns % 4) : 1;
+  }
+  return columns;
+}
+
+interface ListIndentOptions {
+  /** the fence's indent in columns */
+  indent: number;
+}
+
+/** The column where the text of the list item around a line of `indent` columns starts; 0 outside a list. */
+function listIndent(before: string[], options: ListIndentOptions): number {
+  let { indent } = options;
+  for (const line of before.toReversed()) {
+    if (line.trim() === "" || indentOf(line) >= indent) continue;
+    const marker = line.match(LIST_ITEM)?.[2];
+    const text = indentOf(line) + (marker?.length ?? 0);
+    if (marker !== undefined && text <= indent) return text;
+    indent = indentOf(line);
+  }
+  return 0;
+}
+
 interface IsClosingOptions {
   /** the opening fence's run of backticks or tildes */
   fence: string;
+  /** the column where the text of the list item around the block starts */
+  list: number;
 }
 
-/** Whether a line is a bare fence of the opening character and length or more. */
+/** Whether a line is a bare fence of the opening character and length or more, not indented as code text. */
 function isClosing(line: string, options: IsClosingOptions): boolean {
-  const [, run = "", rest = ""] = line.match(FENCE_LINE) ?? [];
-  return run[0] === options.fence[0] && run.length >= options.fence.length && rest.trim() === "";
+  const [, , run = "", rest = ""] = line.match(FENCE_LINE) ?? [];
+  const isFence = run[0] === options.fence[0] && run.length >= options.fence.length;
+  return isFence && rest.trim() === "" && indentOf(line) - options.list <= MAX_FENCE_INDENT;
 }
 
 interface ClosingLineOptions {
@@ -129,6 +165,7 @@ interface ClosingLineOptions {
   fence: string;
   quotes: number;
   indent: number;
+  list: number;
 }
 
 interface ClosingLine {
@@ -139,14 +176,16 @@ interface ClosingLine {
 
 /**
  * Scans a block from its opening line to the first bare fence that closes it, as GitHub does: a
- * fence with a language inside it is text. A quoted block also ends at a line without its quote marks.
+ * fence with a language inside it is text. A quoted block also ends at a line without its quote marks,
+ * and a block in a list item at a line outside the item.
  */
 function closingLine(lines: string[], options: ClosingLineOptions): ClosingLine {
   const body: string[] = [];
   for (let close = options.index + 1; close < lines.length; close++) {
     const rest = unquote(lines[close], { count: options.quotes });
-    if (rest === undefined) return { close, closed: false, body };
-    if (isClosing(rest, { fence: options.fence })) return { close, closed: true, body };
+    const isOutside = rest !== undefined && rest.trim() !== "" && indentOf(rest) < options.list;
+    if (rest === undefined || isOutside) return { close, closed: false, body };
+    if (isClosing(rest, options)) return { close, closed: true, body };
     body.push(rest.slice(Math.min(options.indent, rest.search(/\S|$/))));
   }
   return { close: lines.length, closed: false, body };
@@ -161,7 +200,8 @@ function markerOf(before: string[]): string | undefined {
 
 /**
  * `ts` and `typescript` fenced blocks with their 1-based start line. Other blocks are skipped to
- * their closing fence, so a `ts` fence shown inside one is not extracted.
+ * their closing fence, or to the end of the file without one, so a `ts` fence shown inside one is not
+ * extracted. Nor is a fence indented 4 or more columns outside a list: that is code text.
  * A `skip` or `separate` marker on the previous non-blank line flags the block (see snippetChains).
  */
 export function extractTsBlocks(source: string): TsBlock[] {
@@ -171,14 +211,20 @@ export function extractTsBlocks(source: string): TsBlock[] {
     const [, space, fence, language] = lines[index].match(FENCE) ?? [];
     if (fence === undefined) continue;
     const start = index;
+    const quotes = (space.match(/>/g) ?? []).length;
+    const indent = indentOf(space.replace(/^.*>\s?/, ""));
+    const previous = lines.slice(0, index);
+    const before = previous.map((line) => unquote(line, { count: quotes }) ?? "");
+    const list = listIndent(before, { indent });
+    if (indent - list > MAX_FENCE_INDENT) continue;
     const isTs = language === "ts" || language === "typescript";
     const found = closingLine(lines, {
       index,
       fence,
-      quotes: (space.match(/>/g) ?? []).length,
+      quotes,
       indent: space.replace(/>\s?/g, "").length,
+      list,
     });
-    if (!isTs && !found.closed) continue;
     index = found.closed ? found.close : found.close - 1;
     if (!isTs) continue;
     const marker = markerOf(lines.slice(0, start));

@@ -170,12 +170,53 @@ void test("a block is closed only by a bare fence of its own character", () => {
   );
 });
 
-void test("an unclosed block of another language does not hide a ts block after it", () => {
-  const source = ["```mermaid", "graph TD", "~~~ts", "real", "~~~"].join("\n");
-  assert.deepEqual(
-    extractTsBlocks(source).map(({ line, code }) => ({ line, code })),
-    [{ line: 3, code: "real" }],
-  );
+void test("an unclosed block of another language runs to the end of the file, as on GitHub", () => {
+  const source = ["```mermaid", "graph TD", "~~~ts", "shown", "~~~"].join("\n");
+  assert.deepEqual(extractTsBlocks(source), []);
+});
+
+void test("an unclosed block in a list item or a quote ends with it", () => {
+  for (const unclosed of [
+    ["- item", "  ```sh", "  ls", ""],
+    ["> ```sh", "> ls", ""],
+  ]) {
+    const source = [...unclosed, "text", "```ts", "real", "```"].join("\n");
+    assert.deepEqual(
+      extractTsBlocks(source).map(({ code }) => code),
+      ["real"],
+    );
+  }
+});
+
+void test("a fence indented 4 or more columns is code text: it opens no block", () => {
+  for (const indent of ["    ", "\t", "  \t"]) {
+    const source = ["Text:", "", `${indent}\`\`\`ts`, `${indent}shown`, "", "```ts", "real", "```"];
+    assert.deepEqual(
+      extractTsBlocks(source.join("\n")).map(({ line, code }) => ({ line, code })),
+      [{ line: 6, code: "real" }],
+    );
+  }
+});
+
+void test("a fence indented 4 or more columns does not close a block; one indented 3 does", () => {
+  for (const indent of ["    ", "\t"]) {
+    const [block] = extractTsBlocks(`\`\`\`ts\na\n${indent}\`\`\`\nb\n\`\`\`\n`);
+    assert.equal(block?.code, `a\n${indent}\`\`\`\nb`);
+  }
+  assert.equal(extractTsBlocks("```ts\na\n   ```\nb\n")[0]?.code, "a");
+});
+
+void test("a fence in a list item is measured from the item's text", () => {
+  for (const source of [
+    "1.  Step\n\n    ```ts\n    real\n    ```\n",
+    "- a\n  - b\n\n    ```ts\n    real\n    ```\n",
+    "10. Step\n\n    More.\n\n    ```ts\n    real\n    ```\n",
+  ]) {
+    assert.deepEqual(
+      extractTsBlocks(source).map(({ code }) => code),
+      ["real"],
+    );
+  }
 });
 
 void test("a ts block ends at its own closing fence when its body holds a language fence", () => {
