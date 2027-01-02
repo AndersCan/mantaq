@@ -34,3 +34,8 @@ void test("Windows line endings are read as LF ones", () => {
   const source = "---\nname: x\ndescription: y\n---\n\n# Body\n";
   assert.deepEqual(checkFrontmatter(source.replaceAll("\n", "\r\n")), []);
 });
+
+void test("lone CR line endings are read as LF ones", () => {
+  const source = "---\nname: x\ndescription: y\n---\n\n# Body\n";
+  assert.deepEqual(checkFrontmatter(source.replaceAll("\n", "\r")), []);
+});
