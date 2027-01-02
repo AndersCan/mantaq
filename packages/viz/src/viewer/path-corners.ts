@@ -8,17 +8,17 @@ interface MoveOptions {
   numbers: number[];
 }
 
-/** Where a command goes from the current point; undefined until it has all its numbers. */
-function moved(current: Point, options: MoveOptions): Point | undefined {
+/** Where a command goes from the current point: [] until it has all its numbers, else [point]. */
+function moved(current: Point, options: MoveOptions): Point[] {
   const { command, numbers } = options;
   const kind = command.toUpperCase();
   const from = command === kind ? ORIGIN : current;
   const [first, second] = numbers;
-  if (first === undefined) return undefined;
+  if (first === undefined) return [];
   // H and V take one number, which keeps the current point's other coordinate; the rest take a pair.
-  if (kind === "H") return { x: from.x + first, y: current.y };
-  if (kind === "V") return { x: current.x, y: from.y + first };
-  return second === undefined ? undefined : { x: from.x + first, y: from.y + second };
+  if (kind === "H") return [{ x: from.x + first, y: current.y }];
+  if (kind === "V") return [{ x: current.x, y: from.y + first }];
+  return second === undefined ? [] : [{ x: from.x + first, y: from.y + second }];
 }
 
 /** The corners of a path of straight lines (`M0,0 L10,0`), for tests that write a route as its path. */
@@ -40,7 +40,7 @@ export function cornersOf(path: string): Point[] {
       continue;
     }
     numbers.push(Number(token));
-    const next = moved(current, { command, numbers });
+    const [next] = moved(current, { command, numbers });
     if (next === undefined) continue;
     // More pairs after M are lines of the same subpath.
     if (/m/i.test(command)) {
