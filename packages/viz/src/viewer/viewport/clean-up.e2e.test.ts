@@ -51,11 +51,15 @@ describe("cleanUp", () => {
   });
 
   test("a close that rejects without a reason is reported with a message", async () => {
-    const result = await cleanUp([Promise.reject(undefined)], {
-      folder: "/unused",
-      remove: () => {},
-    });
-    expect(Either.getLeft(result)).toEqual(new Error("a close failed without a reason"));
+    const reasons = [undefined, false, 0, ""];
+    const results = await Promise.all(
+      reasons.map((reason) =>
+        cleanUp([Promise.reject(reason)], { folder: "/unused", remove: () => {} }),
+      ),
+    );
+    for (const result of results) {
+      expect(Either.getLeft(result)).toEqual(new Error("a close failed without a reason"));
+    }
   });
 
   test("a close that never settles is given up after 5 s, and the folder is still removed", async () => {
