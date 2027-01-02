@@ -195,8 +195,9 @@ test("hooked", () => { actor.send({ type: "start" }); });`,
     const dir = join(SCRATCH, "retry");
     const file = testFile(
       dir,
+      // The retry is what this test checks: the first try fails on purpose.
       `let tries = 0;
-test("flaky", { retry: 2 }, () => {
+test("passes on its second try", { retry: 2 }, () => {
   make.create().actor.send({ type: "start" });
   tries += 1;
   expect(tries).toBe(2);
@@ -204,7 +205,7 @@ test("flaky", { retry: 2 }, () => {
     );
     run(dir, {});
     const recorded = JSON.parse(readFileSync(file, "utf8")) as { timed: { name: string }[] };
-    expect(recorded.timed.map((each) => each.name)).toEqual(["flaky"]);
+    expect(recorded.timed.map((each) => each.name)).toEqual(["passes on its second try"]);
   });
 
   test.skipIf(!config.fullSweep)(
