@@ -176,6 +176,24 @@ describe("mantaq-codemod CLI", () => {
     });
   });
 
+  test("a project folder named node_modules skips an installed package beside its sources", () => {
+    const root = mkdtempSync(join(tmpdir(), "mantaq-codemod-"));
+    roots.push(root);
+    const dir = join(root, "node_modules");
+    const dep = join(dir, "dep");
+    mkdirSync(dep, { recursive: true });
+    writeFileSync(join(dep, "package.json"), JSON.stringify({ name: "dep", version: "1.0.0" }));
+    writeFileSync(join(dep, "index.ts"), TEXT);
+    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ ...CONFIG, include: ["dep"] }));
+    // The only match is an installed package, so the project has no sources and the run fails.
+    expect(runCli(["node_modules/tsconfig.json"], { cwd: root })).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: "node_modules/tsconfig.json: no source files (node_modules is skipped)\n",
+    });
+    expect(read({ root: dep, name: "index.ts" })).toBe(TEXT);
+  });
+
   test("a project under node_modules leaves the package beside it alone", () => {
     const root = mkdtempSync(join(tmpdir(), "mantaq-codemod-"));
     roots.push(root);

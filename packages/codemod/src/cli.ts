@@ -7,8 +7,8 @@
  * file is written. Run `vp fmt` and `vp check` afterwards:
  * the type checker is the oracle, and unresolved sites fail there on purpose.
  */
-import { readFileSync, writeFileSync } from "node:fs";
-import { dirname, resolve, sep } from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve, sep } from "node:path";
 import ts from "typescript";
 import { migrate } from "./migrate.ts";
 
@@ -35,17 +35,23 @@ function nodeModulesOf(installed: string): string {
   return installed.slice(0, installed.lastIndexOf("/node_modules/") + "/node_modules".length);
 }
 
+/** Whether the folder `installed` is an installed package: every installed package holds a package.json. */
+function isInstalledPackage(installed: string): boolean {
+  return existsSync(join(installed, "package.json"));
+}
+
 function readProject(config: string): Project {
   const path = resolve(config);
   const read = ts.readConfigFile(path, (file) => ts.sys.readFile(file));
   const parsed = ts.parseJsonConfigFileContent(read.config ?? {}, ts.sys, dirname(path));
   // A project may itself live under node_modules: its own package is migrated, no other installed one.
-  // A project folder named node_modules holds its own sources, so its files are not installed ones.
   const root = posix(dirname(path));
   const own = installedPackage(root);
   const fileNames = parsed.fileNames.filter((file) => {
     const installed = installedPackage(file);
-    return installed === undefined || installed === own || nodeModulesOf(installed) === root;
+    if (installed === undefined || installed === own) return true;
+    // In a project folder named node_modules, a folder without a package.json holds its own sources.
+    return nodeModulesOf(installed) === root && !isInstalledPackage(installed);
   });
   const sources = { ...parsed, fileNames };
   // Without a readable config, the errors of parsing it say nothing more.
