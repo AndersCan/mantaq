@@ -233,7 +233,7 @@ console.log(JSON.stringify({ results, page, entryStatus, schemaVersion: doc.sche
     message: "plugin page carries a stylesheet",
   });
   check(out.entryStatus === 200, { message: "plugin page serves the live entry" });
-  check(out.schemaVersion === 20, { message: "plugin serves a v20 document" });
+  check(out.schemaVersion === 21, { message: "plugin serves a v21 document" });
   check(!out.pageJsCheck.imports, {
     message: "page.js imports nothing: every dependency is bundled",
   });

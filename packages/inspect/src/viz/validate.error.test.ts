@@ -31,7 +31,7 @@ describe("validateViz rejects", () => {
 
   test("version 9 documents and a missing outputs list", () => {
     expect(issues({ schemaVersion: 9, machines: [] })).toEqual([
-      "$.schemaVersion: expected 20, got 9",
+      "$.schemaVersion: expected 21, got 9",
     ]);
     const doc = valid() as { machines: Array<Record<string, unknown>> };
     delete doc.machines[0]?.["outputs"];
@@ -40,7 +40,7 @@ describe("validateViz rejects", () => {
 
   test("version 11 documents", () => {
     expect(issues({ schemaVersion: 11, machines: [] })).toEqual([
-      "$.schemaVersion: expected 20, got 11",
+      "$.schemaVersion: expected 21, got 11",
     ]);
   });
 
@@ -318,7 +318,7 @@ describe("validateViz refuses a recorded message that does not fit the machine",
   test("an end in a machine that is not a part", () => {
     const doc = withMessage({});
     (doc.machines[0] as { actors?: string[] }).actors = [];
-    expect(issues(doc)).toEqual([`${at}.to: "payment" is not in actors`]);
+    expect(issues(doc)).toEqual([`${at}.to: "payment" is not in actors or maps`]);
   });
 
   test("a sender in a machine that is not a part", () => {
@@ -328,7 +328,13 @@ describe("validateViz refuses a recorded message that does not fit the machine",
       to: "waitingForPayment",
     });
     (doc.machines[0] as { actors?: string[] }).actors = [];
-    expect(issues(doc)).toEqual([`${at}.from: "payment" is not in actors`]);
+    expect(issues(doc)).toEqual([`${at}.from: "payment" is not in actors or maps`]);
+  });
+
+  test("an end in a map of the machine is valid", () => {
+    const doc = withMessage({});
+    Object.assign(doc.machines[0] as object, { actors: [], maps: ["payment"] });
+    expect(issues(doc)).toEqual([]);
   });
 });
 
