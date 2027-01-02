@@ -165,6 +165,21 @@ describe("a name or key with half of a surrogate pair", () => {
     );
   });
 
+  test("a region or event id with a lone surrogate and no other mark is written with U+FFFD", () => {
+    const region = {
+      kind: "event",
+      event: "go",
+      payload: null,
+      actor: { region: "a\uD800" },
+    } as const;
+    const text = encodeLiveStep(region);
+    expect(text).toBe("=a%EF%BF%BD>go");
+    expect(decodeLiveSteps([text])).toEqual([{ ...region, actor: { region: "a\uFFFD" } }]);
+    const event = { kind: "event", event: "go\uDC00", payload: null } as const;
+    expect(encodeLiveStep(event)).toBe("=go%EF%BF%BD");
+    expect(decodeLiveSteps([encodeLiveStep(event)])).toEqual([{ ...event, event: "go\uFFFD" }]);
+  });
+
   test("a whole pair is kept", () => {
     const step = {
       kind: "event",

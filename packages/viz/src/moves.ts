@@ -94,12 +94,12 @@ function encodeText(text: string): string {
 }
 
 /**
- * An event id for a step or payload entry, where `=`, `>` and a first `@` mean something: an id
+ * An event id for a step or payload entry, where `=`, `>`, a first `@` or a lone surrogate mean something: an id
  * that holds one is written `=<percent-encoded>`. No other entry has a `=` where its id starts, so
  * every other id is read as written.
  */
 export function encodeEventId(event: string): string {
-  return /[=>]|^@/.test(event) ? `=${encodeText(event)}` : event;
+  return /[=>]|^@|\p{Surrogate}/u.test(event) ? `=${encodeText(event)}` : event;
 }
 
 /** Inverse of `encodeEventId`; null when the text holds no id. */
@@ -121,10 +121,10 @@ export function splitEntry(
 }
 
 /**
- * A region or map name where `=`, `>`, `[`, `]` or a first `@` means something is written `=<percent-encoded>`.
+ * A region or map name where `=`, `>`, `[`, `]`, a first `@` or a lone surrogate means something is written `=<percent-encoded>`.
  */
 function encodeName(name: string): string {
-  return /[=>[\]]|^@/.test(name) ? `=${encodeText(name)}` : name;
+  return /[=>[\]]|^@|\p{Surrogate}/u.test(name) ? `=${encodeText(name)}` : name;
 }
 
 /**
