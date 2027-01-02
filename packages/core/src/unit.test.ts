@@ -1,3 +1,4 @@
+import { Either } from "@mantaq/utils";
 import type { ErrorInfo, Snapshot } from "./actor-types.ts";
 import { Context } from "./context.ts";
 import { parseTarget } from "./dispatch.ts";
@@ -369,20 +370,32 @@ describe("buildSnapshot", () => {
 describe("parseTarget", () => {
   test("resolves a bare state ref", () => {
     const idle = state("idle")();
-    expect(parseTarget({ state: idle })).toEqual({ state: idle });
+    const result = parseTarget({ state: idle });
+    expect(Either.getRight(result)).toEqual({ state: idle, payload: undefined });
   });
 
   test("resolves { state, payload } form", () => {
     const idle = state("idle")<{ x: number }>();
-    const result = parseTarget({ state: { state: idle, payload: { x: 3 } }, payload: { x: 3 } });
-    expect({ state: result?.state, payload: result?.payload }).toEqual({
-      state: idle,
-      payload: { x: 3 },
-    });
+    const result = parseTarget({ state: { state: idle, payload: { x: 3 } } });
+    expect(Either.getRight(result)).toEqual({ state: idle, payload: { x: 3 } });
   });
 
-  test("returns undefined when no state", () => {
-    expect(parseTarget({})).toBeUndefined();
+  test("a payload beside { state } with none of its own is the payload", () => {
+    const idle = state("idle")<{ x: number }>();
+    const result = parseTarget({ state: { state: idle }, payload: { x: 4 } });
+    expect(Either.getRight(result)).toEqual({ state: idle, payload: { x: 4 } });
+  });
+
+  test("a payload in both the envelope and beside it is a left naming both places", () => {
+    const idle = state("idle")<{ x: number }>();
+    const result = parseTarget({ state: { state: idle, payload: { x: 1 } }, payload: { x: 2 } });
+    expect(Either.getLeft(result)).toEqual(
+      new Error("payload given twice: in `state.payload` and beside `state`"),
+    );
+  });
+
+  test("no state is a left", () => {
+    expect(Either.getLeft(parseTarget({}))).toEqual(new Error("invalid transition target"));
   });
 });
 

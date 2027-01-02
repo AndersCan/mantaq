@@ -2206,6 +2206,28 @@ describe("Actor error state directed mutation tests", () => {
     expect([payloadBefore, actor.snapshot().payload]).toEqual([undefined, { items: ["a"] }]);
   });
 
+  test("a payload given in the envelope and at the top level kills the machine, naming both", () => {
+    const idle = state("idle")();
+    const ready = state("ready")<{ n: number }>();
+    const trigger = event("GO")();
+    const actor = Actor({
+      inputs: [trigger],
+      states: [idle, ready],
+      initial: idle,
+      setup: (m) => {
+        m.state(idle).on(trigger, {
+          to: [ready],
+          // @ts-expect-error: the types reject an envelope payload; a JS handler can send one
+          handler: () => ({ state: { state: ready, payload: { n: 1 } }, payload: { n: 2 } }),
+        });
+      },
+    });
+    actor.send(trigger.create());
+    expect(actor.snapshot().error?.error).toEqual(
+      new Error("payload given twice: in `state.payload` and beside `state`"),
+    );
+  });
+
   test("the snapshot returns no payload once the machine dies", () => {
     const idle = state("idle")();
     const ready = state("ready")<{ items: string[] }>();

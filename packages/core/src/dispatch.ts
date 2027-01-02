@@ -1,14 +1,14 @@
+import { Either } from "@mantaq/utils";
 import type { StepResult } from "./actor-types.ts";
-import { type AnyStateRef } from "./state.ts";
+import { type AnyStateRef, isStateRef } from "./state.ts";
 
 export function parseTarget<S extends AnyStateRef>(
   step: StepResult<S>,
-): { state: S; payload?: unknown } | undefined {
+): Either<Error, { state: S; payload?: unknown }> {
   const raw = step.state;
-  if (!raw) return undefined;
-  if ("state" in raw) {
-    // { state, payload } envelope form.
-    return { state: raw.state, payload: raw.payload };
-  }
-  return { state: raw, payload: step.payload };
+  const [state, own] = raw && "state" in raw ? [raw.state, raw.payload] : [raw, undefined];
+  if (!isStateRef(state)) return Either.left(new Error("invalid transition target"));
+  return own !== undefined && step.payload !== undefined
+    ? Either.left(new Error("payload given twice: in `state.payload` and beside `state`"))
+    : Either.right({ state, payload: own !== undefined ? own : step.payload });
 }
