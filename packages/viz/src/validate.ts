@@ -187,10 +187,10 @@ function checkReferences(reader: Reader, machine: VizMachine, path: string): voi
       ["to", message.to],
     ] as const) {
       const scope = scopeOf(id);
-      if (scope !== "" && !machine.actors.includes(scope)) {
+      if (scope !== "" && !machine.actors.includes(scope) && !machine.maps.includes(scope)) {
         report(reader, {
           path: `${path_}.${key}`,
-          message: `${JSON.stringify(scope)} is not in actors`,
+          message: `${JSON.stringify(scope)} is not in actors or maps`,
         });
       }
     }
