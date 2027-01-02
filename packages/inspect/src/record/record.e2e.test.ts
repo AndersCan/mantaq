@@ -190,7 +190,6 @@ test("hooked", () => { actor.send({ type: "start" }); });`,
     },
   );
 
-  // Not a flake: the first try fails on a counter, the second passes. The retry is the behaviour under test.
   test.skipIf(!config.fullSweep)("a retried test is recorded once under its plain name", () => {
     const dir = join(SCRATCH, "retry");
     const file = testFile(
