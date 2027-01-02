@@ -50,7 +50,7 @@ function readProject(config: string): Project {
   const fileNames = parsed.fileNames.filter((file) => {
     const installed = installedPackage(file);
     if (installed === undefined || installed === own) return true;
-    // In a project folder named node_modules, a folder without a package.json holds its own sources.
+    // Only when the config folder itself is named node_modules (#1350): a folder in it without a package.json is the project's own.
     return nodeModulesOf(installed) === root && !isInstalledPackage(installed);
   });
   const sources = { ...parsed, fileNames };
